@@ -13,6 +13,7 @@
         </button>
       </nav>
       <div class="head-end">
+        <span v-if="reviewHint" class="review-hint">{{ reviewHint }}</span>
         <button
           class="btn primary sm"
           type="button"
@@ -26,9 +27,14 @@
           @click="doSubmit"
         >
           <AppIcon :name="saving ? 'spinner' : 'check'" :size="16" />
-          {{ updatePage ? "保存修改" : "发布题目" }}
+          {{ submitText }}
         </button>
       </div>
+    </section>
+
+    <section v-if="rejectedReason" class="panel review-banner" role="note">
+      <span class="review-banner-label">未通过</span>
+      {{ rejectedReason }}
     </section>
 
     <!-- ===== 基本信息 ===== -->
@@ -354,7 +360,10 @@
 import message from "@arco-design/web-vue/es/message";
 import { computed, onMounted, ref, watch } from "vue";
 import { onBeforeRouteLeave, useRoute, useRouter } from "vue-router";
+import { useStore } from "vuex";
 
+import ACCESS_ENUM from "@/access/accessEnum";
+import checkAccess from "@/access/checkAccess";
 import ConfirmDialog from "@/components/common/ConfirmDialog.vue";
 import CodeEditor from "@/components/editor/CodeEditor.vue";
 import MdEditor from "@/components/editor/MdEditor.vue";
@@ -390,6 +399,7 @@ import {
   StarterCodeServiceError,
 } from "@/services/questionStarterCode";
 import { normalizeJudgeConfig } from "@/services/questionJudgeConfig";
+import { reviewStatusOf, ReviewStatus } from "@/services/questionReview";
 import { clearQuestionDraftsForQuestion } from "@/services/questionDraft";
 import {
   Difficulty,
@@ -430,6 +440,33 @@ const route = useRoute();
 const router = useRouter();
 const updatePage = route.path.includes("update");
 const form = ref<QuestionForm>(createDefaultForm());
+
+// ===== 审核：管理员发的题直接进题库，其他人的要等管理员审核 =====
+const store = useStore();
+const isAdmin = computed(() =>
+  checkAccess(store.state.user.loginUser, ACCESS_ENUM.ADMIN)
+);
+/** 编辑时这道题现在的审核状态和没通过的理由 */
+const reviewStatus = ref<ReviewStatus>("approved");
+const reviewMessage = ref("");
+
+const submitText = computed(() => {
+  if (updatePage) return "保存修改";
+  return isAdmin.value ? "发布题目" : "提交审核";
+});
+
+const reviewHint = computed(() => {
+  if (!updatePage || isAdmin.value) return "";
+  if (reviewStatus.value === "approved") return "改题面或用例要重新审核";
+  if (reviewStatus.value === "pending") return "等管理员审核";
+  return "";
+});
+
+const rejectedReason = computed(() =>
+  updatePage && reviewStatus.value === "rejected"
+    ? reviewMessage.value || "没写理由"
+    : ""
+);
 const judgeTypeOptions = ref<JudgeTypeOption[]>([]);
 const judgeTypeLoading = ref(false);
 const languageOptions = ref<LanguageOption[]>([]);
@@ -568,6 +605,8 @@ const loadData = async () => {
     toGeneratedApiId(id)
   );
   if (res.code === 0 && res.data) {
+    reviewStatus.value = reviewStatusOf(res.data.reviewStatus);
+    reviewMessage.value = res.data.reviewMessage ?? "";
     const defaults = createDefaultForm();
     form.value = {
       id: res.data.id,
@@ -665,6 +704,19 @@ const doSubmit = async () => {
   }
 };
 
+/** 作者改完后这道题是不是回到了待审核（管理员改不影响审核） */
+const isPendingAfterSave = async () => {
+  if (isAdmin.value || form.value.id == null) return false;
+  try {
+    const res = await QuestionControllerService.getQuestionById(
+      toGeneratedApiId(form.value.id)
+    );
+    return reviewStatusOf(res.data?.reviewStatus) === "pending";
+  } catch {
+    return false;
+  }
+};
+
 const submitQuestion = async () => {
   const starterCodeList =
     starterCodeEnabled.value && (!updatePage || starterCodeDirty.value)
@@ -691,7 +743,9 @@ const submitQuestion = async () => {
         clearQuestionDraftsForQuestion(form.value.id);
       }
       allowCreateLeave = true;
-      message.success("已保存");
+      message.success(
+        (await isPendingAfterSave()) ? "已保存，等管理员审核" : "已保存"
+      );
       router.push(
         route.query.from === "my" ? "/my/question" : "/manage/question"
       );
@@ -704,8 +758,13 @@ const submitQuestion = async () => {
         clearQuestionDraftsForQuestion(res.data);
       }
       allowCreateLeave = true;
-      message.success("题目已发布");
-      router.push("/questions");
+      if (isAdmin.value) {
+        message.success("题目已发布");
+        router.push("/questions");
+      } else {
+        message.success("已提交，等管理员审核");
+        router.push("/my/question");
+      }
     } else message.error("创建失败，" + res.message);
   }
 };
@@ -813,6 +872,29 @@ div.page.question-editor {
 }
 
 /* 标题栏滚动时贴在顶部，随时能保存 */
+.review-hint {
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+/* 没通过的理由：标题栏下面一条 */
+.review-banner {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 14px 20px;
+  color: var(--body);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.review-banner-label {
+  flex: none;
+  color: var(--danger);
+  font-weight: 600;
+}
+
 .editor-head {
   position: sticky;
   top: 12px;

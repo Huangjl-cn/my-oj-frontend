@@ -15,5 +15,6 @@ export type QuestionQueryRequest = {
     tags?: Array<string>;
     difficulty?: string;
     unsolvedOnly?: boolean;
+    reviewStatus?: number;
     answer?: string;
 };

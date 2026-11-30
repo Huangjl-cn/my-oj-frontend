@@ -28,6 +28,7 @@ import type { DeleteRequest } from '../models/DeleteRequest';
 import type { QuestionAddRequest } from '../models/QuestionAddRequest';
 import type { QuestionEditRequest } from '../models/QuestionEditRequest';
 import type { QuestionQueryRequest } from '../models/QuestionQueryRequest';
+import type { QuestionReviewRequest } from '../models/QuestionReviewRequest';
 import type { QuestionSubmitAddRequest } from '../models/QuestionSubmitAddRequest';
 import type { QuestionSubmitArchiveQueryRequest } from '../models/QuestionSubmitArchiveQueryRequest';
 import type { QuestionSubmitGroupQueryRequest } from '../models/QuestionSubmitGroupQueryRequest';
@@ -51,6 +52,22 @@ requestBody: QuestionUpdateRequest,
         return __request(OpenAPI, {
             method: 'POST',
             url: '/question/update',
+            body: requestBody,
+            mediaType: 'application/json',
+        });
+    }
+
+    /**
+     * @param requestBody 
+     * @returns BaseResponseBoolean OK
+     * @throws ApiError
+     */
+    public static reviewQuestion(
+requestBody: QuestionReviewRequest,
+): CancelablePromise<BaseResponseBoolean> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/question/review',
             body: requestBody,
             mediaType: 'application/json',
         });
@@ -300,6 +317,17 @@ questionId: number,
             query: {
                 'questionId': questionId,
             },
+        });
+    }
+
+    /**
+     * @returns BaseResponseLong OK
+     * @throws ApiError
+     */
+    public static countPendingReview(): CancelablePromise<BaseResponseLong> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/question/review/count',
         });
     }
 

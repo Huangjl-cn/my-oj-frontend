@@ -7,6 +7,13 @@
       </div>
     </div>
     <div class="facts">
+      <span
+        v-if="reviewStatus !== 'approved'"
+        :class="['review-chip', reviewStatus, 'tip-down', 'tip-start']"
+        :data-tip="reviewTip"
+      >
+        {{ REVIEW_STATUS_LABELS[reviewStatus] }}
+      </span>
       <DifficultyLabel
         v-if="getDifficulty(question.tags)"
         :difficulty="getDifficulty(question.tags)"
@@ -67,6 +74,10 @@ import DifficultyLabel from "@/components/problem/DifficultyLabel.vue";
 import AppIcon from "@/components/ui/AppIcon.vue";
 import UserAvatar from "@/components/user/UserAvatar.vue";
 import { formatAcceptanceRate } from "@/services/questionProgress";
+import {
+  REVIEW_STATUS_LABELS,
+  reviewStatusOf,
+} from "@/services/questionReview";
 import { formatJudgeMemory } from "@/services/questionSubmit";
 import { formatDateTime } from "@/utils/dateTime";
 import { getDifficulty, getTopicTags } from "@/utils/difficulty";
@@ -80,10 +91,41 @@ const props = defineProps({
   question: { type: Object as PropType<QuestionVO>, required: true },
 });
 
+/** 待审核、没通过的题只有作者和管理员看得到，标出来 */
+const reviewStatus = computed(() =>
+  reviewStatusOf(props.question.reviewStatus)
+);
+const reviewTip = computed(() =>
+  reviewStatus.value === "rejected"
+    ? props.question.reviewMessage || "没写理由"
+    : "只有你和管理员看得到"
+);
+
 const topicTags = computed(() => getTopicTags(props.question.tags));
 </script>
 
 <style scoped>
+/* 待审核、没通过：只有作者和管理员会看到 */
+.review-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.review-chip.pending {
+  background: color-mix(in srgb, var(--warning) 14%, transparent);
+  color: var(--warning);
+}
+
+.review-chip.rejected {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--danger);
+}
+
 .statement {
   padding: 26px 26px 34px;
 }

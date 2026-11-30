@@ -134,6 +134,7 @@ export type { QuestionListVO } from './models/QuestionListVO';
 export type { QuestionManageVO } from './models/QuestionManageVO';
 export type { QuestionProgressVO } from './models/QuestionProgressVO';
 export type { QuestionQueryRequest } from './models/QuestionQueryRequest';
+export type { QuestionReviewRequest } from './models/QuestionReviewRequest';
 export type { QuestionSolutionVO } from './models/QuestionSolutionVO';
 export type { QuestionStarterCodeSaveRequest } from './models/QuestionStarterCodeSaveRequest';
 export type { QuestionStarterCodeVO } from './models/QuestionStarterCodeVO';

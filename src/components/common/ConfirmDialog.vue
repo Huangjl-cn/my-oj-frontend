@@ -9,11 +9,17 @@
           :aria-labelledby="titleId"
         >
           <div :class="['confirm-dialog-marker', tone]" aria-hidden="true">
-            <AppIcon :name="tone === 'danger' ? 'trash' : 'bulb'" :size="18" />
+            <AppIcon
+              :name="icon ?? (tone === 'danger' ? 'trash' : 'bulb')"
+              :size="18"
+            />
           </div>
           <div class="confirm-dialog-copy">
             <h2 :id="titleId">{{ title }}</h2>
             <p>{{ message }}</p>
+          </div>
+          <div v-if="$slots.default" class="confirm-dialog-extra">
+            <slot />
           </div>
           <div class="confirm-dialog-actions">
             <button class="dialog-btn secondary" type="button" @click="close">
@@ -22,6 +28,7 @@
             <button
               :class="['dialog-btn', tone]"
               type="button"
+              :disabled="confirmDisabled"
               @click="$emit('confirm')"
             >
               {{ confirmText }}
@@ -44,6 +51,7 @@ import {
 } from "vue";
 
 import AppIcon from "@/components/ui/AppIcon.vue";
+import { AppIconName } from "@/components/ui/icons";
 
 const props = withDefaults(
   defineProps<{
@@ -53,11 +61,16 @@ const props = withDefaults(
     confirmText?: string;
     cancelText?: string;
     tone?: "primary" | "danger";
+    /** 左边的图标，不给就按 tone 选 */
+    icon?: AppIconName;
+    confirmDisabled?: boolean;
   }>(),
   {
     confirmText: "确认",
     cancelText: "取消",
     tone: "primary",
+    icon: undefined,
+    confirmDisabled: false,
   }
 );
 
@@ -163,6 +176,12 @@ onBeforeUnmount(() => document.removeEventListener("keydown", onKeydown));
   line-height: 1.7;
 }
 
+/* 默认插槽：比如填理由的输入框，和文字对齐 */
+.confirm-dialog-extra {
+  grid-column: 2;
+  min-width: 0;
+}
+
 .confirm-dialog-actions {
   grid-column: 1 / -1;
   display: flex;
@@ -208,6 +227,11 @@ onBeforeUnmount(() => document.removeEventListener("keydown", onKeydown));
 .dialog-btn.primary:hover,
 .dialog-btn.danger:hover {
   opacity: 0.88;
+}
+
+.dialog-btn:disabled {
+  cursor: default;
+  opacity: 0.45;
 }
 
 @media (prefers-reduced-motion: reduce) {
