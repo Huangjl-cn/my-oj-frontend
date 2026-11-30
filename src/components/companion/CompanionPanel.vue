@@ -862,6 +862,11 @@ watch(
   margin-top: 6px;
 }
 
+/* 工具栏的按钮不压缩：中文会被挤成两行 */
+.composer-tools > * {
+  flex-shrink: 0;
+}
+
 .hint-btn {
   height: 30px;
   display: inline-flex;

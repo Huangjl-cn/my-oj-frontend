@@ -139,6 +139,7 @@ const askSolution = () => {
   gap: 5px;
   height: 26px;
   padding: 0 8px;
+  white-space: nowrap;
   color: var(--body);
   background: var(--surface-soft);
   border: 1px solid var(--hairline);
