@@ -188,7 +188,7 @@ requestBody: CompanionDeleteConversationRequest,
     }
 
     /**
-     * 手动整理记忆
+     * 手动压缩上下文
      * @param requestBody 
      * @returns BaseResponseCompanionCompactionVO OK
      * @throws ApiError

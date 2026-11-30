@@ -20,7 +20,7 @@ export type ContextUsageVO = {
      */
     ratio?: number;
     /**
-     * 达到这个比例时自动整理记忆
+     * 达到这个比例时自动压缩上下文
      */
     compactRatio?: number;
     /**

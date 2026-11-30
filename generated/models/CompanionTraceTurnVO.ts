@@ -9,7 +9,7 @@ import type { TracePromptSection } from './TracePromptSection';
 export type CompanionTraceTurnVO = {
     id?: number;
     /**
-     * chat 聊天 / hint 提示 / solution 看答案 / reaction 提交后反应 / compaction 整理记忆
+     * chat 聊天 / hint 提示 / solution 看答案 / reaction 提交后反应 / compaction 压缩上下文
      */
     type?: string;
     /**

@@ -7,4 +7,5 @@ export type AiSettingSaveRequest = {
     apiKey?: string;
     model?: string;
     hintMode?: string;
+    thinkingEffort?: string;
 };

@@ -35,14 +35,14 @@
           usage?.estimated ? "（估算）" : ""
         }}
       </p>
-      <p class="usage-note">到 {{ compactPercent }}% 自动整理记忆</p>
+      <p class="usage-note">到 {{ compactPercent }}% 自动压缩上下文</p>
       <button
         class="compact-btn"
         type="button"
         :disabled="disabled"
         @click="compactNow"
       >
-        {{ compacting ? "正在整理…" : "现在整理" }}
+        {{ compacting ? "正在压缩…" : "现在压缩" }}
       </button>
     </div>
   </div>
@@ -62,7 +62,7 @@ const props = defineProps({
     type: Object as PropType<ContextUsage | undefined>,
     default: undefined,
   },
-  /** 不能整理（没配 Key、有请求在进行） */
+  /** 不能压缩（没配 Key、有请求在进行） */
   disabled: { type: Boolean, default: false },
   compacting: { type: Boolean, default: false },
 });
@@ -80,7 +80,7 @@ const compactPercent = computed(() =>
   Math.round((props.usage?.compactRatio ?? 0.8) * 100)
 );
 const filled = computed(() => Math.min(1, ratio.value) * CIRCUMFERENCE);
-/** 离自动整理不远了 */
+/** 离自动压缩不远了 */
 const near = computed(
   () => ratio.value >= (props.usage?.compactRatio ?? 0.8) * 0.9
 );

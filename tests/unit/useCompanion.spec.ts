@@ -10,6 +10,7 @@ import {
   getCompanionSession,
   reactToSubmission,
   requestHint,
+  saveAiSetting,
   setHintLevel,
   startCompanionConversation,
   switchCompanionConversation,
@@ -32,6 +33,7 @@ vi.mock("@/services/companion", async (importOriginal) => ({
   compactCompanionMemory: vi.fn(),
   deleteCompanionConversation: vi.fn(),
   decideCodeEdit: vi.fn(),
+  saveAiSetting: vi.fn(),
 }));
 
 const mockedSession = getCompanionSession as Mock;
@@ -42,12 +44,16 @@ const mockedSetLevel = setHintLevel as Mock;
 const mockedStart = startCompanionConversation as Mock;
 const mockedSwitch = switchCompanionConversation as Mock;
 const mockedDecide = decideCodeEdit as Mock;
+const mockedSaveSetting = saveAiSetting as Mock;
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-const steps = ["只陪伴", "指方向", "点关键", "说方法", "给步骤", "看答案"].map(
-  (title, level) => ({ level, title, description: title })
-);
+const steps = ["不插手", "搭把手", "手把手", "看答案"].map((title, level) => ({
+  level,
+  title,
+  description: title,
+  codeScope: title,
+}));
 
 const session = (
   overrides: Partial<CompanionSession> = {}
@@ -101,7 +107,8 @@ describe("useCompanion", () => {
 
     expect(mockedSession).toHaveBeenCalledWith("7");
     expect(companion.conversationId.value).toBe("50");
-    expect(companion.currentStep.value?.title).toBe("只陪伴");
+    expect(companion.currentStep.value?.title).toBe("不插手");
+    expect(companion.solutionLevel.value).toBe(3);
 
     enabled.value = false;
     await flush();
@@ -311,7 +318,7 @@ describe("useCompanion", () => {
     mockedHint.mockResolvedValue({
       messageId: "30",
       hintLevel: 2,
-      stepTitle: "点关键",
+      stepTitle: "手把手",
       message: "看看数据范围",
       codeEdits: null,
       contextUsage: session().contextUsage,
@@ -336,17 +343,148 @@ describe("useCompanion", () => {
   it("changes the level only through the level API", async () => {
     mockedSetLevel.mockResolvedValue({
       questionId: "7",
-      hintLevel: 3,
-      effectiveLevel: 3,
+      hintLevel: 2,
+      effectiveLevel: 2,
     });
     const { companion } = setup();
     await flush();
 
-    await companion.changeLevel(3);
+    await expect(companion.changeLevel(2)).resolves.toBe(true);
 
-    expect(mockedSetLevel).toHaveBeenCalledWith("7", 3);
-    expect(companion.currentStep.value?.title).toBe("说方法");
+    expect(mockedSetLevel).toHaveBeenCalledWith("7", 2);
+    expect(companion.currentStep.value?.title).toBe("手把手");
     expect(mockedHint).not.toHaveBeenCalled();
+  });
+
+  it("offers a higher level under a reply and resends after switching to it", async () => {
+    mockedSession.mockResolvedValue(session({ hintLevel: 1 }));
+    mockedStream.mockResolvedValueOnce({
+      messageId: "24",
+      hintLevel: 1,
+      contextUsage: session().contextUsage,
+      compacted: false,
+      levelSuggestion: { level: 2, title: "手把手", reason: "写解题逻辑" },
+    });
+    mockedSetLevel.mockResolvedValue({
+      questionId: "7",
+      hintLevel: 2,
+      effectiveLevel: 2,
+    });
+    const { companion } = setup();
+    await flush();
+    await companion.send("帮我把函数写完");
+
+    expect(companion.levelSuggestions.value["24"]).toMatchObject({
+      level: 2,
+      reason: "写解题逻辑",
+    });
+
+    mockedStream.mockResolvedValueOnce({
+      messageId: "26",
+      hintLevel: 2,
+      contextUsage: session().contextUsage,
+      compacted: false,
+    });
+    await expect(companion.followLevelSuggestion("24")).resolves.toBe(true);
+
+    expect(mockedSetLevel).toHaveBeenCalledWith("7", 2);
+    expect(mockedStream).toHaveBeenLastCalledWith(
+      "/companion/chat",
+      expect.objectContaining({ message: "帮我把函数写完" }),
+      expect.anything(),
+      expect.anything()
+    );
+    expect(companion.levelSuggestions.value).toEqual({});
+  });
+
+  it("asks for another hint after switching, and leaves the answer to a confirm", async () => {
+    mockedHint
+      .mockResolvedValueOnce({
+        messageId: "31",
+        hintLevel: 2,
+        stepTitle: "手把手",
+        message: "这一档说到头了",
+        codeEdits: null,
+        contextUsage: session().contextUsage,
+        levelSuggestion: { level: 3, title: "看答案", reason: "多说一点" },
+      })
+      .mockResolvedValueOnce({
+        messageId: "32",
+        hintLevel: 1,
+        stepTitle: "搭把手",
+        message: "先看看数据范围",
+        codeEdits: null,
+        contextUsage: session().contextUsage,
+        levelSuggestion: { level: 2, title: "手把手", reason: "多说一点" },
+      })
+      .mockResolvedValueOnce({
+        messageId: "33",
+        hintLevel: 2,
+        stepTitle: "手把手",
+        message: "用哈希表",
+        codeEdits: null,
+        contextUsage: session().contextUsage,
+      });
+    mockedSetLevel.mockResolvedValue({
+      questionId: "7",
+      hintLevel: 2,
+      effectiveLevel: 2,
+    });
+    const { companion } = setup();
+    await flush();
+
+    await companion.askHint();
+    await expect(companion.followLevelSuggestion("31")).resolves.toBe(
+      "solution"
+    );
+    expect(mockedSetLevel).not.toHaveBeenCalled();
+
+    await companion.askHint();
+    await expect(companion.followLevelSuggestion("32")).resolves.toBe(true);
+    expect(mockedSetLevel).toHaveBeenCalledWith("7", 2);
+    expect(mockedHint).toHaveBeenCalledTimes(3);
+    // 调到手把手以后，「多说一点」那条建议就不再显示
+    expect(companion.levelSuggestions.value["32"]).toBeUndefined();
+  });
+
+  it("changes the thinking effort through the AI setting", async () => {
+    mockedSaveSetting.mockResolvedValue({ thinkingEffort: "high" });
+    const { companion } = setup();
+    await flush();
+    expect(companion.thinkingEffort.value).toBe("low");
+
+    await expect(companion.changeThinking("high")).resolves.toBe(true);
+
+    expect(mockedSaveSetting).toHaveBeenCalledWith({ thinkingEffort: "high" });
+    expect(companion.thinkingEffort.value).toBe("high");
+    await expect(companion.changeThinking("high")).resolves.toBe(true);
+    expect(mockedSaveSetting).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the streamed thinking on the reply", async () => {
+    mockedStream.mockImplementation(async (path, body, handlers) => {
+      handlers.onThinking("先看看循环条件，");
+      handlers.onThinking("多走了一步。");
+      handlers.onDelta("循环多走了一步");
+      return {
+        messageId: "27",
+        hintLevel: 1,
+        contextUsage: session().contextUsage,
+        compacted: false,
+      };
+    });
+    const { companion } = setup();
+    await flush();
+
+    await companion.send("为什么越界");
+
+    const reply = companion.messages.value[companion.messages.value.length - 1];
+    expect(reply).toMatchObject({
+      id: "27",
+      content: "循环多走了一步",
+      thinking: "先看看循环条件，多走了一步。",
+    });
+    expect(reply.thinkingMs).toBeGreaterThanOrEqual(0);
   });
 
   it("starts a new conversation only when the current one has messages", async () => {
@@ -478,13 +616,13 @@ describe("useCompanion", () => {
     const { companion, id } = setup();
     await flush();
     companion.openPanel();
-    mockedSession.mockResolvedValue(session({ questionId: "8", hintLevel: 3 }));
+    mockedSession.mockResolvedValue(session({ questionId: "8", hintLevel: 2 }));
 
     id.value = "8";
     await flush();
 
     expect(mockedSession).toHaveBeenLastCalledWith("8");
-    expect(companion.level.value).toBe(3);
+    expect(companion.level.value).toBe(2);
     expect(companion.panelOpen.value).toBe(true);
   });
 });

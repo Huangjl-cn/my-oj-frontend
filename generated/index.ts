@@ -100,6 +100,7 @@ export type { JudgeParameterDefinition } from './models/JudgeParameterDefinition
 export type { JudgeValueDefinition } from './models/JudgeValueDefinition';
 export type { LanguageStatVO } from './models/LanguageStatVO';
 export type { LearningStatsVO } from './models/LearningStatsVO';
+export type { LevelSuggestionVO } from './models/LevelSuggestionVO';
 export type { LineDiff } from './models/LineDiff';
 export type { LoginUserVO } from './models/LoginUserVO';
 export type { NoteAddRequest } from './models/NoteAddRequest';

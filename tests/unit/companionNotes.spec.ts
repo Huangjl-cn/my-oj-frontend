@@ -47,6 +47,13 @@ const update = {
   applied: false,
 };
 
+/** 解析示例提议：解析不出来就让测试失败，不用非空断言 */
+const parsedUpdate = () => {
+  const proposal = normalizeNoteProposal(update);
+  if (!proposal) throw new Error("提议没解析出来");
+  return proposal;
+};
+
 describe("companion note proposals", () => {
   beforeEach(() => vi.resetAllMocks());
 
@@ -112,7 +119,7 @@ describe("companion note proposals", () => {
   });
 
   it("describes what a proposal does", () => {
-    const proposal = normalizeNoteProposal(update)!;
+    const proposal = parsedUpdate();
     expect(describeNoteProposal(proposal)).toBe("修改「两数之和 笔记」· 2 处");
     expect(
       describeNoteProposal({
@@ -129,7 +136,7 @@ describe("companion note proposals", () => {
   it("explains each preview status and when applying is allowed", () => {
     const preview = (status: NotePreview["status"]): NotePreview => ({
       status,
-      proposal: normalizeNoteProposal(update)!,
+      proposal: parsedUpdate(),
       title: "t",
       content: "c",
       currentContent: null,

@@ -31,6 +31,10 @@ export type AiSettingVO = {
      */
     hintMode?: string;
     /**
+     * 思考强度：none 不思考 / low / high / max（默认 low）
+     */
+    thinkingEffort?: string;
+    /**
      * 是否为模拟模式（开发环境默认开启，回复是固定话术）
      */
     mockMode?: boolean;
