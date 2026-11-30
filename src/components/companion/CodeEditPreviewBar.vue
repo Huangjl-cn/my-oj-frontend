@@ -1,10 +1,18 @@
 <template>
   <div class="preview-bar" role="region" aria-label="代码修改建议">
     <div class="preview-copy">
-      <strong>{{ name }}的修改建议</strong>
-      <span class="preview-summary">{{ summary }}</span>
+      <p class="preview-title">
+        <strong>{{ title }}</strong>
+        <span v-if="stats" class="preview-stats num">
+          <span class="added">+{{ stats.added }}</span>
+          <span class="removed">−{{ stats.removed }}</span>
+        </span>
+      </p>
       <ul v-if="reasons.length" class="preview-reasons">
-        <li v-for="(reason, index) in reasons" :key="index">{{ reason }}</li>
+        <li v-for="item in reasons" :key="item.key">
+          <span v-if="item.line" class="reason-line num">{{ item.line }}</span>
+          {{ item.text }}
+        </li>
       </ul>
       <p v-if="warning" class="preview-warning">{{ warning }}</p>
     </div>
@@ -12,9 +20,9 @@
       <button
         class="preview-btn secondary"
         type="button"
-        @click="emit('cancel')"
+        @click="emit('reject')"
       >
-        不用了
+        拒绝
       </button>
       <button
         class="preview-btn primary"
@@ -22,7 +30,7 @@
         :disabled="preview.resolution.applied === 0"
         @click="emit('apply')"
       >
-        {{ preview.resolution.needsOverwriteConfirm ? "覆盖并应用" : "应用" }}
+        接受
       </button>
     </div>
   </div>
@@ -32,10 +40,13 @@
 import { computed, defineEmits, defineProps, withDefaults } from "vue";
 
 import { CodePreview } from "@/composables/useCompanion";
-import { describeProposal } from "@/services/codeEditProposal";
+import {
+  describeProposal,
+  hasRewrite,
+  proposalStats,
+} from "@/services/codeEditProposal";
 
-const MAX_REASONS = 3;
-
+/** 编辑器打开对比时上方的一条：鸭鸭改了哪里、为什么，拒绝或接受 */
 const props = withDefaults(
   defineProps<{
     preview: CodePreview;
@@ -46,28 +57,35 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   (event: "apply"): void;
-  (event: "cancel"): void;
+  (event: "reject"): void;
 }>();
 
-const summary = computed(() => describeProposal(props.preview.proposal));
+const title = computed(() => {
+  const proposal = props.preview.proposal;
+  if (hasRewrite(proposal)) return `${props.name}整体替换了代码`;
+  return `${props.name}改了${describeProposal(proposal)}`;
+});
 
-const reasons = computed(() =>
-  props.preview.proposal.edits
-    .map((edit) => edit.reason?.trim())
-    .filter((reason): reason is string => !!reason)
-    .slice(0, MAX_REASONS)
-);
+const stats = computed(() => proposalStats(props.preview.proposal));
+
+const reasons = computed(() => {
+  const { edits } = props.preview.proposal;
+  const many = edits.length > 1 && !hasRewrite(props.preview.proposal);
+  return edits
+    .map((edit, index) => ({
+      key: index,
+      line: many ? `第 ${edit.startLine} 行` : "",
+      text: edit.reason?.trim() ?? "",
+    }))
+    .filter((item) => item.text);
+});
 
 const warning = computed(() => {
-  const { resolution, proposal } = props.preview;
-  if (resolution.applied === 0) {
-    return "代码改过了，修改对不上，重新问一次";
-  }
-  if (resolution.needsOverwriteConfirm) {
-    return "代码改过了，应用会整体覆盖（Ctrl+Z 可撤回）";
-  }
+  const { resolution } = props.preview;
+  if (resolution.applied === 0) return "代码已变，改不上了";
+  if (resolution.needsOverwriteConfirm) return "会覆盖你后来的改动";
   if (resolution.failed.length) {
-    return `代码改过了，${resolution.failed.length} 处对不上，已跳过`;
+    return `有 ${resolution.failed.length} 处对不上，会跳过`;
   }
   return "";
 });
@@ -94,20 +112,47 @@ const warning = computed(() => {
   line-height: 1.6;
 }
 
-.preview-copy strong {
-  margin-right: 8px;
+.preview-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+}
+
+.preview-title strong {
   color: var(--ink);
   font-weight: 600;
 }
 
-.preview-summary {
-  color: var(--muted);
+.preview-stats {
+  display: inline-flex;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 12px;
 }
 
+.added {
+  color: var(--success);
+}
+
+.removed {
+  color: var(--danger);
+}
+
+/* 理由多的时候在条里滚动，不把编辑器挤没 */
 .preview-reasons {
-  margin: 4px 0 0;
-  padding-left: 16px;
-  color: var(--muted);
+  max-height: 96px;
+  margin: 2px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  color: var(--body);
+}
+
+.reason-line {
+  margin-right: 6px;
+  color: var(--faint);
+  font-size: 12px;
 }
 
 .preview-warning {

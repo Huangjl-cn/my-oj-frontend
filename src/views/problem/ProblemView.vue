@@ -263,7 +263,7 @@
         :preview="companion.preview"
         :name="companionName"
         @apply="applyCompanionPreview"
-        @cancel="companion.closePreview()"
+        @reject="rejectCompanionPreview"
       />
       <div class="editor-body">
         <CodeEditor
@@ -526,6 +526,7 @@ const companion = reactive(
       language: editor.language,
       ...codeEditorRef.value?.getCursorInfo(),
     }),
+    currentCode: () => editor.code,
     applyCode: (code) => codeEditorRef.value?.replaceAll(code) ?? false,
   })
 );
@@ -569,7 +570,12 @@ const openCompanionSettings = () => {
 };
 
 const applyCompanionPreview = () => {
-  if (companion.applyPreview()) message.success("已应用修改，Ctrl+Z 可以撤回");
+  if (companion.applyPreview()) message.success("已改好，Ctrl+Z 可以撤回");
+};
+
+const rejectCompanionPreview = () => {
+  const current = companion.preview;
+  if (current) companion.rejectCodeEdit(current.messageId);
 };
 
 // ===== 提交记录 =====

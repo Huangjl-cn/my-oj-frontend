@@ -1,6 +1,8 @@
 import {
+  codeEditStatus,
   describeProposal,
   isProposalBase,
+  proposalStats,
   resolveProposal,
 } from "@/services/codeEditProposal";
 import { CodeEditProposal } from "@/services/companion";
@@ -76,7 +78,7 @@ describe("code edit proposal", () => {
       code: "new code",
       needsOverwriteConfirm: true,
     });
-    expect(describeProposal(rewrite)).toBe("整体替换为参考代码");
+    expect(describeProposal(rewrite)).toBe("整体替换");
   });
 
   it("compares with the code that was sent when it is known", async () => {
@@ -84,7 +86,50 @@ describe("code edit proposal", () => {
     await expect(isProposalBase("b", proposal, "a")).resolves.toBe(false);
   });
 
-  it("describes edits by their starting lines", () => {
-    expect(describeProposal(proposal)).toBe("2 处修改（第 1、3 行）");
+  it("names one edit by its line and several by their count", () => {
+    expect(describeProposal(proposal)).toBe("2 处修改");
+    expect(describeProposal({ ...proposal, edits: [proposal.edits[0]] })).toBe(
+      "第 3 行"
+    );
+  });
+
+  it("adds up the lines of every edit, unless an old message has none", () => {
+    const diff = (added: number, removed: number) => ({
+      added,
+      removed,
+      truncated: false,
+      lines: [],
+    });
+    const withDiffs: CodeEditProposal = {
+      ...proposal,
+      edits: [
+        { ...proposal.edits[0], diff: diff(1, 1) },
+        { ...proposal.edits[1], diff: diff(2, 2) },
+      ],
+    };
+
+    expect(proposalStats(withDiffs)).toEqual({ added: 3, removed: 3 });
+    expect(proposalStats(proposal)).toBeNull();
+  });
+
+  it("works out the card status from the decision and the code", () => {
+    expect(codeEditStatus(proposal, original)).toBe("pending");
+    expect(codeEditStatus({ ...proposal, status: "rejected" }, original)).toBe(
+      "rejected"
+    );
+    expect(codeEditStatus({ ...proposal, status: "accepted" }, "x")).toBe(
+      "accepted"
+    );
+    // 没记下决定，但代码已经是改完的样子
+    expect(codeEditStatus(proposal, proposal.resultCode)).toBe("accepted");
+    // 原文都找不到了
+    expect(codeEditStatus(proposal, "全换了\n")).toBe("stale");
+    // 整体替换总能覆盖
+    const rewrite: CodeEditProposal = {
+      baseHash: "h",
+      edits: [{ kind: "rewrite", newText: "new code", startLine: 1 }],
+      resultCode: "new code",
+    };
+    expect(codeEditStatus(rewrite, "全换了")).toBe("pending");
   });
 });

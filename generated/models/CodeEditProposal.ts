@@ -12,4 +12,5 @@ export type CodeEditProposal = {
     baseHash?: string;
     edits?: Array<CodeEdit>;
     resultCode?: string;
+    status?: string;
 };

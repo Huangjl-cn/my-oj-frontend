@@ -1,6 +1,9 @@
 import type { Mock } from "vitest";
 
-import { CompanionControllerService } from "../../generated";
+import {
+  CompanionControllerService,
+  LineDiff as LineDiffVO,
+} from "../../generated";
 import {
   applyNoteProposal,
   canApplyPreview,
@@ -10,6 +13,7 @@ import {
   normalizeNoteProposal,
   normalizeNoteProposals,
   previewNoteProposal,
+  rejectNoteProposal,
 } from "@/services/companionNotes";
 import { NoteServiceError } from "@/services/note";
 
@@ -17,11 +21,13 @@ vi.mock("../../generated", () => ({
   CompanionControllerService: {
     previewNoteEdit: vi.fn(),
     applyNoteEdit: vi.fn(),
+    rejectNoteEdit: vi.fn(),
   },
 }));
 
 const mockedPreview = CompanionControllerService.previewNoteEdit as Mock;
 const mockedApply = CompanionControllerService.applyNoteEdit as Mock;
+const mockedReject = CompanionControllerService.rejectNoteEdit as Mock;
 
 // 后端的 Long 在 JSON 里是字符串
 const update = {
@@ -61,6 +67,48 @@ describe("companion note proposals", () => {
     const list = normalizeNoteProposals([{ kind: "nope" }, update]);
     expect(list[0]).toBeNull();
     expect(list[1]?.noteId).toBe("9");
+  });
+
+  it("reads the line diff and the rejected flag", () => {
+    const diff = {
+      added: 2,
+      removed: 1,
+      truncated: false,
+      lines: [
+        { type: "del", oldLine: 2, newLine: null, text: "暴力" },
+        { type: "add", oldLine: null, newLine: 2, text: "哈希表" },
+        { type: "weird" },
+      ],
+      // 后端原样的数据：没有的行号是 null，生成的类型里写的是可选
+    } as unknown as LineDiffVO;
+
+    expect(
+      normalizeNoteProposal({ ...update, diff, rejected: true })
+    ).toMatchObject({
+      diff: { added: 2, removed: 1, lines: [{ type: "del" }, { type: "add" }] },
+      rejected: true,
+    });
+    // 旧消息没有比较结果；接受过的不算拒绝
+    expect(normalizeNoteProposal(update)?.diff).toBeNull();
+    expect(
+      normalizeNoteProposal({ ...update, applied: true, rejected: true })
+        ?.rejected
+    ).toBe(false);
+  });
+
+  it("rejects a proposal by message and index", async () => {
+    mockedReject.mockResolvedValue({
+      code: 0,
+      data: { ...update, rejected: true },
+    });
+
+    await expect(rejectNoteProposal("50", 0)).resolves.toMatchObject({
+      rejected: true,
+    });
+    expect(mockedReject).toHaveBeenCalledWith({ messageId: "50", index: 0 });
+
+    mockedReject.mockResolvedValue({ code: 40400, message: "这条提议不存在" });
+    await expect(rejectNoteProposal("50", 3)).rejects.toThrow("这条提议不存在");
   });
 
   it("describes what a proposal does", () => {

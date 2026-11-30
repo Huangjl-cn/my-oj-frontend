@@ -1,0 +1,57 @@
+/* ========================================
+   Monaco 的浮层：代码提示、提示的详情、悬停说明、参数提示。
+   和页面上的浮层一样：面板底、细边框、大圆角、浮起阴影；颜色在 monacoThemes.ts（Monaco 读不了 CSS 变量）。
+   由 components/editor/monaco.ts 引入，只在有编辑器的页面加载。
+   ======================================== */
+
+.monaco-editor .suggest-widget,
+.monaco-editor .suggest-details,
+.monaco-editor .monaco-hover,
+.monaco-editor .parameter-hints-widget {
+  border: 1px solid var(--line) !important;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-float) !important;
+  overflow: hidden;
+}
+
+/* 选中的那一行：两边留一点空，圆角，和下拉菜单的选中项一个样子 */
+.monaco-editor .suggest-widget .monaco-list .monaco-list-row {
+  padding: 0 4px;
+  border-radius: 10px;
+  background-clip: content-box;
+}
+
+.monaco-editor .suggest-widget .monaco-list .monaco-list-row .contents {
+  padding-left: 6px;
+}
+
+/* 类型图标只用灰色，颜色留给有含义的地方 */
+.monaco-editor .suggest-widget .codicon[class*="codicon-symbol-"] {
+  color: var(--faint) !important;
+}
+
+.monaco-editor
+  .suggest-widget
+  .monaco-list
+  .monaco-list-row.focused
+  .codicon[class*="codicon-symbol-"] {
+  color: var(--muted) !important;
+}
+
+/* 输入的字母在候选里加粗，不另外上色 */
+.monaco-editor .suggest-widget .monaco-highlighted-label .highlight {
+  font-weight: 600;
+}
+
+/* 详情、悬停说明里的文字用界面字体，代码仍是等宽 */
+.monaco-editor .suggest-details .docs,
+.monaco-editor .monaco-hover .hover-contents,
+.monaco-editor .parameter-hints-widget .docs {
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.monaco-editor .monaco-hover .hover-row .hover-contents {
+  padding: 6px 10px;
+}

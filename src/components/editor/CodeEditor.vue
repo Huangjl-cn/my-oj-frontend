@@ -247,6 +247,12 @@ onMounted(async () => {
     scrollBeyondLastLine: false,
     overviewRulerBorder: false,
     readOnly: false,
+    // 代码提示：关键字和文档里的词由 monacoCompletions.ts 一起给，关掉自带的免得重复
+    quickSuggestions: { other: true, comments: false, strings: false },
+    wordBasedSuggestions: false,
+    suggestFontSize: 13,
+    suggestLineHeight: 26,
+    suggest: { showStatusBar: false, preview: false },
     theme: editorTheme(),
   });
 

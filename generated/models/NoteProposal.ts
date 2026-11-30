@@ -3,6 +3,7 @@
 /* tslint:disable */
 /* eslint-disable */
 
+import type { LineDiff } from './LineDiff';
 import type { NoteChange } from './NoteChange';
 
 /**
@@ -49,8 +50,13 @@ export type NoteProposal = {
      * 一句话说明，展示给用户
      */
     reason?: string;
+    diff?: LineDiff;
     /**
-     * 用户已经点过「应用」
+     * 用户已经点过「接受」
      */
     applied?: boolean;
+    /**
+     * 用户点过「拒绝」；之后再接受会清掉
+     */
+    rejected?: boolean;
 };

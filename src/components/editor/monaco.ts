@@ -1,11 +1,17 @@
 /**
- * 按需组装 Monaco：编辑器本体 + 基础命令 + 查找替换 + 判题支持的语言。
+ * 按需组装 Monaco：编辑器本体 + 基础命令 + 查找替换 + 代码提示 + 判题支持的语言。
  * 直接 import "monaco-editor" 会把全部语言和功能都打包进来，体积大很多。
- * JavaScript 的补全和报错由 TypeScript 语言服务提供，跑在单独的 worker 里。
+ * JavaScript 的补全和报错由 TypeScript 语言服务提供，跑在单独的 worker 里；
+ * 其他语言的补全是关键字加上文档里出现过的词（见 monacoCompletions.ts）。
+ * 提示框、悬停说明的样式在 styles/monaco.css。
  */
 import * as monaco from "monaco-editor/esm/vs/editor/editor.api";
 import "monaco-editor/esm/vs/editor/browser/coreCommands";
 import "monaco-editor/esm/vs/editor/contrib/find/browser/findController";
+import "monaco-editor/esm/vs/editor/contrib/suggest/browser/suggestController";
+import "monaco-editor/esm/vs/editor/contrib/snippet/browser/snippetController2";
+import "monaco-editor/esm/vs/editor/contrib/parameterHints/browser/parameterHints";
+import "monaco-editor/esm/vs/editor/contrib/hover/browser/hover";
 import "monaco-editor/esm/vs/basic-languages/cpp/cpp.contribution";
 import "monaco-editor/esm/vs/basic-languages/go/go.contribution";
 import "monaco-editor/esm/vs/basic-languages/java/java.contribution";
@@ -16,11 +22,16 @@ import "monaco-editor/esm/vs/language/typescript/monaco.contribution";
 import EditorWorker from "monaco-editor/esm/vs/editor/editor.worker?worker";
 import TsWorker from "monaco-editor/esm/vs/language/typescript/ts.worker?worker";
 
+import { registerKeywordCompletions } from "@/components/editor/monacoCompletions";
+import "@/styles/monaco.css";
+
 self.MonacoEnvironment = {
   getWorker: (_workerId: string, label: string) =>
     label === "typescript" || label === "javascript"
       ? new TsWorker()
       : new EditorWorker(),
 };
+
+registerKeywordCompletions(monaco);
 
 export default monaco;

@@ -109,8 +109,16 @@
               </router-link>
             </template>
             <template v-else>
-              <button class="btn sm" type="button" @click="close">
-                不用了
+              <button
+                v-if="rejected"
+                class="btn sm"
+                type="button"
+                @click="close"
+              >
+                关闭
+              </button>
+              <button v-else class="btn sm" type="button" @click="reject">
+                拒绝
               </button>
               <button
                 class="btn primary sm"
@@ -161,7 +169,7 @@ const MdViewer = defineAsyncComponent(
   () => import("@/components/editor/MdViewer.vue")
 );
 
-/** 预览鸭鸭的一条笔记提议：先按笔记现在的内容让后端算一遍，用户点「应用」才写进笔记 */
+/** 预览鸭鸭的一条笔记提议：先按笔记现在的内容让后端算一遍，用户点「接受」才写进笔记 */
 const props = defineProps({
   visible: { type: Boolean, default: false },
   messageId: { type: [String, Number] as PropType<ApiId>, default: "" },
@@ -174,6 +182,7 @@ const props = defineProps({
 const emit = defineEmits<{
   (event: "update:visible", visible: boolean): void;
   (event: "applied", index: number, proposal: NoteProposalVO): void;
+  (event: "reject", index: number): void;
 }>();
 
 const viewOptions = [
@@ -246,11 +255,10 @@ const canApply = computed(() =>
   preview.value ? canApplyPreview(preview.value) : false
 );
 
-const applyText = computed(() => {
-  if (applying.value) return "正在应用…";
-  if (preview.value?.status === "overwrite") return "覆盖并应用";
-  return preview.value?.proposal.kind === "create" ? "存进笔记" : "应用";
-});
+const applyText = computed(() => (applying.value ? "正在存…" : "接受"));
+
+/** 拒绝过的不再显示「拒绝」，还可以改成接受 */
+const rejected = computed(() => !!shown.value?.rejected);
 
 const noteLink = computed(() => {
   const id = preview.value?.noteId ?? preview.value?.proposal.noteId;
@@ -258,6 +266,11 @@ const noteLink = computed(() => {
 });
 
 const close = () => emit("update:visible", false);
+
+const reject = () => {
+  emit("reject", props.index);
+  close();
+};
 
 const apply = async () => {
   if (!preview.value || applying.value) return;
@@ -278,7 +291,7 @@ const apply = async () => {
     );
     close();
   } catch (cause) {
-    applyError.value = cause instanceof Error ? cause.message : "没有应用上";
+    applyError.value = cause instanceof Error ? cause.message : "没有存上";
     // 笔记又变了：重新对一遍，按钮跟着变
     void load();
   } finally {

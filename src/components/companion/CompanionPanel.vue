@@ -121,7 +121,15 @@
             :message="item"
             :hint-steps="session.hintSteps"
             :question-id="session.questionId"
-            @preview="companion.openPreview"
+            :code-edit-status="companion.codeEditStatuses[String(item.id)]"
+            :note-states="noteStates[String(item.id)]"
+            @code-accept="acceptCode(item.id)"
+            @code-reject="companion.rejectCodeEdit(item.id)"
+            @code-compare="companion.openPreview(item.id)"
+            @note-accept="
+              (index, proposal) => acceptNote(item, index, proposal)
+            "
+            @note-reject="(index) => rejectNote(item.id, index)"
             @note-preview="
               (index, proposal) => openNotePreview(item, index, proposal)
             "
@@ -219,6 +227,7 @@
       :proposal="notePreview.proposal"
       :name="name"
       @applied="onNoteApplied"
+      @reject="(index) => rejectNote(notePreview.messageId, index)"
     />
     <AiSettingDialog
       :visible="companion.settingsOpen"
@@ -258,7 +267,14 @@ import { PetBehavior } from "@/composables/usePetBehavior";
 import { usePetLook } from "@/composables/usePetLook";
 import { ApiId } from "@/services/apiId";
 import { CompanionConversation, CompanionMessage } from "@/services/companion";
-import { NoteProposal } from "@/services/companionNotes";
+import { notifyNoteChanged } from "@/composables/useNoteSync";
+import {
+  applyNoteProposal,
+  NoteCardState,
+  NoteProposal,
+  previewNoteProposal,
+  rejectNoteProposal,
+} from "@/services/companionNotes";
 import { NoteProposal as NoteProposalVO } from "../../../generated";
 
 /** 离底部不到这么多像素时，新内容到来自动滚到底 */
@@ -392,6 +408,15 @@ const onKeydown = (event: KeyboardEvent) => {
   void submit();
 };
 
+// region 代码修改
+
+const acceptCode = async (messageId: ApiId) => {
+  const result = await props.companion.acceptCodeEdit(messageId);
+  if (result === "applied") message.success("已改好，Ctrl+Z 可以撤回");
+};
+
+// endregion
+
 // region 删除对话
 
 const deleteTarget = reactive({
@@ -438,7 +463,64 @@ const openNotePreview = (
 };
 
 const onNoteApplied = (index: number, applied: NoteProposalVO) => {
-  props.companion.markNoteApplied(notePreview.messageId, index, applied);
+  props.companion.replaceNoteProposal(notePreview.messageId, index, applied);
+};
+
+/** 卡片点过接受后才知道的状态，按消息 id、下标记 */
+const noteStates = reactive<Record<string, Record<number, NoteCardState>>>({});
+
+const setNoteState = (
+  messageId: ApiId,
+  index: number,
+  state: NoteCardState | null
+) => {
+  const key = String(messageId);
+  const states = { ...(noteStates[key] ?? {}) };
+  if (state) states[index] = state;
+  else delete states[index];
+  noteStates[key] = states;
+};
+
+/**
+ * 卡片上点「接受」：笔记没变过（或改动都能重新对上）就直接存；
+ * 有对不上的、要整篇覆盖的，打开预览让用户看一眼再定
+ */
+const acceptNote = async (
+  item: CompanionMessage,
+  index: number,
+  proposal: NoteProposal
+) => {
+  if (noteStates[String(item.id)]?.[index] === "busy") return;
+  setNoteState(item.id, index, "busy");
+  try {
+    const preview = await previewNoteProposal(item.id, index);
+    if (preview.status === "stale" || preview.status === "missing") {
+      setNoteState(item.id, index, preview.status);
+      return;
+    }
+    if (preview.status !== "ready" && preview.status !== "rebased") {
+      setNoteState(item.id, index, null);
+      openNotePreview(item, index, proposal);
+      return;
+    }
+    const result = await applyNoteProposal(item.id, index);
+    setNoteState(item.id, index, null);
+    notifyNoteChanged(result.note);
+    props.companion.replaceNoteProposal(item.id, index, result.raw);
+    message.success(`已存进「${result.note.title}」`);
+  } catch (cause) {
+    setNoteState(item.id, index, null);
+    message.error(cause instanceof Error ? cause.message : "没有存上");
+  }
+};
+
+const rejectNote = async (messageId: ApiId, index: number) => {
+  try {
+    const rejected = await rejectNoteProposal(messageId, index);
+    props.companion.replaceNoteProposal(messageId, index, rejected);
+  } catch (cause) {
+    message.error(cause instanceof Error ? cause.message : "没有记上");
+  }
 };
 
 /** 对话菜单里的「整理成笔记」：让鸭鸭把这段对话整理成一篇，回答里带着提议 */

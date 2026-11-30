@@ -22,6 +22,31 @@ const rules = (
   { token: "tag", foreground: colors.tag },
 ];
 
+/** 代码提示、悬停说明这些浮层的颜色；边框、圆角和阴影在 styles/monaco.css */
+const widgetColors = (colors: {
+  surface: string;
+  line: string;
+  text: string;
+  ink: string;
+  selected: string;
+  hover: string;
+}): Record<string, string> => ({
+  "editorSuggestWidget.background": colors.surface,
+  "editorSuggestWidget.border": colors.line,
+  "editorSuggestWidget.foreground": colors.text,
+  "editorSuggestWidget.selectedBackground": colors.selected,
+  "editorSuggestWidget.selectedForeground": colors.ink,
+  "editorSuggestWidget.highlightForeground": colors.ink,
+  "editorSuggestWidget.focusHighlightForeground": colors.ink,
+  "editorHoverWidget.background": colors.surface,
+  "editorHoverWidget.border": colors.line,
+  "editorHoverWidget.foreground": colors.text,
+  "editorHoverWidget.statusBarBackground": colors.selected,
+  "list.hoverBackground": colors.hover,
+  "list.focusOutline": "#00000000",
+  "list.focusAndSelectionOutline": "#00000000",
+});
+
 let defined = false;
 
 export const defineMonacoThemes = (monaco: typeof Monaco) => {
@@ -55,6 +80,14 @@ export const defineMonacoThemes = (monaco: typeof Monaco) => {
       "editorWidget.border": "#e9e9eb",
       "scrollbarSlider.background": "#d6d6da99",
       "scrollbarSlider.hoverBackground": "#a1a1aa99",
+      ...widgetColors({
+        surface: "#ffffff",
+        line: "#e9e9eb",
+        text: "#3f3f46",
+        ink: "#18181b",
+        selected: "#f4f4f5",
+        hover: "#f4f4f5",
+      }),
     },
   });
   monaco.editor.defineTheme(MONACO_THEMES.dark, {
@@ -85,6 +118,14 @@ export const defineMonacoThemes = (monaco: typeof Monaco) => {
       "editorWidget.border": "#232327",
       "scrollbarSlider.background": "#34343a99",
       "scrollbarSlider.hoverBackground": "#6b6b7399",
+      ...widgetColors({
+        surface: "#1c1c1f",
+        line: "#2e2e33",
+        text: "#d4d4d8",
+        ink: "#ededef",
+        selected: "#2a2a2f",
+        hover: "#232327",
+      }),
     },
   });
 };
