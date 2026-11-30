@@ -36,29 +36,30 @@
           工具 <span class="num">{{ tools.length }}</span>
         </button>
       </div>
-      <div class="detail-body">
+      <div :class="['detail-body', { flush: systemTab === 'tools' }]">
         <pre v-if="systemTab === 'prompt'" class="text">{{
           systemPrompt || "（没有记录）"
         }}</pre>
         <template v-else>
-          <p v-if="!tools.length" class="muted">这一轮没有工具</p>
-          <details v-for="tool in tools" :key="tool.name" class="tool">
-            <summary>
+          <p v-if="!tools.length" class="muted tools-empty">这一轮没有工具</p>
+          <details v-for="(tool, index) in tools" :key="tool.name" class="tool">
+            <summary class="tool-head">
+              <AppIcon
+                class="tool-arrow"
+                name="chevron-right"
+                :size="14"
+                :stroke-width="2"
+              />
+              <AppIcon class="tool-icon" name="wrench" :size="14" />
               <code class="tool-name">{{ tool.name }}</code>
               <span class="tool-desc">{{ tool.description }}</span>
             </summary>
-            <p class="tool-full">{{ tool.description }}</p>
-            <table v-if="tool.parameters.length" class="params">
-              <tr v-for="param in tool.parameters" :key="param.name">
-                <td>
-                  <code>{{ param.name }}</code>
-                  <span v-if="param.required" class="required">必填</span>
-                </td>
-                <td class="type">{{ param.type }}</td>
-                <td>{{ param.description }}</td>
-              </tr>
-            </table>
-            <p v-else class="muted">没有参数</p>
+            <div class="tool-body">
+              <p v-if="tool.description" class="tool-full">
+                {{ tool.description }}
+              </p>
+              <JsonTree :value="toolSchemas[index]" root />
+            </div>
           </details>
         </template>
       </div>
@@ -151,11 +152,13 @@ import {
 } from "vue";
 
 import AppIcon from "@/components/ui/AppIcon.vue";
+import JsonTree from "@/components/ui/JsonTree.vue";
 import {
   formatDuration,
   formatTokens,
   prettyJson,
   ROW_LABELS,
+  toolSchema,
   Trace,
   TraceRow,
   TURN_LABELS,
@@ -193,6 +196,8 @@ const tools = computed(() =>
     ? []
     : props.trace.toolSets[props.row.toolSetIndex] ?? []
 );
+
+const toolSchemas = computed(() => tools.value.map(toolSchema));
 
 const heading = computed(() => {
   const { row } = props;
@@ -406,26 +411,68 @@ p.muted {
   margin-top: 6px;
 }
 
+/* 工具：一个工具一行，展开后整块换灰底，和下一个工具分开 */
+.detail-body.flush {
+  padding: 0;
+}
+
+.tools-empty {
+  padding: 12px 16px;
+}
+
 .tool {
-  padding: 8px 0;
   border-bottom: 1px solid var(--line);
 }
 
-.tool summary {
+.tool[open] {
+  background: var(--fill);
+}
+
+.tool-head {
   display: flex;
-  gap: 10px;
-  align-items: baseline;
+  align-items: center;
+  gap: 6px;
   min-width: 0;
+  padding: 8px 16px 8px 10px;
+  list-style: none;
   cursor: pointer;
+}
+
+.tool-head::-webkit-details-marker {
+  display: none;
+}
+
+.tool:not([open]) .tool-head:hover {
+  background: var(--fill);
+}
+
+.tool-head:focus-visible {
+  outline: none;
+  box-shadow: inset var(--focus-ring);
+}
+
+.tool-arrow {
+  color: var(--faint);
+  transition: transform var(--motion-fast) var(--ease-out);
+}
+
+.tool[open] .tool-arrow {
+  transform: rotate(90deg);
+}
+
+.tool-icon {
+  color: var(--muted);
 }
 
 .tool-name {
   flex: none;
+  margin-left: 2px;
   color: var(--ink);
-  font: 12.5px var(--font-mono);
+  font: 600 12.5px var(--font-mono);
 }
 
 .tool-desc {
+  flex: 1;
   min-width: 0;
   overflow: hidden;
   color: var(--muted);
@@ -434,43 +481,24 @@ p.muted {
   text-overflow: ellipsis;
 }
 
-.tool[open] .tool-desc {
-  visibility: hidden;
+/* 内容和扳手图标对齐 */
+.tool-body {
+  padding: 2px 16px 14px 30px;
 }
 
 .tool-full {
-  margin: 8px 0;
+  margin: 0 0 10px;
   color: var(--body);
   font-size: 13px;
-  line-height: 1.6;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
-.params {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 12.5px;
-}
-
-.params td {
-  padding: 5px 8px 5px 0;
-  border-top: 1px solid var(--line);
-  color: var(--body);
-  vertical-align: top;
-}
-
-.params code {
-  font-family: var(--font-mono);
-}
-
-.params .type {
-  color: var(--faint);
-  font-family: var(--font-mono);
-}
-
-.required {
-  margin-left: 4px;
-  color: var(--faint);
-  font-size: 11px;
+@media (prefers-reduced-motion: reduce) {
+  .tool-arrow {
+    transition: none;
+  }
 }
 
 .detail-body :deep(.markdown-body) {

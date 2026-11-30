@@ -9,6 +9,7 @@ import {
   layoutTimeline,
   loadTrace,
   normalizeTrace,
+  toolSchema,
   Trace,
 } from "@/services/companionTrace";
 
@@ -221,6 +222,26 @@ describe("companion trace", () => {
     expect(formatDuration(null)).toBe("");
     expect(formatTokens(56)).toBe("56");
     expect(formatTokens(9336)).toBe("9.3k");
+  });
+
+  it("shows a tool's parameters the way the model gets them", () => {
+    expect(toolSchema(trace().toolSets[0][0])).toEqual({
+      type: "object",
+      properties: { noteId: { type: "string", description: "笔记 id" } },
+      required: ["noteId"],
+    });
+    expect(
+      toolSchema({
+        name: "searchMyNotes",
+        description: "",
+        parameters: [
+          { name: "keyword", type: "string", description: "", required: false },
+        ],
+      })
+    ).toEqual({ type: "object", properties: { keyword: { type: "string" } } });
+    expect(
+      toolSchema({ name: "listMySubmissions", description: "", parameters: [] })
+    ).toEqual({ type: "object", properties: {} });
   });
 
   it("loads a trace through the generated client", async () => {
