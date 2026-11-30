@@ -18,6 +18,10 @@ export type CompanionHintVO = {
      */
     stepTitle?: string;
     message?: string;
+    /**
+     * 这条提示的思考过程，没开思考时为 null
+     */
+    thinking?: string;
     codeEdits?: CodeEditProposal;
     contextUsage?: ContextUsageVO;
     levelSuggestion?: LevelSuggestionVO;

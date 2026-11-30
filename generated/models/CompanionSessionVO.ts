@@ -10,7 +10,7 @@ import type { HintStepVO } from './HintStepVO';
 export type CompanionSessionVO = {
     questionId?: number;
     /**
-     * 当前对话 id，聊天、提示、看答案、整理记忆都带上它
+     * 当前对话 id，聊天、提示、看答案、压缩上下文都带上它
      */
     conversationId?: number;
     /**
@@ -25,6 +25,10 @@ export type CompanionSessionVO = {
      * 提示模式 guided / direct
      */
     hintMode?: string;
+    /**
+     * 思考强度：none 不思考 / low / high / max，聊天、提示、压缩上下文都按它
+     */
+    thinkingEffort?: string;
     /**
      * 各档位的名字和说明，下标即档位（0-3）
      */

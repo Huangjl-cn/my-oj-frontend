@@ -37,6 +37,10 @@ export type CompanionMessageVO = {
      */
     submissionId?: number;
     content?: string;
+    /**
+     * 鸭鸭这条回答的思考过程，没开思考时为 null
+     */
+    thinking?: string;
     quote?: CodeQuote;
     codeEdits?: CodeEditProposal;
     /**
