@@ -14,7 +14,7 @@ export type CompanionSessionVO = {
      */
     conversationId?: number;
     /**
-     * 提示档位 0-5，5 表示看过答案
+     * 提示档位 0-3，3 表示看过答案
      */
     hintLevel?: number;
     /**
@@ -26,7 +26,7 @@ export type CompanionSessionVO = {
      */
     hintMode?: string;
     /**
-     * 各档位的名字和说明，下标即档位（0-5）
+     * 各档位的名字和说明，下标即档位（0-3）
      */
     hintSteps?: Array<HintStepVO>;
     /**

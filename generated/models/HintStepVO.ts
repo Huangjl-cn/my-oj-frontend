@@ -4,19 +4,23 @@
 /* eslint-disable */
 
 /**
- * 各档位的名字和说明，下标即档位（0-5）
+ * 各档位的名字和说明，下标即档位（0-3）
  */
 export type HintStepVO = {
     /**
-     * 档位 0-5
+     * 档位 0-3（3 是看答案）
      */
     level?: number;
     /**
-     * 名字，如「点关键」
+     * 名字，如「搭把手」
      */
     title?: string;
     /**
-     * 一句说明这一档会说到什么程度
+     * 会说到哪，一句话
      */
     description?: string;
+    /**
+     * 能帮你改代码到哪，一句话
+     */
+    codeScope?: string;
 };

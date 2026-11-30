@@ -123,6 +123,9 @@
             :question-id="session.questionId"
             :code-edit-status="companion.codeEditStatuses[String(item.id)]"
             :note-states="noteStates[String(item.id)]"
+            :level-suggestion="companion.levelSuggestions[String(item.id)]"
+            :follow-disabled="!canAsk"
+            @follow-level="followLevel(item.id)"
             @code-accept="acceptCode(item.id)"
             @code-reject="companion.rejectCodeEdit(item.id)"
             @code-compare="companion.openPreview(item.id)"
@@ -261,7 +264,7 @@ import ConversationMenu from "@/components/companion/ConversationMenu.vue";
 import HintLevelPicker from "@/components/companion/HintLevelPicker.vue";
 import NoteProposalDialog from "@/components/companion/NoteProposalDialog.vue";
 import AppIcon from "@/components/ui/AppIcon.vue";
-import { CompanionState, SOLUTION_LEVEL } from "@/composables/useCompanion";
+import { CompanionState } from "@/composables/useCompanion";
 import { toFlightRect, useDuckFlight } from "@/composables/useDuckFlight";
 import { PetBehavior } from "@/composables/usePetBehavior";
 import { usePetLook } from "@/composables/usePetLook";
@@ -349,7 +352,7 @@ const canAsk = computed(
 );
 const canSend = computed(() => canAsk.value && !!draft.value.trim());
 const solutionTitle = computed(
-  () => props.companion.steps[SOLUTION_LEVEL]?.title || "看答案"
+  () => props.companion.steps[props.companion.solutionLevel]?.title || "看答案"
 );
 const hintTitle = computed(() => {
   const step = props.companion.currentStep;
@@ -384,7 +387,9 @@ const streamingMessage = computed<CompanionMessage>(() => ({
   role: "assistant",
   type: props.companion.streaming?.type ?? "chat",
   hintLevel:
-    props.companion.streaming?.type === "solution" ? SOLUTION_LEVEL : null,
+    props.companion.streaming?.type === "solution"
+      ? props.companion.solutionLevel
+      : null,
   content: "",
 }));
 
@@ -407,6 +412,17 @@ const onKeydown = (event: KeyboardEvent) => {
   event.preventDefault();
   void submit();
 };
+
+// region 调档
+
+/** 回答下面的「调到这一档」：调档后重发；建议看答案时先确认 */
+const followLevel = async (messageId: ApiId) => {
+  stickToBottom = true;
+  const result = await props.companion.followLevelSuggestion(messageId);
+  if (result === "solution") solutionConfirmVisible.value = true;
+};
+
+// endregion
 
 // region 代码修改
 

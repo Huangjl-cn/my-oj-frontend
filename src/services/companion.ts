@@ -34,7 +34,18 @@ export type CompanionMood =
 export interface HintStep {
   level: number;
   title: string;
+  /** 会说到哪 */
   description: string;
+  /** 能帮你改代码到哪 */
+  codeScope: string;
+}
+
+/** 用户要的超出了当前档位：建议调到哪一档（只在当次回答里给，不存） */
+export interface LevelSuggestion {
+  level: number;
+  title: string;
+  /** 要做的事，如「写解题逻辑」 */
+  reason: string;
 }
 
 export interface ContextUsage {
@@ -93,11 +104,11 @@ export interface CompanionSession {
   questionId: ApiId;
   /** 当前对话，聊天、提示、看答案、整理记忆都带上它 */
   conversationId: ApiId;
-  /** 提示档位 0-5，5 表示看过答案 */
+  /** 提示档位：0 不插手 / 1 搭把手 / 2 手把手 / 3 看过答案 */
   hintLevel: number;
   effectiveLevel: number;
   hintMode: HintMode;
-  /** 6 档的名字和说明，下标即档位 */
+  /** 各档的名字和说明，下标即档位，最后一档是看答案 */
   hintSteps: HintStep[];
   canCallModel: boolean;
   mockMode: boolean;
@@ -125,6 +136,8 @@ export interface CompanionHint {
   message: string;
   codeEdits?: CodeEditProposal | null;
   contextUsage: ContextUsage;
+  /** 这一档能说的都说过了：建议调到下一档 */
+  levelSuggestion?: LevelSuggestion | null;
 }
 
 export interface CompanionHintState {
@@ -157,6 +170,8 @@ export interface CompanionStreamDone {
   hintLevel: number;
   contextUsage: ContextUsage;
   compacted: boolean;
+  /** 用户要的超出了当前档位：建议调到哪一档 */
+  levelSuggestion?: LevelSuggestion | null;
 }
 
 /** 编辑器当前状态，行号从 1 开始，没有选区时不传选区 */

@@ -53,6 +53,17 @@
           />
         </li>
       </ul>
+      <div v-if="levelSuggestion && !streaming" class="level-suggestion">
+        <span>{{ suggestionText }}</span>
+        <button
+          class="btn sm primary"
+          type="button"
+          :disabled="followDisabled"
+          @click="emit('follow-level')"
+        >
+          {{ followText }}
+        </button>
+      </div>
       <SaveToNoteMenu
         v-if="canSaveToNote && questionId != null"
         :content="message.content"
@@ -75,11 +86,14 @@ import {
 import CodeEditCard from "@/components/companion/CodeEditCard.vue";
 import NoteEditCard from "@/components/companion/NoteEditCard.vue";
 import SaveToNoteMenu from "@/components/companion/SaveToNoteMenu.vue";
-import { SOLUTION_LEVEL } from "@/composables/useCompanion";
 import { COMPANION_MOOD_LABELS } from "@/constants/companionMoods";
 import { CodeEditStatus } from "@/services/codeEditProposal";
 import { ApiId } from "@/services/apiId";
-import { CompanionMessage, HintStep } from "@/services/companion";
+import {
+  CompanionMessage,
+  HintStep,
+  LevelSuggestion,
+} from "@/services/companion";
 import {
   NoteCardState,
   NoteProposal,
@@ -105,8 +119,13 @@ const props = withDefaults(
     codeEditStatus?: CodeEditStatus;
     /** 笔记卡片点过接受后才知道的状态（正在存、对不上、已删），key 是下标 */
     noteStates?: Record<number, NoteCardState>;
+    /** 要的超出了当前档位：回答下面放「调到这一档」 */
+    levelSuggestion?: LevelSuggestion | null;
+    followDisabled?: boolean;
   }>(),
   {
+    levelSuggestion: null,
+    followDisabled: false,
     questionId: null,
     codeEditStatus: "pending",
     noteStates: () => ({}),
@@ -124,6 +143,7 @@ const emit = defineEmits<{
   (event: "note-accept", index: number, proposal: NoteProposal): void;
   (event: "note-reject", index: number): void;
   (event: "note-preview", index: number, proposal: NoteProposal): void;
+  (event: "follow-level"): void;
 }>();
 
 /** 下标和后端一致（应用时按下标找），解析不了的是 null，不显示 */
@@ -167,9 +187,26 @@ const badge = computed(() => {
     return title ? `提示 · ${title}` : "提示";
   }
   if (type === "solution") {
-    return stepTitle(SOLUTION_LEVEL) || "看答案";
+    return stepTitle(props.hintSteps.length - 1) || "看答案";
   }
   return "";
+});
+
+const suggestionText = computed(() => {
+  const suggestion = props.levelSuggestion;
+  if (!suggestion) return "";
+  return suggestion.reason
+    ? `${suggestion.reason}要到「${suggestion.title}」`
+    : `要到「${suggestion.title}」`;
+});
+
+/** 建议看答案时按钮就是「看答案」（先确认），否则调档 */
+const followText = computed(() => {
+  const suggestion = props.levelSuggestion;
+  if (!suggestion) return "";
+  return suggestion.level >= props.hintSteps.length - 1
+    ? suggestion.title
+    : `调到${suggestion.title}`;
 });
 
 /** 消息上记的（已接受、已拒绝）优先，其次是点接受后才知道的 */
@@ -364,6 +401,24 @@ const noteState = (index: number, proposal: NoteProposal): NoteCardState => {
   font-size: 12.5px;
   line-height: 1.65;
   white-space: pre-wrap;
+}
+
+.level-suggestion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  max-width: 100%;
+  margin-top: 8px;
+  padding: 7px 8px 7px 12px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-md);
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.level-suggestion .btn {
+  flex: none;
 }
 
 .note-cards {

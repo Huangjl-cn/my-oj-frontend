@@ -9,18 +9,15 @@
       aria-haspopup="listbox"
       @click="open = !open"
     >
-      <span v-if="!direct && level <= MAX_HINT_LEVEL" class="level-tag">
-        L{{ level }}
-      </span>
       <span class="level-name">{{ chipLabel }}</span>
       <AppIcon name="chevron-down" :size="12" class="chevron" />
     </button>
 
     <div v-if="open" class="level-popover">
-      <p class="popover-title">{{ name }}最多说到哪一步</p>
+      <p class="popover-title">{{ name }}帮到哪一步</p>
       <p v-if="direct" class="popover-note">已开「有问必答」，不限档位</p>
-      <p v-else-if="level > MAX_HINT_LEVEL" class="popover-note">
-        看过答案了，之后按选的档位提示
+      <p v-else-if="seenAnswer" class="popover-note">
+        看过答案了，之后按选的档位来
       </p>
       <ul class="level-list" role="listbox" aria-label="提示档位">
         <li v-for="step in adjustableSteps" :key="step.level">
@@ -30,29 +27,25 @@
             :aria-selected="step.level === level"
             :class="['level-option', { current: step.level === level }]"
             :disabled="direct || disabled"
-            @mouseenter="hovered = step.level"
-            @mouseleave="hovered = null"
-            @focus="hovered = step.level"
-            @blur="hovered = null"
             @click="choose(step.level)"
           >
-            <span class="level-tag">L{{ step.level }}</span>
-            <span class="level-name">{{ step.title }}</span>
-            <span class="level-meter" aria-hidden="true">
-              <i
-                v-for="n in MAX_HINT_LEVEL"
-                :key="n"
-                :class="{ on: n <= step.level }"
-              />
+            <span class="option-head">
+              <span class="level-name">{{ step.title }}</span>
+              <span class="level-meter" aria-hidden="true">
+                <i
+                  v-for="n in maxLevel"
+                  :key="n"
+                  :class="{ on: n <= step.level }"
+                />
+              </span>
+            </span>
+            <span class="option-line">{{ step.description }}</span>
+            <span v-if="step.codeScope" class="option-line">
+              改代码：{{ step.codeScope }}
             </span>
           </button>
         </li>
       </ul>
-      <p class="level-description" aria-live="polite">
-        {{
-          describedStep?.description ?? "把鼠标移到某一档上，看它会说到什么程度"
-        }}
-      </p>
       <button
         v-if="solutionStep"
         class="solution-btn"
@@ -73,9 +66,11 @@ import AppIcon from "@/components/ui/AppIcon.vue";
 import { computed, defineEmits, defineProps, PropType, ref } from "vue";
 
 import { useDismissable } from "@/composables/useDismissable";
-import { MAX_HINT_LEVEL, SOLUTION_LEVEL } from "@/composables/useCompanion";
 import { HintStep } from "@/services/companion";
 
+/**
+ * 提示档位：各档下标即档位，最后一档是看答案（单独一个按钮，先确认），前面的由用户调。
+ */
 const props = defineProps({
   steps: { type: Array as PropType<HintStep[]>, default: () => [] },
   level: { type: Number, default: 0 },
@@ -93,35 +88,33 @@ const emit = defineEmits<{
 
 const rootRef = ref<HTMLElement | null>(null);
 const open = ref(false);
-const hovered = ref<number | null>(null);
 useDismissable(rootRef, open);
 
-const adjustableSteps = computed(() =>
-  props.steps.filter((step) => step.level <= MAX_HINT_LEVEL)
-);
 const solutionStep = computed(() =>
-  props.steps.find((step) => step.level === SOLUTION_LEVEL)
+  props.steps.length > 1 ? props.steps[props.steps.length - 1] : undefined
+);
+const adjustableSteps = computed(() =>
+  solutionStep.value ? props.steps.slice(0, -1) : props.steps
+);
+/** 用户能调到的最高档：刻度格数 */
+const maxLevel = computed(() => Math.max(adjustableSteps.value.length - 1, 1));
+const seenAnswer = computed(
+  () => !!solutionStep.value && props.level >= solutionStep.value.level
 );
 const currentStep = computed(() =>
   props.steps.find((step) => step.level === props.level)
 );
-/** 悬停的那一档，没有悬停时是当前档 */
-const describedStep = computed(() =>
-  hovered.value == null
-    ? currentStep.value
-    : props.steps.find((step) => step.level === hovered.value)
-);
 
 const chipLabel = computed(() => {
   if (props.direct) return "不设限";
-  if (props.level > MAX_HINT_LEVEL) return "已看答案";
+  if (seenAnswer.value) return "已看答案";
   return currentStep.value?.title ?? "提示档位";
 });
 
 const chipTitle = computed(() =>
   props.direct
     ? "有问必答：不限档位"
-    : `提示档位：${currentStep.value?.description ?? ""}（点击调整）`
+    : `${currentStep.value?.description ?? "提示档位"}（点击调整）`
 );
 
 const choose = (level: number) => {
@@ -171,13 +164,6 @@ const askSolution = () => {
   opacity: 0.5;
 }
 
-.level-tag {
-  color: var(--primary);
-  font-family: var(--font-code);
-  font-size: 11px;
-  font-weight: 600;
-}
-
 .chevron {
   color: var(--muted);
   font-size: 11px;
@@ -188,7 +174,7 @@ const askSolution = () => {
   bottom: calc(100% + 8px);
   left: 0;
   z-index: 20;
-  width: 272px;
+  width: 280px;
   padding: 10px;
   background: var(--canvas);
   border: 1px solid var(--hairline);
@@ -222,12 +208,10 @@ const askSolution = () => {
 }
 
 .level-option {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  display: grid;
+  gap: 2px;
   width: 100%;
-  height: 32px;
-  padding: 0 8px;
+  padding: 7px 9px 8px;
   color: var(--body);
   background: transparent;
   border: 1px solid transparent;
@@ -255,8 +239,21 @@ const askSolution = () => {
   opacity: 0.5;
 }
 
-.level-option .level-name {
+.option-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.option-head .level-name {
   flex: 1;
+  font-weight: 600;
+}
+
+.option-line {
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.5;
 }
 
 .level-meter {
@@ -275,16 +272,9 @@ const askSolution = () => {
   background: var(--primary);
 }
 
-.level-description {
-  min-height: 38px;
-  margin: 8px 2px;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.6;
-}
-
 .solution-btn {
   display: flex;
+  margin-top: 8px;
   align-items: baseline;
   gap: 8px;
   width: 100%;

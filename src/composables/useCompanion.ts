@@ -33,6 +33,7 @@ import {
   getCompanionSession,
   HintStep,
   isKeyProblem,
+  LevelSuggestion,
   listCompanionConversations,
   listCompanionMessages,
   reactToSubmission,
@@ -43,10 +44,6 @@ import {
 } from "@/services/companion";
 import { streamCompanion } from "@/services/companionStream";
 import { instantMoodForJudge, PetMood } from "@/constants/companionMoods";
-
-/** 用户能直接调到的最高档位，第 5 档是「看答案」，走单独的入口 */
-export const MAX_HINT_LEVEL = 4;
-export const SOLUTION_LEVEL = 5;
 
 /** 对话菜单里「整理成笔记」发给鸭鸭的话 */
 export const SUMMARIZE_TO_NOTE = "把这段对话整理成一篇笔记";
@@ -92,6 +89,11 @@ export interface UseCompanionOptions {
 
 const isPersistedId = (id: ApiId) => /^\d+$/.test(String(id));
 
+/** 调档以后怎么重来：聊天重发那句话，提示再要一条 */
+type LevelRetry =
+  | { type: "chat"; message: string; quote?: CodeQuote }
+  | { type: "hint" };
+
 const sameId = (a?: ApiId | null, b?: ApiId | null) =>
   a != null && b != null && String(a) === String(b);
 
@@ -128,11 +130,24 @@ export const useCompanion = (options: UseCompanionOptions) => {
   let abortController: AbortController | undefined;
   /** 每条修改建议（按消息 id）对应的请求原文，用来判断代码在这期间有没有变 */
   const sentCodes = new Map<string, string>();
+  /** 回答下面的「调到这一档」，按消息 id 记；只在这次打开页面时有，不存 */
+  const suggestions = ref<Record<string, LevelSuggestion>>({});
+  const suggestionRetries = new Map<string, LevelRetry>();
 
   const conversationId = computed(() => session.value?.conversationId);
   const steps = computed<HintStep[]>(() => session.value?.hintSteps ?? []);
   const level = computed(() => session.value?.hintLevel ?? 0);
+  /** 看答案的档位：各档下标即档位，最后一档是看答案 */
+  const solutionLevel = computed(() => Math.max(steps.value.length - 1, 0));
   const currentStep = computed(() => steps.value[level.value]);
+  /** 还比当前档位高的建议（手动调过档就不再显示） */
+  const levelSuggestions = computed<Record<string, LevelSuggestion>>(() =>
+    Object.fromEntries(
+      Object.entries(suggestions.value).filter(
+        ([, suggestion]) => suggestion.level > level.value
+      )
+    )
+  );
   const isDirectMode = computed(() => session.value?.hintMode === "direct");
   const contextUsage = computed<ContextUsage | undefined>(
     () => session.value?.contextUsage
@@ -157,7 +172,24 @@ export const useCompanion = (options: UseCompanionOptions) => {
     abortController = undefined;
   };
 
+  const clearSuggestions = () => {
+    suggestions.value = {};
+    suggestionRetries.clear();
+  };
+
+  const rememberSuggestion = (
+    messageId: ApiId,
+    suggestion: LevelSuggestion | null | undefined,
+    retry: LevelRetry
+  ) => {
+    if (!suggestion) return;
+    const key = String(messageId);
+    suggestions.value = { ...suggestions.value, [key]: suggestion };
+    suggestionRetries.set(key, retry);
+  };
+
   const applySession = (result: CompanionSession) => {
+    clearSuggestions();
     session.value = result;
     messages.value = result.messages ?? [];
     hasMore.value = !!result.hasMoreMessages;
@@ -174,6 +206,7 @@ export const useCompanion = (options: UseCompanionOptions) => {
     loadError.value = "";
     preview.value = null;
     sentCodes.clear();
+    clearSuggestions();
     conversations.value = [];
     pet.bubble = "";
     setMood("idle");
@@ -480,7 +513,7 @@ export const useCompanion = (options: UseCompanionOptions) => {
         id: done.messageId,
         role: "assistant",
         type,
-        hintLevel: type === "solution" ? SOLUTION_LEVEL : null,
+        hintLevel: type === "solution" ? solutionLevel.value : null,
         content: reply?.text ?? "",
         codeEdits: proposal ?? null,
         noteEdits: notes ?? null,
@@ -490,6 +523,13 @@ export const useCompanion = (options: UseCompanionOptions) => {
         contextUsage: done.contextUsage,
       });
       setMood(type === "solution" ? "proud" : "encouraging", 1);
+      if (type === "chat" && body.message) {
+        rememberSuggestion(done.messageId, done.levelSuggestion, {
+          type: "chat",
+          message: body.message,
+          quote: body.quote,
+        });
+      }
       if (proposal) receiveProposal(done.messageId, snapshot.code);
       if (done.compacted) void refresh();
       return true;
@@ -557,6 +597,9 @@ export const useCompanion = (options: UseCompanionOptions) => {
         codeEdits: hint.codeEdits ?? null,
       });
       updateSession({ contextUsage: hint.contextUsage });
+      rememberSuggestion(hint.messageId, hint.levelSuggestion, {
+        type: "hint",
+      });
       setMood("encouraging", 1);
       if (hint.codeEdits) receiveProposal(hint.messageId, snapshot.code);
       return true;
@@ -568,22 +611,46 @@ export const useCompanion = (options: UseCompanionOptions) => {
     }
   };
 
-  /** 调档位（0-4），只改档位，不生成内容 */
+  /** 调档位（看答案以下），只改档位，不生成内容；返回调好了没有 */
   const changeLevel = async (target: number) => {
     const questionId = options.questionId.value;
-    if (questionId == null || busy.value || target === level.value) return;
+    if (target === level.value) return true;
+    if (questionId == null || busy.value) return false;
     const current = generation;
+    const before = level.value;
     try {
       const state = await setHintLevel(questionId, target);
-      if (current !== generation) return;
+      if (current !== generation) return false;
       updateSession({
         hintLevel: state.hintLevel,
         effectiveLevel: state.effectiveLevel,
       });
-      setMood(target < level.value ? "playful" : "thoughtful", 1);
+      setMood(target < before ? "playful" : "thoughtful", 1);
+      return true;
     } catch (error) {
       if (current === generation) handleFailure(error);
+      return false;
     }
+  };
+
+  /**
+   * 点了回答下面的「调到这一档」：调档后重发刚才那句（提示就再要一条）。
+   * 建议的是看答案时返回 "solution"，由界面先确认再走看答案。
+   */
+  const followLevelSuggestion = async (messageId: ApiId) => {
+    const key = String(messageId);
+    const suggestion = suggestions.value[key];
+    if (!suggestion || busy.value) return false;
+    if (suggestion.level >= solutionLevel.value) return "solution" as const;
+    if (!(await changeLevel(suggestion.level))) return false;
+    const retry = suggestionRetries.get(key);
+    const rest = { ...suggestions.value };
+    delete rest[key];
+    suggestions.value = rest;
+    suggestionRetries.delete(key);
+    if (retry?.type === "chat") return send(retry.message, retry.quote);
+    if (retry?.type === "hint") return askHint();
+    return true;
   };
 
   const compact = async (): Promise<CompanionCompaction | undefined> => {
@@ -692,7 +759,9 @@ export const useCompanion = (options: UseCompanionOptions) => {
     conversationId,
     steps,
     level,
+    solutionLevel,
     currentStep,
+    levelSuggestions,
     isDirectMode,
     contextUsage,
     isFreshConversation,
@@ -708,6 +777,7 @@ export const useCompanion = (options: UseCompanionOptions) => {
     summarizeToNote,
     replaceNoteProposal,
     changeLevel,
+    followLevelSuggestion,
     compact,
     onJudged,
     codeEditStatuses,

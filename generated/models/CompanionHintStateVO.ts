@@ -6,7 +6,7 @@
 export type CompanionHintStateVO = {
     questionId?: number;
     /**
-     * 提示档位 0-5
+     * 提示档位 0-3（3 是看过答案）
      */
     hintLevel?: number;
     /**
