@@ -222,6 +222,23 @@ export const prettyJson = (json: string) => {
   }
 };
 
+/** 工具的参数按发给模型的样子拼成 JSON Schema：type、properties（每个参数的类型和说明）、required */
+export const toolSchema = (tool: TraceTool) => {
+  const properties: Record<string, Record<string, string>> = {};
+  for (const param of tool.parameters) {
+    const property: Record<string, string> = {};
+    if (param.type) property.type = param.type;
+    if (param.description) property.description = param.description;
+    properties[param.name] = property;
+  }
+  const required = tool.parameters
+    .filter((param) => param.required)
+    .map((param) => param.name);
+  return required.length
+    ? { type: "object", properties, required }
+    : { type: "object", properties };
+};
+
 export type TraceRowKind =
   | "system"
   | "user"
