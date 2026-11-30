@@ -7,8 +7,10 @@
 <script setup lang="ts">
 import gfm from "@bytemd/plugin-gfm";
 import highlight from "@bytemd/plugin-highlight";
+import math from "@bytemd/plugin-math";
 import { Viewer } from "@bytemd/vue-next";
 import "bytemd/dist/index.css";
+import "katex/dist/katex.css";
 import {
   defineProps,
   nextTick,
@@ -29,7 +31,7 @@ const props = withDefaults(defineProps<Props>(), {
   value: () => "",
 });
 
-const plugins = [gfm(), highlight()];
+const plugins = [gfm(), highlight(), math()];
 
 const viewerRoot = ref<HTMLElement | null>(null);
 const copyTimers = new WeakMap<
@@ -283,6 +285,18 @@ onBeforeUnmount(() => {
 
 .markdown-body a:hover {
   text-decoration: underline;
+}
+
+/* 公式（KaTeX）：行内的跟正文一样大，单独一行的太宽时左右滑动 */
+.markdown-body .katex {
+  font-size: 1.05em;
+}
+
+.markdown-body .katex-display {
+  margin: 10px 0;
+  padding: 2px 0;
+  overflow-x: auto;
+  overflow-y: hidden;
 }
 
 .markdown-body table {

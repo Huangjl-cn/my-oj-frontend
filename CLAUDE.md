@@ -34,7 +34,7 @@ npm only: `package-lock.json` is the lockfile (`npm ci` to install). Do not add 
 - **Router:** Vue Router 4 (`createWebHistory`)
 - **HTTP:** Axios (`withCredentials: true`, interceptors in `src/plugins/axios.ts`)
 - **Editor:** Monaco Editor, assembled on demand in `src/components/editor/monaco.ts` (java, javascript, typescript, python, cpp, go)
-- **Markdown:** ByteMD (`@bytemd/vue-next`) with plugin-gfm and plugin-highlight; `MdEditor` uses ByteMD's and gfm's `zh_Hans` locales (JSON imports, hence `resolveJsonModule` in tsconfig)
+- **Markdown:** ByteMD (`@bytemd/vue-next`) with plugin-gfm, plugin-highlight and plugin-math (formulas `$...$` / `$$...$$` rendered by KaTeX, `katex/dist/katex.css` imported by `MdViewer` / `MdEditor`); `MdEditor` uses ByteMD's and gfm's `zh_Hans` locales (JSON imports, hence `resolveJsonModule` in tsconfig)
 - **Syntax highlighting:** `highlight.js` (direct dependency) — used by `CodeBlock.vue` and ByteMD's plugin-highlight; colors come from `styles/code.css`
 - **Codegen:** `openapi-typescript-codegen` generates API client from OpenAPI spec into `generated/`
 - **Tests:** Vitest 3 (jsdom), configured in `vite.config.mts`

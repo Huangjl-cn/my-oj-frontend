@@ -13,6 +13,9 @@ import gfm from "@bytemd/plugin-gfm";
 import highlight from "@bytemd/plugin-highlight";
 import { Editor } from "@bytemd/vue-next";
 import gfmZhHans from "@bytemd/plugin-gfm/locales/zh_Hans.json";
+import math from "@bytemd/plugin-math";
+import mathZhHans from "@bytemd/plugin-math/locales/zh_Hans.json";
+import "katex/dist/katex.css";
 import "bytemd/dist/index.css";
 import zhHans from "bytemd/locales/zh_Hans.json";
 import { withDefaults, defineProps } from "vue";
@@ -24,7 +27,11 @@ interface Props {
 }
 
 // 编辑器和 gfm 插件的按钮、提示都用中文
-const plugins = [gfm({ locale: gfmZhHans }), highlight()];
+const plugins = [
+  gfm({ locale: gfmZhHans }),
+  highlight(),
+  math({ locale: mathZhHans }),
+];
 
 withDefaults(defineProps<Props>(), {
   value: () => "",
