@@ -15,6 +15,14 @@ export type QuestionManageVO = {
     answer?: string;
     submitNum?: number;
     acceptedNum?: number;
+    /**
+     * 审核状态：0 待审核 / 1 已通过 / 2 未通过
+     */
+    reviewStatus?: number;
+    /**
+     * 没通过的理由
+     */
+    reviewMessage?: string;
     judgeConfig?: JudgeConfig;
     judgeCase?: JudgeCaseConfig;
     createTime?: string;

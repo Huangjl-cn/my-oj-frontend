@@ -12,6 +12,9 @@
       <slot name="trigger">
         <AppIcon v-if="icon" :name="icon" :size="21" />
       </slot>
+      <span v-if="badgeTotal" class="rail-badge num" aria-hidden="true">{{
+        formatBadge(badgeTotal)
+      }}</span>
     </button>
 
     <div v-if="open" class="menu" role="menu" :aria-label="label">
@@ -26,13 +29,16 @@
       >
         <AppIcon :name="item.icon" :size="17" />
         {{ item.label }}
+        <span v-if="item.badge" class="item-badge num">{{
+          formatBadge(item.badge)
+        }}</span>
       </button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { defineEmits, defineProps, PropType, ref, watch } from "vue";
+import { computed, defineEmits, defineProps, PropType, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 
 import AppIcon from "@/components/ui/AppIcon.vue";
@@ -40,7 +46,7 @@ import { AppIconName } from "@/components/ui/icons";
 import { RailMenuItem } from "@/components/layout/railMenu";
 import { useDismissable } from "@/composables/useDismissable";
 
-defineProps({
+const props = defineProps({
   label: { type: String, required: true },
   icon: { type: String as PropType<AppIconName>, default: undefined },
   items: { type: Array as PropType<RailMenuItem[]>, default: () => [] },
@@ -55,6 +61,13 @@ const emit = defineEmits<{
 }>();
 
 const router = useRouter();
+
+/** 按钮角上的数字：各项的数字加起来 */
+const badgeTotal = computed(() =>
+  props.items.reduce((sum, item) => sum + (item.badge ?? 0), 0)
+);
+
+const formatBadge = (value: number) => (value > 99 ? "99+" : String(value));
 const rootRef = ref<HTMLElement | null>(null);
 const open = ref(false);
 useDismissable(rootRef, open);
@@ -70,6 +83,36 @@ const choose = (item: RailMenuItem) => {
 <style scoped>
 .rail-menu {
   position: relative;
+}
+
+/* 按钮角上的数字：有事要处理（比如待审核的题） */
+.rail-badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: var(--radius-pill);
+  background: var(--danger);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.item-badge {
+  margin-left: auto;
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--danger);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
 }
 
 .menu {

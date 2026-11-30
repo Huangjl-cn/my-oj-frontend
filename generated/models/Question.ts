@@ -12,6 +12,10 @@ export type Question = {
     answer?: string;
     submitNum?: number;
     acceptedNum?: number;
+    reviewStatus?: number;
+    reviewMessage?: string;
+    reviewerId?: number;
+    reviewTime?: string;
     judgeConfig?: string;
     judgeCase?: string;
     createTime?: string;

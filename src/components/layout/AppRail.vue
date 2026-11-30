@@ -151,6 +151,7 @@ import UserHoverCard from "@/components/layout/UserHoverCard.vue";
 import { RailMenuItem } from "@/components/layout/railMenu";
 import AppIcon from "@/components/ui/AppIcon.vue";
 import UserAvatar from "@/components/user/UserAvatar.vue";
+import { usePendingReviews } from "@/composables/usePendingReviews";
 import { useSubmitCalendar } from "@/composables/useSubmitCalendar";
 import { useTheme } from "@/composables/useTheme";
 import { formatUserRole } from "@/utils/userRole";
@@ -230,10 +231,28 @@ const authorItems: RailMenuItem[] = [
   { label: "我的题目", icon: "files", to: "/my/question" },
 ];
 
-const adminItems: RailMenuItem[] = [
-  { label: "题目管理", icon: "book", to: "/manage/question/" },
+// 管理员：「题目管理」上显示待审核的题数，有待审核的直接打开待审核列表
+const { count: pendingReviews, refresh: refreshPendingReviews } =
+  usePendingReviews();
+watch(
+  isAdmin,
+  (admin) => {
+    if (admin) void refreshPendingReviews();
+  },
+  { immediate: true }
+);
+
+const adminItems = computed<RailMenuItem[]>(() => [
+  {
+    label: "题目管理",
+    icon: "book",
+    to: pendingReviews.value
+      ? "/manage/question/?review=pending"
+      : "/manage/question/",
+    badge: pendingReviews.value,
+  },
   { label: "用户管理", icon: "users", to: "/manage/user" },
-];
+]);
 
 const accountItems: RailMenuItem[] = [
   { label: "个人中心", icon: "user", to: "/profile" },

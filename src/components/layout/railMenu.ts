@@ -7,4 +7,6 @@ export interface RailMenuItem {
   to?: string;
   action?: () => void;
   danger?: boolean;
+  /** 右边的数字（比如待审核的题数），0 或不给就不显示 */
+  badge?: number;
 }

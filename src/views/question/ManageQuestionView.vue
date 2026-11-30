@@ -21,6 +21,11 @@
           placeholder="搜索题目"
           clearable
         />
+        <UiSegmented
+          v-model="reviewFilter"
+          :options="REVIEW_FILTERS"
+          label="审核状态"
+        />
         <div class="toolbar-end">
           <button
             class="icon-btn tip-down tip-end"
@@ -39,6 +44,7 @@
         <div v-if="dataList.length" :class="['list-head', columnsClass]">
           <span>题目</span>
           <span v-if="scope === 'all'">出题人</span>
+          <span>状态</span>
           <span>难度</span>
           <span>提交</span>
           <span>通过</span>
@@ -54,18 +60,32 @@
             ]"
           >
             <div class="title-cell">
-              <router-link
-                class="cell-title"
-                :to="`/problem/${question.id}`"
-                :title="question.title"
-              >
-                {{ question.title || "未命名题目" }}
-              </router-link>
-              <span v-if="topicTags(question).length" class="tag-list">
-                <span v-for="tag in topicTags(question)" :key="tag" class="tag">
-                  {{ tag }}
+              <div class="title-line">
+                <router-link
+                  class="cell-title"
+                  :to="`/problem/${question.id}`"
+                  :title="question.title"
+                >
+                  {{ question.title || "未命名题目" }}
+                </router-link>
+                <span v-if="topicTags(question).length" class="tag-list">
+                  <span
+                    v-for="tag in topicTags(question)"
+                    :key="tag"
+                    class="tag"
+                  >
+                    {{ tag }}
+                  </span>
                 </span>
-              </span>
+              </div>
+              <p
+                v-if="
+                  statusOf(question) === 'rejected' && question.reviewMessage
+                "
+                class="review-note"
+              >
+                {{ question.reviewMessage }}
+              </p>
             </div>
             <UserIdentity
               v-if="scope === 'all'"
@@ -73,6 +93,9 @@
               :size="26"
               compact
             />
+            <span :class="['review-status', statusOf(question)]">
+              {{ REVIEW_STATUS_LABELS[statusOf(question)] }}
+            </span>
             <DifficultyLabel :difficulty="getDifficulty(tagsOf(question))" />
             <span class="cell-stat num">{{ question.submitNum ?? 0 }}</span>
             <span class="cell-stat num">{{ question.acceptedNum ?? 0 }}</span>
@@ -97,6 +120,32 @@
                   :class="['chevron', { open: isExpanded(question.id) }]"
                 />
               </button>
+              <template v-if="scope === 'all'">
+                <button
+                  v-if="statusOf(question) !== 'approved'"
+                  class="icon-btn approve tip-up"
+                  type="button"
+                  data-tip="通过"
+                  aria-label="审核通过"
+                  :disabled="reviewing"
+                  @click="approve(question)"
+                >
+                  <AppIcon name="check-circle" :size="16" />
+                </button>
+                <button
+                  v-if="statusOf(question) !== 'rejected'"
+                  class="icon-btn danger tip-up"
+                  type="button"
+                  :data-tip="
+                    statusOf(question) === 'approved' ? '驳回下架' : '驳回'
+                  "
+                  aria-label="驳回"
+                  :disabled="reviewing"
+                  @click="askReject(question)"
+                >
+                  <AppIcon name="x-circle" :size="16" />
+                </button>
+              </template>
               <button
                 class="icon-btn tip-up"
                 type="button"
@@ -154,13 +203,31 @@
       tone="danger"
       @confirm="confirmDelete"
     />
+    <ConfirmDialog
+      v-model:visible="rejectTarget.visible"
+      :title="`驳回「${rejectTarget.title}」`"
+      message="出题人会看到理由"
+      confirm-text="驳回"
+      tone="danger"
+      icon="x-circle"
+      :confirm-disabled="!rejectTarget.reason.trim() || reviewing"
+      @confirm="confirmReject"
+    >
+      <textarea
+        v-model="rejectTarget.reason"
+        class="textarea reject-reason"
+        :maxlength="MAX_REJECT_MESSAGE_LENGTH"
+        placeholder="比如：用例太少，补几组边界"
+        aria-label="驳回理由"
+      />
+    </ConfirmDialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import message from "@arco-design/web-vue/es/message";
-import { computed, defineProps, ref, watch, withDefaults } from "vue";
-import { useRouter } from "vue-router";
+import { computed, defineProps, reactive, ref, watch, withDefaults } from "vue";
+import { useRoute, useRouter } from "vue-router";
 
 import ConfirmDialog from "@/components/common/ConfirmDialog.vue";
 import CompanionAvatar from "@/components/companion/CompanionAvatar.vue";
@@ -169,8 +236,19 @@ import QuestionAdminDetailsPanel from "@/components/question/QuestionAdminDetail
 import AppIcon from "@/components/ui/AppIcon.vue";
 import UiInput from "@/components/ui/UiInput.vue";
 import UiPagination from "@/components/ui/UiPagination.vue";
+import UiSegmented from "@/components/ui/UiSegmented.vue";
 import UserIdentity from "@/components/user/UserIdentity.vue";
+import { usePendingReviews } from "@/composables/usePendingReviews";
 import { ApiId, toGeneratedApiId } from "@/services/apiId";
+import {
+  MAX_REJECT_MESSAGE_LENGTH,
+  parseReviewFilter,
+  REVIEW_STATUS_LABELS,
+  REVIEW_STATUS_VALUES,
+  reviewQuestion,
+  reviewStatusOf,
+  ReviewStatus,
+} from "@/services/questionReview";
 import { formatDateTime } from "@/utils/dateTime";
 import { getDifficulty, getTopicTags } from "@/utils/difficulty";
 import {
@@ -191,6 +269,7 @@ const props = withDefaults(
 );
 
 const router = useRouter();
+const route = useRoute();
 const pageTitle = computed(() =>
   props.scope === "mine" ? "我的题目" : "题目管理"
 );
@@ -204,7 +283,22 @@ const dataList = ref<QuestionListRecord[]>([]);
 const total = ref(0);
 const loading = ref(false);
 const keyword = ref("");
-const searchParams = ref({ pageSize: 10, current: 1, title: "" });
+const REVIEW_FILTERS = [
+  { value: "all", label: "全部" },
+  { value: "pending", label: "待审核" },
+  { value: "approved", label: "已通过" },
+  { value: "rejected", label: "未通过" },
+];
+/** 图标栏「题目管理」有待审核时带着 ?review=pending 进来 */
+const reviewFilter = ref<string>(parseReviewFilter(route.query.review));
+const reviewStatusParam = (filter: string) =>
+  filter === "all" ? undefined : REVIEW_STATUS_VALUES[filter as ReviewStatus];
+const searchParams = ref({
+  pageSize: 10,
+  current: 1,
+  title: "",
+  reviewStatus: reviewStatusParam(reviewFilter.value),
+});
 const showDeleteDialog = ref(false);
 const pendingDeleteQuestion = ref<QuestionListRecord | null>(null);
 const expandedIds = ref<string[]>([]);
@@ -231,6 +325,9 @@ const getQuestionUserId = (question: QuestionListRecord) => {
 };
 
 const getAdminQuestion = (question: QuestionListRecord) => question as Question;
+
+const statusOf = (question: QuestionListRecord) =>
+  reviewStatusOf(question.reviewStatus);
 
 const formatDate = (value?: string) => formatDateTime(value).slice(0, 10);
 
@@ -286,6 +383,14 @@ watch(keyword, (value) => {
   }, 300);
 });
 
+watch(reviewFilter, (value) => {
+  searchParams.value = {
+    ...searchParams.value,
+    reviewStatus: reviewStatusParam(value),
+    current: 1,
+  };
+});
+
 const onPageChange = (page: number) => {
   searchParams.value = { ...searchParams.value, current: page };
 };
@@ -310,6 +415,54 @@ const confirmDelete = async () => {
   }
 };
 
+// ===== 审核（题目管理） =====
+const { refresh: refreshPendingReviews } = usePendingReviews();
+const reviewing = ref(false);
+const rejectTarget = reactive({
+  visible: false,
+  id: null as ApiId | null,
+  title: "",
+  reason: "",
+});
+
+const runReview = async (
+  id: ApiId,
+  approved: boolean,
+  reason?: string
+): Promise<boolean> => {
+  reviewing.value = true;
+  try {
+    await reviewQuestion(id, approved, reason);
+    message.success(approved ? "已通过" : "已驳回");
+    void loadData();
+    void refreshPendingReviews();
+    return true;
+  } catch (error) {
+    message.error(error instanceof Error ? error.message : "没有审核上");
+    return false;
+  } finally {
+    reviewing.value = false;
+  }
+};
+
+const approve = (question: QuestionListRecord) => {
+  if (question.id != null) void runReview(question.id, true);
+};
+
+const askReject = (question: QuestionListRecord) => {
+  rejectTarget.id = question.id ?? null;
+  rejectTarget.title = question.title || "未命名题目";
+  rejectTarget.reason = "";
+  rejectTarget.visible = true;
+};
+
+const confirmReject = async () => {
+  if (rejectTarget.id == null) return;
+  if (await runReview(rejectTarget.id, false, rejectTarget.reason)) {
+    rejectTarget.visible = false;
+  }
+};
+
 const doUpdate = (question: QuestionListRecord) => {
   void router.push({
     path: "/update/question",
@@ -323,18 +476,79 @@ const doUpdate = (question: QuestionListRecord) => {
 
 <style scoped>
 .cols-all {
-  grid-template-columns: minmax(0, 1fr) 150px 64px 56px 56px 96px 112px;
+  grid-template-columns: minmax(0, 1fr) 150px 64px 64px 56px 56px 96px 192px;
 }
 
 .cols-mine {
-  grid-template-columns: minmax(0, 1fr) 64px 56px 56px 96px 80px;
+  grid-template-columns: minmax(0, 1fr) 64px 64px 56px 56px 96px 80px;
 }
 
 .title-cell {
   display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+
+.title-line {
+  display: flex;
   align-items: center;
   gap: 12px;
   min-width: 0;
+  max-width: 100%;
+}
+
+/* 没通过的理由：标题下面一行 */
+.review-note {
+  max-width: 100%;
+  margin: 0;
+  overflow: hidden;
+  color: var(--danger);
+  font-size: 12.5px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* 审核状态：小圆点 + 文字，颜色只表示状态 */
+.review-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.review-status::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.review-status.pending {
+  color: var(--warning);
+  font-weight: 600;
+}
+
+.review-status.rejected {
+  color: var(--danger);
+}
+
+.review-status.approved::before {
+  background: var(--success);
+}
+
+.icon-btn.approve:hover:not(:disabled) {
+  color: var(--success);
+}
+
+.reject-reason {
+  margin-top: 12px;
+  min-height: 84px;
 }
 
 .title-cell .cell-title {
@@ -361,11 +575,11 @@ const doUpdate = (question: QuestionListRecord) => {
 
 @media (max-width: 1100px) {
   .cols-all {
-    grid-template-columns: minmax(0, 1fr) 64px 56px 56px 112px;
+    grid-template-columns: minmax(0, 1fr) 64px 64px 56px 56px 192px;
   }
 
   .cols-all > :nth-child(2),
-  .cols-all > :nth-child(6) {
+  .cols-all > :nth-child(7) {
     display: none;
   }
 
@@ -377,10 +591,10 @@ const doUpdate = (question: QuestionListRecord) => {
 @media (max-width: 720px) {
   .cols-all,
   .cols-mine {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
   }
 
-  .list-row > :not(.title-cell):not(.row-actions) {
+  .list-row > :not(.title-cell):not(.review-status):not(.row-actions) {
     display: none;
   }
 }

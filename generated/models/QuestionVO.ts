@@ -14,6 +14,8 @@ export type QuestionVO = {
     tags?: Array<string>;
     submitNum?: number;
     acceptedNum?: number;
+    reviewStatus?: number;
+    reviewMessage?: string;
     judgeConfig?: JudgeConfig;
     createTime?: string;
     updateTime?: string;
