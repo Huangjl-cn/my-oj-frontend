@@ -5,11 +5,12 @@ import {
   NoteProposal as NoteProposalVO,
 } from "../../generated";
 import { ApiId, toGeneratedApiId } from "@/services/apiId";
+import { LineDiff, normalizeLineDiff } from "@/services/lineDiff";
 import { Note, normalizeNote, NoteServiceError } from "@/services/note";
 
 /**
  * 鸭鸭的笔记提议：聊天时鸭鸭提议新建或修改笔记，随回答保存在消息的 noteEdits 里；
- * 用户预览后点「应用」，后端才写进笔记。接口说明见后端 docs/frontend/ai-companion.md 的「笔记」一节。
+ * 用户点「接受」后端才写进笔记，点「拒绝」只做个标记。接口说明见后端 docs/frontend/ai-companion.md 的「笔记」一节。
  */
 
 export type NoteChangeKind = "replace" | "append" | "rewrite";
@@ -35,8 +36,20 @@ export type NoteProposal = {
   /** 提议时算好的全文 */
   content: string;
   reason: string;
+  /** 提议前后的正文按行比较；旧消息里没有 */
+  diff: LineDiff | null;
   applied: boolean;
+  rejected: boolean;
 };
+
+/** 聊天里笔记卡片的状态：busy 正在存，stale 修改都对不上了，missing 笔记已经删了（后两种点接受后才知道） */
+export type NoteCardState =
+  | "pending"
+  | "busy"
+  | "applied"
+  | "rejected"
+  | "stale"
+  | "missing";
 
 /** 预览时按笔记现在的内容算出的状态 */
 export type NotePreviewStatus =
@@ -104,7 +117,9 @@ export const normalizeNoteProposal = (
       .filter((item): item is NoteChange => item !== null),
     content: vo.content ?? "",
     reason: vo.reason?.trim() ?? "",
+    diff: normalizeLineDiff(vo.diff),
     applied: vo.applied === true,
+    rejected: vo.rejected === true && vo.applied !== true,
   };
 };
 
@@ -202,7 +217,7 @@ export const describePreviewStatus = (preview: NotePreview) => {
     case "partial":
       return `笔记之后改过，${preview.skipped} 处对不上，会跳过`;
     case "overwrite":
-      return "笔记之后改过，应用会整篇覆盖";
+      return "笔记之后改过，接受会整篇覆盖";
     case "stale":
       return "笔记之后改过，修改都对不上了";
     case "missing":
@@ -216,3 +231,16 @@ export const canApplyPreview = (preview: NotePreview) =>
   preview.status !== "stale" &&
   preview.status !== "missing" &&
   preview.status !== "applied";
+
+/** 拒绝一条提议，返回后端标记好的那条（原样，用来替换消息上的） */
+export const rejectNoteProposal = async (
+  messageId: ApiId,
+  index: number
+): Promise<NoteProposalVO> =>
+  unwrap(
+    await CompanionControllerService.rejectNoteEdit({
+      messageId: toGeneratedApiId(messageId),
+      index,
+    }),
+    "没有记上"
+  );

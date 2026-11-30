@@ -11,6 +11,8 @@ import {
 import { NoteProposal as NoteProposalVO } from "../../generated";
 import { ApiId } from "@/services/apiId";
 import {
+  codeEditStatus,
+  CodeEditStatus,
   isProposalBase,
   ProposalResolution,
   resolveProposal,
@@ -25,6 +27,7 @@ import {
   CompanionSession,
   compactCompanionMemory,
   ContextUsage,
+  decideCodeEdit,
   describeCompanionError,
   deleteCompanionConversation,
   getCompanionSession,
@@ -63,6 +66,8 @@ export interface StreamingReply {
 }
 
 export interface CodePreview {
+  /** 修改建议所在的消息 */
+  messageId: ApiId;
   proposal: CodeEditProposal;
   resolution: ProposalResolution;
 }
@@ -79,6 +84,8 @@ export interface UseCompanionOptions {
   enabled: Ref<boolean>;
   /** 编辑器当前状态，每次请求时现取 */
   getSnapshot: () => CodeSnapshot;
+  /** 编辑器里的代码（响应式），用来随时算出每条修改建议还能不能用；不给就用 getSnapshot */
+  currentCode?: () => string;
   /** 把应用修改后的代码写回编辑器，返回是否成功 */
   applyCode: (code: string) => boolean;
 }
@@ -119,8 +126,8 @@ export const useCompanion = (options: UseCompanionOptions) => {
   let generation = 0;
   let localSeq = 0;
   let abortController: AbortController | undefined;
-  /** 每条修改建议对应的请求原文，用来判断代码在这期间有没有变 */
-  const sentCodes = new WeakMap<CodeEditProposal, string>();
+  /** 每条修改建议（按消息 id）对应的请求原文，用来判断代码在这期间有没有变 */
+  const sentCodes = new Map<string, string>();
 
   const conversationId = computed(() => session.value?.conversationId);
   const steps = computed<HintStep[]>(() => session.value?.hintSteps ?? []);
@@ -166,6 +173,7 @@ export const useCompanion = (options: UseCompanionOptions) => {
     lastError.value = "";
     loadError.value = "";
     preview.value = null;
+    sentCodes.clear();
     conversations.value = [];
     pet.bubble = "";
     setMood("idle");
@@ -321,36 +329,108 @@ export const useCompanion = (options: UseCompanionOptions) => {
 
   // endregion
 
-  // region 代码修改预览
+  // region 代码修改：预览、接受、拒绝
 
-  const openPreview = async (proposal: CodeEditProposal) => {
+  const readCode = options.currentCode ?? (() => options.getSnapshot().code);
+
+  const findProposal = (messageId: ApiId) =>
+    messages.value.find((item) => sameId(item.id, messageId))?.codeEdits ??
+    null;
+
+  /** 每条带代码修改的消息现在的状态，key 是消息 id；随编辑器里的代码变 */
+  const codeEditStatuses = computed(() => {
+    const code = readCode();
+    const statuses: Record<string, CodeEditStatus> = {};
+    for (const item of messages.value) {
+      if (item.codeEdits) {
+        statuses[String(item.id)] = codeEditStatus(item.codeEdits, code);
+      }
+    }
+    return statuses;
+  });
+
+  /** 按编辑器现在的代码算出应用后的样子 */
+  const resolveFor = async (messageId: ApiId, proposal: CodeEditProposal) => {
     const currentCode = options.getSnapshot().code;
     const baseMatches = await isProposalBase(
       currentCode,
       proposal,
-      sentCodes.get(proposal)
+      sentCodes.get(String(messageId))
     );
-    preview.value = {
-      proposal,
-      resolution: resolveProposal(currentCode, proposal, baseMatches),
-    };
+    return resolveProposal(currentCode, proposal, baseMatches);
+  };
+
+  /** 在编辑器里打开对比 */
+  const openPreview = async (messageId: ApiId) => {
+    const proposal = findProposal(messageId);
+    if (!proposal) return;
+    const resolution = await resolveFor(messageId, proposal);
+    preview.value = { messageId, proposal, resolution };
   };
 
   const closePreview = () => {
     preview.value = null;
   };
 
-  const applyPreview = () => {
-    const current = preview.value;
-    if (!current || current.resolution.applied === 0) return false;
-    const applied = options.applyCode(current.resolution.code);
-    if (applied) preview.value = null;
-    return applied;
+  /** 记下决定：先改本地的，再告诉后端（失败不影响使用，刷新后按代码推断） */
+  const markCodeEdit = (messageId: ApiId, status: "accepted" | "rejected") => {
+    messages.value = messages.value.map((item) =>
+      sameId(item.id, messageId) && item.codeEdits
+        ? { ...item, codeEdits: { ...item.codeEdits, status } }
+        : item
+    );
+    if (isPersistedId(messageId)) {
+      void decideCodeEdit(messageId, status).catch(() => undefined);
+    }
   };
 
-  const receiveProposal = (proposal: CodeEditProposal, sentCode: string) => {
-    sentCodes.set(proposal, sentCode);
-    void openPreview(proposal);
+  const applyResolution = (
+    messageId: ApiId,
+    resolution: ProposalResolution
+  ) => {
+    if (resolution.applied === 0 || !options.applyCode(resolution.code)) {
+      return false;
+    }
+    // 代码变了，别的对比也过期了
+    preview.value = null;
+    markCodeEdit(messageId, "accepted");
+    return true;
+  };
+
+  /** 对比条上点「接受」 */
+  const applyPreview = () => {
+    const current = preview.value;
+    if (!current) return false;
+    return applyResolution(current.messageId, current.resolution);
+  };
+
+  /**
+   * 卡片上点「接受」：能直接改就改；有对不上的或要覆盖之后的改动，先打开对比让用户看一眼。
+   * 返回 applied 已经改好 / preview 打开了对比 / stale 改不上
+   */
+  const acceptCodeEdit = async (
+    messageId: ApiId
+  ): Promise<"applied" | "preview" | "stale"> => {
+    const proposal = findProposal(messageId);
+    if (!proposal) return "stale";
+    const resolution = await resolveFor(messageId, proposal);
+    if (resolution.applied === 0) return "stale";
+    if (resolution.needsOverwriteConfirm || resolution.failed.length) {
+      preview.value = { messageId, proposal, resolution };
+      return "preview";
+    }
+    return applyResolution(messageId, resolution) ? "applied" : "stale";
+  };
+
+  const rejectCodeEdit = (messageId: ApiId) => {
+    if (sameId(preview.value?.messageId, messageId)) preview.value = null;
+    markCodeEdit(messageId, "rejected");
+  };
+
+  /** 刚收到的修改建议：记下请求时的代码，直接打开对比 */
+  const receiveProposal = (messageId: ApiId, sentCode: string) => {
+    sentCodes.set(String(messageId), sentCode);
+    void openPreview(messageId);
   };
 
   // endregion
@@ -410,7 +490,7 @@ export const useCompanion = (options: UseCompanionOptions) => {
         contextUsage: done.contextUsage,
       });
       setMood(type === "solution" ? "proud" : "encouraging", 1);
-      if (proposal) receiveProposal(proposal, snapshot.code);
+      if (proposal) receiveProposal(done.messageId, snapshot.code);
       if (done.compacted) void refresh();
       return true;
     } catch (error) {
@@ -478,7 +558,7 @@ export const useCompanion = (options: UseCompanionOptions) => {
       });
       updateSession({ contextUsage: hint.contextUsage });
       setMood("encouraging", 1);
-      if (hint.codeEdits) receiveProposal(hint.codeEdits, snapshot.code);
+      if (hint.codeEdits) receiveProposal(hint.messageId, snapshot.code);
       return true;
     } catch (error) {
       if (current === generation) handleFailure(error);
@@ -530,16 +610,16 @@ export const useCompanion = (options: UseCompanionOptions) => {
 
   // region 笔记提议
 
-  /** 用户应用了某条笔记提议：换成后端标记为已应用的那条 */
-  const markNoteApplied = (
+  /** 用户接受或拒绝了某条笔记提议：换成后端标记好的那条 */
+  const replaceNoteProposal = (
     messageId: ApiId,
     index: number,
-    applied: NoteProposalVO
+    updated: NoteProposalVO
   ) => {
     messages.value = messages.value.map((item) => {
       if (!sameId(item.id, messageId) || !item.noteEdits?.[index]) return item;
       const noteEdits = [...item.noteEdits];
-      noteEdits[index] = applied;
+      noteEdits[index] = updated;
       return { ...item, noteEdits };
     });
   };
@@ -626,13 +706,16 @@ export const useCompanion = (options: UseCompanionOptions) => {
     askHint,
     showSolution,
     summarizeToNote,
-    markNoteApplied,
+    replaceNoteProposal,
     changeLevel,
     compact,
     onJudged,
+    codeEditStatuses,
     openPreview,
     closePreview,
     applyPreview,
+    acceptCodeEdit,
+    rejectCodeEdit,
     openPanel,
     closePanel,
     dismissBubble,

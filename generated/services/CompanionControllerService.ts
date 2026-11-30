@@ -2,6 +2,7 @@
 /* istanbul ignore file */
 /* tslint:disable */
 /* eslint-disable */
+import type { BaseResponseCodeEditProposal } from '../models/BaseResponseCodeEditProposal';
 import type { BaseResponseCompanionCompactionVO } from '../models/BaseResponseCompanionCompactionVO';
 import type { BaseResponseCompanionHintStateVO } from '../models/BaseResponseCompanionHintStateVO';
 import type { BaseResponseCompanionHintVO } from '../models/BaseResponseCompanionHintVO';
@@ -12,13 +13,16 @@ import type { BaseResponseCompanionSessionVO } from '../models/BaseResponseCompa
 import type { BaseResponseCompanionTraceVO } from '../models/BaseResponseCompanionTraceVO';
 import type { BaseResponseListCompanionConversationVO } from '../models/BaseResponseListCompanionConversationVO';
 import type { BaseResponseListCompanionMessageVO } from '../models/BaseResponseListCompanionMessageVO';
+import type { BaseResponseNoteProposal } from '../models/BaseResponseNoteProposal';
 import type { CompanionChatRequest } from '../models/CompanionChatRequest';
+import type { CompanionCodeEditDecideRequest } from '../models/CompanionCodeEditDecideRequest';
 import type { CompanionCompactRequest } from '../models/CompanionCompactRequest';
 import type { CompanionDeleteConversationRequest } from '../models/CompanionDeleteConversationRequest';
 import type { CompanionHintRequest } from '../models/CompanionHintRequest';
 import type { CompanionLevelRequest } from '../models/CompanionLevelRequest';
 import type { CompanionNewConversationRequest } from '../models/CompanionNewConversationRequest';
 import type { CompanionNoteApplyRequest } from '../models/CompanionNoteApplyRequest';
+import type { CompanionNoteRejectRequest } from '../models/CompanionNoteRejectRequest';
 import type { CompanionReactRequest } from '../models/CompanionReactRequest';
 import type { CompanionSolutionRequest } from '../models/CompanionSolutionRequest';
 import type { CompanionSwitchConversationRequest } from '../models/CompanionSwitchConversationRequest';
@@ -93,6 +97,23 @@ requestBody: CompanionReactRequest,
         return __request(OpenAPI, {
             method: 'POST',
             url: '/companion/react',
+            body: requestBody,
+            mediaType: 'application/json',
+        });
+    }
+
+    /**
+     * 拒绝鸭鸭的一条笔记提议
+     * @param requestBody 
+     * @returns BaseResponseNoteProposal OK
+     * @throws ApiError
+     */
+    public static rejectNoteEdit(
+requestBody: CompanionNoteRejectRequest,
+): CancelablePromise<BaseResponseNoteProposal> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/companion/note/reject',
             body: requestBody,
             mediaType: 'application/json',
         });
@@ -178,6 +199,23 @@ requestBody: CompanionCompactRequest,
         return __request(OpenAPI, {
             method: 'POST',
             url: '/companion/compact',
+            body: requestBody,
+            mediaType: 'application/json',
+        });
+    }
+
+    /**
+     * 记下对一条代码修改建议的决定：接受或拒绝（代码由前端写进编辑器）
+     * @param requestBody 
+     * @returns BaseResponseCodeEditProposal OK
+     * @throws ApiError
+     */
+    public static decideCodeEdit(
+requestBody: CompanionCodeEditDecideRequest,
+): CancelablePromise<BaseResponseCodeEditProposal> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/companion/code-edit/decide',
             body: requestBody,
             mediaType: 'application/json',
         });

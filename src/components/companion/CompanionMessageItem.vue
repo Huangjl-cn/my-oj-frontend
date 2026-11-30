@@ -33,37 +33,24 @@
           <i></i><i></i><i></i>
         </span>
       </div>
-      <button
-        v-if="message.codeEdits"
-        class="edits-btn"
-        type="button"
-        @click="emit('preview', message.codeEdits)"
-      >
-        查看代码修改（{{ editsLabel }}）
-      </button>
+      <CodeEditCard
+        v-if="message.codeEdits && !streaming"
+        :proposal="message.codeEdits"
+        :status="codeEditStatus"
+        @accept="emit('code-accept')"
+        @reject="emit('code-reject')"
+        @compare="emit('code-compare')"
+      />
       <ul v-if="noteProposals.length" class="note-cards">
         <li v-for="(item, index) in noteProposals" :key="index">
-          <button
+          <NoteEditCard
             v-if="item"
-            :class="['note-card', { applied: item.applied }]"
-            type="button"
-            @click="emit('note-preview', index, item)"
-          >
-            <span class="note-icon" aria-hidden="true">
-              <AppIcon :name="item.applied ? 'check' : 'notebook'" :size="15" />
-            </span>
-            <span class="note-copy">
-              <span class="note-title">{{ describeNoteProposal(item) }}</span>
-              <span class="note-sub">{{
-                item.applied
-                  ? "已存进笔记"
-                  : item.reason || "点开预览，满意再应用"
-              }}</span>
-            </span>
-            <span class="note-action">{{
-              item.applied ? "查看" : "预览"
-            }}</span>
-          </button>
+            :proposal="item"
+            :state="noteState(index, item)"
+            @accept="emit('note-accept', index, item)"
+            @reject="emit('note-reject', index)"
+            @open="emit('note-preview', index, item)"
+          />
         </li>
       </ul>
       <SaveToNoteMenu
@@ -85,19 +72,16 @@ import {
   withDefaults,
 } from "vue";
 
+import CodeEditCard from "@/components/companion/CodeEditCard.vue";
+import NoteEditCard from "@/components/companion/NoteEditCard.vue";
 import SaveToNoteMenu from "@/components/companion/SaveToNoteMenu.vue";
-import AppIcon from "@/components/ui/AppIcon.vue";
 import { SOLUTION_LEVEL } from "@/composables/useCompanion";
 import { COMPANION_MOOD_LABELS } from "@/constants/companionMoods";
-import { describeProposal } from "@/services/codeEditProposal";
+import { CodeEditStatus } from "@/services/codeEditProposal";
 import { ApiId } from "@/services/apiId";
+import { CompanionMessage, HintStep } from "@/services/companion";
 import {
-  CodeEditProposal,
-  CompanionMessage,
-  HintStep,
-} from "@/services/companion";
-import {
-  describeNoteProposal,
+  NoteCardState,
   NoteProposal,
   normalizeNoteProposals,
 } from "@/services/companionNotes";
@@ -117,9 +101,15 @@ const props = withDefaults(
     thinking?: string;
     /** 本题 id：有了才显示「存进笔记」 */
     questionId?: ApiId | null;
+    /** 代码修改现在的状态（随编辑器里的代码变） */
+    codeEditStatus?: CodeEditStatus;
+    /** 笔记卡片点过接受后才知道的状态（正在存、对不上、已删），key 是下标 */
+    noteStates?: Record<number, NoteCardState>;
   }>(),
   {
     questionId: null,
+    codeEditStatus: "pending",
+    noteStates: () => ({}),
     hintSteps: () => [],
     streaming: false,
     streamingText: "",
@@ -128,7 +118,11 @@ const props = withDefaults(
 );
 
 const emit = defineEmits<{
-  (event: "preview", proposal: CodeEditProposal): void;
+  (event: "code-accept"): void;
+  (event: "code-reject"): void;
+  (event: "code-compare"): void;
+  (event: "note-accept", index: number, proposal: NoteProposal): void;
+  (event: "note-reject", index: number): void;
   (event: "note-preview", index: number, proposal: NoteProposal): void;
 }>();
 
@@ -178,9 +172,12 @@ const badge = computed(() => {
   return "";
 });
 
-const editsLabel = computed(() =>
-  props.message.codeEdits ? describeProposal(props.message.codeEdits) : ""
-);
+/** 消息上记的（已接受、已拒绝）优先，其次是点接受后才知道的 */
+const noteState = (index: number, proposal: NoteProposal): NoteCardState => {
+  if (proposal.applied) return "applied";
+  if (proposal.rejected) return "rejected";
+  return props.noteStates[index] ?? "pending";
+};
 </script>
 
 <style scoped>
@@ -369,105 +366,13 @@ const editsLabel = computed(() =>
   white-space: pre-wrap;
 }
 
-.edits-btn {
-  align-self: flex-start;
-  height: 30px;
-  padding: 0 14px;
-  color: var(--on-primary);
-  background: var(--primary);
-  border: none;
-  border-radius: var(--radius-pill);
-  font-family: var(--font-sans);
-  font-size: 12.5px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
 .note-cards {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   margin: 2px 0 0;
   padding: 0;
   list-style: none;
-}
-
-/* 笔记提议：紫色是笔记的颜色（和图标栏一致） */
-.note-card {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 12px;
-  border: 1px solid color-mix(in srgb, var(--tint-violet) 28%, var(--line));
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--tint-violet) 5%, var(--panel));
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: border-color var(--motion-fast) ease,
-    background-color var(--motion-fast) ease;
-}
-
-.note-card:hover {
-  border-color: color-mix(in srgb, var(--tint-violet) 55%, var(--line));
-  background: color-mix(in srgb, var(--tint-violet) 9%, var(--panel));
-}
-
-.note-card.applied {
-  border-color: var(--line);
-  background: var(--panel);
-}
-
-.note-icon {
-  width: 28px;
-  height: 28px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--tint-violet) 14%, var(--panel));
-  color: var(--tint-violet);
-}
-
-.note-card.applied .note-icon {
-  background: var(--fill);
-  color: var(--success);
-}
-
-.note-copy {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-  gap: 1px;
-}
-
-.note-title {
-  overflow: hidden;
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.note-sub {
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 12px;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.note-action {
-  flex: none;
-  color: var(--tint-violet);
-  font-size: 12.5px;
-  font-weight: 600;
-}
-
-.note-card.applied .note-action {
-  color: var(--muted);
 }
 
 .compaction summary {

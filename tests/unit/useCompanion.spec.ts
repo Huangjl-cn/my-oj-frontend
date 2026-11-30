@@ -5,6 +5,7 @@ import { SUMMARIZE_TO_NOTE, useCompanion } from "@/composables/useCompanion";
 import {
   CompanionApiError,
   CompanionSession,
+  decideCodeEdit,
   deleteCompanionConversation,
   getCompanionSession,
   reactToSubmission,
@@ -30,6 +31,7 @@ vi.mock("@/services/companion", async (importOriginal) => ({
   setHintLevel: vi.fn(),
   compactCompanionMemory: vi.fn(),
   deleteCompanionConversation: vi.fn(),
+  decideCodeEdit: vi.fn(),
 }));
 
 const mockedSession = getCompanionSession as Mock;
@@ -39,6 +41,7 @@ const mockedHint = requestHint as Mock;
 const mockedSetLevel = setHintLevel as Mock;
 const mockedStart = startCompanionConversation as Mock;
 const mockedSwitch = switchCompanionConversation as Mock;
+const mockedDecide = decideCodeEdit as Mock;
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -89,6 +92,7 @@ describe("useCompanion", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     mockedSession.mockResolvedValue(session());
+    mockedDecide.mockResolvedValue({});
   });
 
   it("loads the session of the current question only when logged in", async () => {
@@ -146,9 +150,84 @@ describe("useCompanion", () => {
     expect(companion.busy.value).toBeNull();
     expect(companion.preview.value?.resolution.code).toBe("int a = 1;\n");
 
+    expect(companion.codeEditStatuses.value["21"]).toBe("pending");
+
     expect(companion.applyPreview()).toBe(true);
     expect(applyCode).toHaveBeenCalledWith("int a = 1;\n");
     expect(companion.preview.value).toBeNull();
+    // 接受记到消息上，也告诉后端
+    expect(companion.messages.value[1].codeEdits?.status).toBe("accepted");
+    expect(companion.codeEditStatuses.value["21"]).toBe("accepted");
+    expect(mockedDecide).toHaveBeenCalledWith("21", "accepted");
+  });
+
+  it("accepts from the card directly and rejects without touching the code", async () => {
+    const edit = (id: string) => ({
+      id,
+      role: "assistant" as const,
+      type: "chat" as const,
+      content: "改好了",
+      codeEdits: {
+        baseHash: "h",
+        edits: [
+          {
+            kind: "replace" as const,
+            oldText: "int a = 1",
+            newText: "int a = 1;",
+            startLine: 1,
+          },
+        ],
+        resultCode: "int a = 1;\n",
+        status: "pending" as const,
+      },
+    });
+    mockedSession.mockResolvedValue(
+      session({ messages: [edit("31"), edit("32")] })
+    );
+    const { companion, applyCode } = setup();
+    await flush();
+
+    // 刚打开对比，然后拒绝：对比关掉，代码不动
+    await companion.openPreview("32");
+    expect(companion.preview.value?.messageId).toBe("32");
+    companion.rejectCodeEdit("32");
+    expect(companion.preview.value).toBeNull();
+    expect(companion.codeEditStatuses.value["32"]).toBe("rejected");
+    expect(mockedDecide).toHaveBeenCalledWith("32", "rejected");
+    expect(applyCode).not.toHaveBeenCalled();
+
+    // 代码没变过，卡片上点接受直接改
+    await expect(companion.acceptCodeEdit("31")).resolves.toBe("applied");
+    expect(applyCode).toHaveBeenCalledWith("int a = 1;\n");
+    expect(companion.codeEditStatuses.value["31"]).toBe("accepted");
+  });
+
+  it("opens the comparison first when a rewrite would overwrite later changes", async () => {
+    mockedSession.mockResolvedValue(
+      session({
+        messages: [
+          {
+            id: "33",
+            role: "assistant",
+            type: "solution",
+            content: "参考代码",
+            codeEdits: {
+              baseHash: "not-this-code",
+              edits: [{ kind: "rewrite", newText: "new code", startLine: 1 }],
+              resultCode: "new code\n",
+            },
+          },
+        ],
+      })
+    );
+    const { companion, applyCode } = setup();
+    await flush();
+
+    await expect(companion.acceptCodeEdit("33")).resolves.toBe("preview");
+    expect(applyCode).not.toHaveBeenCalled();
+    expect(companion.preview.value?.resolution.needsOverwriteConfirm).toBe(
+      true
+    );
   });
 
   it("keeps the note proposals on the reply and marks one applied", async () => {
@@ -174,14 +253,18 @@ describe("useCompanion", () => {
     const reply = companion.messages.value[1];
     expect(reply.noteEdits).toEqual([note]);
 
-    companion.markNoteApplied("22", 0, { ...note, applied: true, noteId: 30 });
+    companion.replaceNoteProposal("22", 0, {
+      ...note,
+      applied: true,
+      noteId: 30,
+    });
     expect(companion.messages.value[1].noteEdits?.[0]).toMatchObject({
       applied: true,
       noteId: 30,
     });
     // 别的消息、不存在的下标不受影响
-    companion.markNoteApplied("21", 0, { ...note, title: "别的" });
-    companion.markNoteApplied("22", 3, { ...note, title: "别的" });
+    companion.replaceNoteProposal("21", 0, { ...note, title: "别的" });
+    companion.replaceNoteProposal("22", 3, { ...note, title: "别的" });
     expect(companion.messages.value[1].noteEdits).toHaveLength(1);
     expect(companion.messages.value[1].noteEdits?.[0].title).toBe(
       "两数之和 笔记"

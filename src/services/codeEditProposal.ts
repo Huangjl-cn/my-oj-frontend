@@ -1,7 +1,8 @@
 import { CodeEdit, CodeEditProposal } from "@/services/companion";
+import { LineDiff, normalizeLineDiff, sumLineDiffs } from "@/services/lineDiff";
 
 /**
- * 陪练提出的代码修改：用户预览后再应用。
+ * 陪练提出的代码修改：用户预览后点「接受」才写进编辑器，接受或拒绝都记到后端（消息上的 status）。
  *
  * 修改是针对请求时那份代码算的（baseHash 是那份代码的 SHA-256）。用户在模型思考期间可能又改了代码，
  * 这时不能直接用 resultCode 覆盖，要逐处在当前代码里找原文重新应用。
@@ -103,11 +104,40 @@ export const resolveProposal = (
   return { code, applied, failed, needsOverwriteConfirm: false };
 };
 
-/** 修改说明，用于预览条 */
+/** 修改是哪几行：一处时「第 27 行」，多处时「3 处修改」，整体替换时「整体替换」 */
 export const describeProposal = (proposal: CodeEditProposal) => {
-  if (hasRewrite(proposal)) return "整体替换为参考代码";
-  const lines = Array.from(
-    new Set(proposal.edits.map((edit) => edit.startLine))
-  ).sort((a, b) => a - b);
-  return `${proposal.edits.length} 处修改（第 ${lines.join("、")} 行）`;
+  if (hasRewrite(proposal)) return "整体替换";
+  if (proposal.edits.length === 1) {
+    return `第 ${proposal.edits[0].startLine} 行`;
+  }
+  return `${proposal.edits.length} 处修改`;
+};
+
+/** 每处修改的比较结果，旧消息里没有的是 null */
+export const editDiff = (edit: CodeEdit): LineDiff | null =>
+  normalizeLineDiff(edit.diff);
+
+/** 一共加了几行、删了几行；旧消息没有比较结果时为 null */
+export const proposalStats = (proposal: CodeEditProposal) =>
+  sumLineDiffs(proposal.edits.map(editDiff));
+
+/** 卡片上显示的状态：对不上的是代码已经变了、一处也改不上 */
+export type CodeEditStatus = "pending" | "accepted" | "rejected" | "stale";
+
+/**
+ * 按消息上记的决定和编辑器现在的代码算出状态。
+ * 没有记下决定的（旧消息，或者没来得及告诉后端）：代码已经是改完的样子就算接受过。
+ */
+export const codeEditStatus = (
+  proposal: CodeEditProposal,
+  currentCode: string
+): CodeEditStatus => {
+  if (proposal.status === "accepted") return "accepted";
+  if (proposal.status === "rejected") return "rejected";
+  if (normalizeNewlines(currentCode) === normalizeNewlines(proposal.resultCode))
+    return "accepted";
+  if (hasRewrite(proposal)) return "pending";
+  return resolveProposal(currentCode, proposal, false).applied === 0
+    ? "stale"
+    : "pending";
 };

@@ -51,6 +51,8 @@ export interface CodeEdit {
   newText: string;
   startLine: number;
   reason?: string | null;
+  /** 按整行比较的结果（原样，用 normalizeLineDiff 解析）；旧消息里没有 */
+  diff?: unknown;
 }
 
 /** 用户选中代码后提问时引用的那一段，行号从 1 开始 */
@@ -60,10 +62,15 @@ export interface CodeQuote {
   code: string;
 }
 
+/** 用户对代码修改的决定，pending 是还没处理 */
+export type CodeEditDecision = "pending" | "accepted" | "rejected";
+
 export interface CodeEditProposal {
   baseHash: string;
   edits: CodeEdit[];
   resultCode: string;
+  /** 旧消息里没有 */
+  status?: CodeEditDecision | null;
 }
 
 export interface CompanionMessage {
@@ -296,6 +303,27 @@ export const deleteCompanionConversation = async (conversationId: ApiId) => {
   throw new CompanionApiError(
     body?.code ?? COMPANION_NETWORK_ERROR,
     body?.message || "删除失败"
+  );
+};
+
+/** 记下对一条代码修改的决定（代码由前端写进编辑器），返回改完的建议 */
+export const decideCodeEdit = async (
+  messageId: ApiId,
+  decision: Exclude<CodeEditDecision, "pending">
+) => {
+  let body: { code?: number; data?: unknown; message?: string };
+  try {
+    body = await CompanionControllerService.decideCodeEdit({
+      messageId: toGeneratedApiId(messageId),
+      decision,
+    });
+  } catch (error) {
+    throw toCompanionError(error);
+  }
+  if (body?.code === 0 && body.data) return body.data as CodeEditProposal;
+  throw new CompanionApiError(
+    body?.code ?? COMPANION_NETWORK_ERROR,
+    body?.message || "没有记上"
   );
 };
 
