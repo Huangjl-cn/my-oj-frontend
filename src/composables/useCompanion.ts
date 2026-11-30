@@ -34,6 +34,9 @@ import {
   HintStep,
   isKeyProblem,
   LevelSuggestion,
+  normalizeThinking,
+  saveAiSetting,
+  ThinkingEffort,
   listCompanionConversations,
   listCompanionMessages,
   reactToSubmission,
@@ -60,6 +63,9 @@ export interface StreamingReply {
   type: "chat" | "solution";
   text: string;
   thinking: string;
+  /** 第一段思考到的时间，和思考用了多久（正文开始时算出） */
+  thinkingStart?: number;
+  thinkingMs?: number;
 }
 
 export interface CodePreview {
@@ -149,6 +155,9 @@ export const useCompanion = (options: UseCompanionOptions) => {
     )
   );
   const isDirectMode = computed(() => session.value?.hintMode === "direct");
+  const thinkingEffort = computed<ThinkingEffort>(() =>
+    normalizeThinking(session.value?.thinkingEffort)
+  );
   const contextUsage = computed<ContextUsage | undefined>(
     () => session.value?.contextUsage
   );
@@ -229,7 +238,7 @@ export const useCompanion = (options: UseCompanionOptions) => {
     }
   };
 
-  /** 重新拉会话和最近消息（自动整理记忆后，消息列表会多出一条整理笔记） */
+  /** 重新拉会话和最近消息（自动压缩上下文后，消息列表会多出一条摘要） */
   const refresh = async () => {
     const questionId = options.questionId.value;
     const current = generation;
@@ -493,10 +502,17 @@ export const useCompanion = (options: UseCompanionOptions) => {
         { conversationId: id, snapshot, ...body },
         {
           onThinking: (text) => {
-            if (streaming.value) streaming.value.thinking += text;
+            if (!streaming.value) return;
+            streaming.value.thinkingStart ??= Date.now();
+            streaming.value.thinking += text;
           },
           onDelta: (text) => {
-            if (streaming.value) streaming.value.text += text;
+            if (!streaming.value) return;
+            const { thinkingStart, thinkingMs } = streaming.value;
+            if (thinkingStart != null && thinkingMs == null) {
+              streaming.value.thinkingMs = Date.now() - thinkingStart;
+            }
+            streaming.value.text += text;
           },
           onEdits: (edits) => {
             proposal = edits;
@@ -515,6 +531,8 @@ export const useCompanion = (options: UseCompanionOptions) => {
         type,
         hintLevel: type === "solution" ? solutionLevel.value : null,
         content: reply?.text ?? "",
+        thinking: reply?.thinking || null,
+        thinkingMs: reply?.thinkingMs ?? null,
         codeEdits: proposal ?? null,
         noteEdits: notes ?? null,
       });
@@ -594,6 +612,7 @@ export const useCompanion = (options: UseCompanionOptions) => {
         type: "hint",
         hintLevel: hint.hintLevel,
         content: hint.message,
+        thinking: hint.thinking ?? null,
         codeEdits: hint.codeEdits ?? null,
       });
       updateSession({ contextUsage: hint.contextUsage });
@@ -626,6 +645,23 @@ export const useCompanion = (options: UseCompanionOptions) => {
         effectiveLevel: state.effectiveLevel,
       });
       setMood(target < before ? "playful" : "thoughtful", 1);
+      return true;
+    } catch (error) {
+      if (current === generation) handleFailure(error);
+      return false;
+    }
+  };
+
+  /** 输入框下面改思考强度：存进 AI 设置，下一次请求起生效 */
+  const changeThinking = async (effort: ThinkingEffort) => {
+    if (effort === thinkingEffort.value) return true;
+    const current = generation;
+    try {
+      const setting = await saveAiSetting({ thinkingEffort: effort });
+      if (current !== generation) return false;
+      updateSession({
+        thinkingEffort: normalizeThinking(setting.thinkingEffort),
+      });
       return true;
     } catch (error) {
       if (current === generation) handleFailure(error);
@@ -763,6 +799,7 @@ export const useCompanion = (options: UseCompanionOptions) => {
     currentStep,
     levelSuggestions,
     isDirectMode,
+    thinkingEffort,
     contextUsage,
     isFreshConversation,
     load,
@@ -778,6 +815,7 @@ export const useCompanion = (options: UseCompanionOptions) => {
     replaceNoteProposal,
     changeLevel,
     followLevelSuggestion,
+    changeThinking,
     compact,
     onJudged,
     codeEditStatuses,

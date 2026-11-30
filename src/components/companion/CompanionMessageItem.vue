@@ -9,23 +9,27 @@
     </template>
 
     <details v-else-if="message.type === 'compaction'" class="compaction">
-      <summary>整理了一下之前的对话（点开看笔记）</summary>
+      <summary>压缩了之前的对话（点开看摘要）</summary>
       <MdViewer :value="message.content" />
     </details>
 
     <template v-else>
       <div v-if="badge" class="message-badge">{{ badge }}</div>
-      <div v-if="thinking" class="thinking">
+      <div v-if="thinkingText" class="thinking">
         <button
           class="thinking-toggle"
           type="button"
           :aria-expanded="showThinking"
           @click="showThinking = !showThinking"
         >
-          {{ streamingText ? "思考过程" : "思考中…" }}
-          <span aria-hidden="true">{{ showThinking ? "▴" : "▾" }}</span>
+          <AppIcon
+            name="chevron-down"
+            :size="12"
+            :class="['thinking-chevron', { closed: !showThinking }]"
+          />
+          {{ thinkingTitle }}
         </button>
-        <pre v-if="showThinking" class="thinking-text">{{ thinking }}</pre>
+        <p v-if="showThinking" class="thinking-text">{{ thinkingText }}</p>
       </div>
       <div class="assistant-text">
         <MdViewer v-if="text" :value="text" />
@@ -84,6 +88,7 @@ import {
 } from "vue";
 
 import CodeEditCard from "@/components/companion/CodeEditCard.vue";
+import AppIcon from "@/components/ui/AppIcon.vue";
 import NoteEditCard from "@/components/companion/NoteEditCard.vue";
 import SaveToNoteMenu from "@/components/companion/SaveToNoteMenu.vue";
 import { COMPANION_MOOD_LABELS } from "@/constants/companionMoods";
@@ -113,6 +118,8 @@ const props = withDefaults(
     streaming?: boolean;
     streamingText?: string;
     thinking?: string;
+    /** 流式中的这一条思考了多久（正文开始后才有） */
+    thinkingMs?: number | null;
     /** 本题 id：有了才显示「存进笔记」 */
     questionId?: ApiId | null;
     /** 代码修改现在的状态（随编辑器里的代码变） */
@@ -133,6 +140,7 @@ const props = withDefaults(
     streaming: false,
     streamingText: "",
     thinking: "",
+    thinkingMs: null,
   }
 );
 
@@ -160,7 +168,18 @@ const canSaveToNote = computed(
     !!props.message.content.trim()
 );
 
-const showThinking = ref(false);
+/** 思考过程默认展开，可以收起 */
+const showThinking = ref(true);
+
+const thinkingText = computed(() =>
+  (props.streaming ? props.thinking : props.message.thinking ?? "").trim()
+);
+
+const thinkingTitle = computed(() => {
+  if (props.streaming && !props.streamingText) return "思考中…";
+  const ms = props.streaming ? props.thinkingMs : props.message.thinkingMs;
+  return ms ? `思考了 ${Math.max(1, Math.round(ms / 1000))} 秒` : "思考过程";
+});
 
 const text = computed(() =>
   props.streaming ? props.streamingText : props.message.content
@@ -373,11 +392,19 @@ const noteState = (index: number, proposal: NoteProposal): NoteCardState => {
   font-size: 12px;
 }
 
+/* 思考过程：浅灰色，直接展开在回答上面，可以收起 */
 .thinking {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
   font-size: 12.5px;
 }
 
 .thinking-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: start;
   padding: 0;
   color: var(--muted);
   background: none;
@@ -390,17 +417,23 @@ const noteState = (index: number, proposal: NoteProposal): NoteCardState => {
   color: var(--ink);
 }
 
+.thinking-chevron {
+  transition: transform var(--motion-fast) var(--ease-out);
+}
+
+.thinking-chevron.closed {
+  transform: rotate(-90deg);
+}
+
 .thinking-text {
-  max-height: 180px;
-  margin: 6px 0 0;
-  padding: 2px 0 2px 12px;
-  overflow-y: auto;
+  margin: 0;
+  padding: 0 0 0 12px;
   color: var(--muted);
-  border-left: 2px solid var(--line-strong);
-  font-family: var(--font-sans);
+  border-left: 2px solid var(--line);
   font-size: 12.5px;
-  line-height: 1.65;
+  line-height: 1.7;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .level-suggestion {

@@ -219,6 +219,72 @@ onBeforeUnmount(() => {
   line-height: 1.65 !important;
 }
 
+/* 全局样式把内边距清成了 0：列表要自己留出缩进，圆点和序号才不会挂到正文外面 */
+.markdown-body ul,
+.markdown-body ol {
+  padding-left: 1.5em;
+}
+
+.markdown-body ul {
+  list-style: disc;
+}
+
+.markdown-body ol {
+  list-style: decimal;
+}
+
+.markdown-body ul ul,
+.markdown-body ol ul {
+  list-style: circle;
+}
+
+.markdown-body li + li {
+  margin-top: 0.25em;
+}
+
+.markdown-body li > p {
+  margin: 0;
+}
+
+.markdown-body li > ul,
+.markdown-body li > ol {
+  margin: 0.25em 0 0 !important;
+}
+
+.markdown-body li::marker {
+  color: var(--faint);
+}
+
+/* 任务列表：勾选框代替圆点 */
+.markdown-body li.task-list-item {
+  list-style: none;
+}
+
+.markdown-body li.task-list-item input {
+  margin: 0 6px 0 -1.3em;
+  vertical-align: -1px;
+}
+
+.markdown-body hr {
+  height: 0;
+  margin: 16px 0;
+  border: none;
+  border-top: 1px solid var(--line);
+}
+
+.markdown-body img {
+  max-width: 100%;
+}
+
+.markdown-body a {
+  color: var(--info);
+  text-decoration: none;
+}
+
+.markdown-body a:hover {
+  text-decoration: underline;
+}
+
 .markdown-body table {
   border-collapse: collapse !important;
 }

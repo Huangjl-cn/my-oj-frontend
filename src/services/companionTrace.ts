@@ -85,7 +85,7 @@ export const TURN_LABELS: Record<TraceTurnType, string> = {
   hint: "提示",
   solution: "看答案",
   reaction: "提交后反应",
-  compaction: "整理记忆",
+  compaction: "压缩上下文",
 };
 
 const TURN_TYPES = Object.keys(TURN_LABELS) as TraceTurnType[];
@@ -505,7 +505,7 @@ const MIN_TURN_GAP_MS = 400;
 
 /**
  * 排时间条：每一轮按真实耗时画，轮与轮之间的空闲压成一小段空白，整条铺满宽度。
- * 输入那条是这一轮开始到第一次调用模型（准备上下文、整理记忆等），模型和工具各一条泳道。
+ * 输入那条是这一轮开始到第一次调用模型（准备上下文、压缩上下文等），模型和工具各一条泳道。
  */
 export const layoutTimeline = (trace: Trace): TimelineBar[] => {
   const turns = trace.turns.filter((turn) => turn.startMs != null);

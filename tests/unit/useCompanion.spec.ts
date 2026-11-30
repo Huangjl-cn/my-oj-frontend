@@ -10,6 +10,7 @@ import {
   getCompanionSession,
   reactToSubmission,
   requestHint,
+  saveAiSetting,
   setHintLevel,
   startCompanionConversation,
   switchCompanionConversation,
@@ -32,6 +33,7 @@ vi.mock("@/services/companion", async (importOriginal) => ({
   compactCompanionMemory: vi.fn(),
   deleteCompanionConversation: vi.fn(),
   decideCodeEdit: vi.fn(),
+  saveAiSetting: vi.fn(),
 }));
 
 const mockedSession = getCompanionSession as Mock;
@@ -42,6 +44,7 @@ const mockedSetLevel = setHintLevel as Mock;
 const mockedStart = startCompanionConversation as Mock;
 const mockedSwitch = switchCompanionConversation as Mock;
 const mockedDecide = decideCodeEdit as Mock;
+const mockedSaveSetting = saveAiSetting as Mock;
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -442,6 +445,46 @@ describe("useCompanion", () => {
     expect(mockedHint).toHaveBeenCalledTimes(3);
     // 调到手把手以后，「多说一点」那条建议就不再显示
     expect(companion.levelSuggestions.value["32"]).toBeUndefined();
+  });
+
+  it("changes the thinking effort through the AI setting", async () => {
+    mockedSaveSetting.mockResolvedValue({ thinkingEffort: "high" });
+    const { companion } = setup();
+    await flush();
+    expect(companion.thinkingEffort.value).toBe("low");
+
+    await expect(companion.changeThinking("high")).resolves.toBe(true);
+
+    expect(mockedSaveSetting).toHaveBeenCalledWith({ thinkingEffort: "high" });
+    expect(companion.thinkingEffort.value).toBe("high");
+    await expect(companion.changeThinking("high")).resolves.toBe(true);
+    expect(mockedSaveSetting).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the streamed thinking on the reply", async () => {
+    mockedStream.mockImplementation(async (path, body, handlers) => {
+      handlers.onThinking("先看看循环条件，");
+      handlers.onThinking("多走了一步。");
+      handlers.onDelta("循环多走了一步");
+      return {
+        messageId: "27",
+        hintLevel: 1,
+        contextUsage: session().contextUsage,
+        compacted: false,
+      };
+    });
+    const { companion } = setup();
+    await flush();
+
+    await companion.send("为什么越界");
+
+    const reply = companion.messages.value[companion.messages.value.length - 1];
+    expect(reply).toMatchObject({
+      id: "27",
+      content: "循环多走了一步",
+      thinking: "先看看循环条件，多走了一步。",
+    });
+    expect(reply.thinkingMs).toBeGreaterThanOrEqual(0);
   });
 
   it("starts a new conversation only when the current one has messages", async () => {

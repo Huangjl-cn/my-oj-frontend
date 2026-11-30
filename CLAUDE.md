@@ -52,7 +52,7 @@ src/
 │   │   ├── CompanionPet.vue         # Draggable / resizable pet (teleported to body) + speech bubble; pendulum swing while dragged
 │   │   ├── DuckFlight.vue           # The duck flying between the editor and the panel header when the panel opens / closes
 │   │   ├── CompanionPanel.vue       # Third panel on the problem page: header, messages, composer + toolbar
-│   │   ├── ContextUsageRing.vue / HintLevelPicker.vue / ConversationMenu.vue / SelectionAskBox.vue
+│   │   ├── ContextUsageRing.vue / HintLevelPicker.vue / ThinkingPicker.vue / ConversationMenu.vue / SelectionAskBox.vue
 │   │   ├── CompanionMessageItem.vue / CodeEditPreviewBar.vue / AiSettingDialog.vue
 │   │   ├── CodeEditCard.vue / NoteEditCard.vue / DiffLines.vue  # Proposal cards under a reply (+/− lines, expandable diff, 拒绝 / 接受)
 │   │   ├── NoteProposalDialog.vue   # Preview of one note proposal (what changed / full text), apply
@@ -204,7 +204,7 @@ Save behavior lives in `useProblemEditor` (do not re-implement elsewhere):
 ### Code Highlighting
 
 - `CodeBlock.vue` — read-only code with highlight.js (java, javascript, typescript, python, cpp, go + aliases `c++`, `golang`, `js`, `ts`); falls back to `highlightAuto`.
-- `MdViewer.vue` — ByteMD with `@bytemd/plugin-highlight`, which only adds token classes. Token colors for both come from `styles/code.css` (no highlight.js theme CSS is imported); code blocks use `--code-surface` / `--code-ink` and follow the theme.
+- `MdViewer.vue` — ByteMD with `@bytemd/plugin-highlight`, which only adds token classes. Token colors for both come from `styles/code.css` (no highlight.js theme CSS is imported); code blocks use `--code-surface` / `--code-ink` and follow the theme. Its global styles also give lists their indent, markers, nesting and task-list checkboxes, plus `hr` / `img` / links — `base.css` resets every element's padding to 0, so without them list markers hang outside the text.
 
 ### Code Editor Formatting
 
@@ -283,6 +283,7 @@ Backend contract: `docs/frontend/ai-companion.md` in the backend repo. `generate
 - **Reactions:** when polling reaches a terminal status, ProblemView calls `companion.onJudged()`: an instant mood plays first, then `POST /companion/react` replaces it with the model-chosen mood and a bubble (idempotent per submission).
 - **Conversations:** one question can have several conversations (each with its own memory and context usage); the session carries the current `conversationId`, and chat / hint / solution / compact send it. 「新对话」 is disabled while the current one is still empty; the header dropdown switches back to an earlier one. The hint level belongs to the question, not the conversation.
 - **Hint level:** one concept for users — how much the companion may reveal and do to the code: 不插手 / 搭把手 (default) / 手把手, plus 看答案. `hintSteps` is a single list (index = level, the last one is 看答案) of track-neutral `title`, `description` (会说到哪) and `codeScope` (能帮你改代码到哪); whether the user lacks an idea or has a bug is the model's call and is never shown. The composer toolbar has `HintLevelPicker` (the adjustable levels via `PUT /level`, each with its two short lines; 「看答案」 at the bottom, confirmed first) and 「提示」, which asks one hint at the current level without changing it. `direct` mode shows 「不设限」. Nothing hard-codes level numbers: `useCompanion.solutionLevel` is the last step.
+- **Thinking:** `ThinkingPicker` in the composer toolbar (不思考 / 低 (default) / 高 / 最高 = DeepSeek `reasoning_effort` none / low / high / max) saves through `PUT /ai/setting` (`changeThinking`); the session carries `thinkingEffort`. Chat, hints and 压缩上下文 think at that effort; reactions never think, 看答案 always does. Every reply shows its thinking above the answer — open by default, collapsible, 「思考中…」 while streaming and 「思考了 N 秒」 when timed in this visit (`thinkingMs`, measured from the first thinking chunk to the first answer chunk) — from the stream or the message's stored `thinking`.
 - **Level suggestions:** when the user asks for more than the level allows (the duck calls `suggestLevel`, an edit is refused, or a hint used up its level), the `done` event / hint result carries `levelSuggestion {level, title, reason}`. `useCompanion` keeps it per message (only for this page visit, `levelSuggestions` hides ones at or below the current level) and the reply shows 「{reason}要到「{title}」」 with a button: `followLevelSuggestion` switches the level and resends the user's message (or asks another hint); a 看答案 suggestion returns `"solution"` and the panel opens the confirm dialog.
 - **Ask about a selection:** `CodeEditor` emits `selection-change` (lines, text, position); ProblemView renders `SelectionAskBox` next to the selection. Its input (or Ctrl+I) sends a chat message with `quote: {startLine, endLine, code}`, opens the panel and clears the selection; quoted code shows above the user's message.
 - **Pet:** drag to move (under 4px of movement counts as a click), drag the corner handle to resize (40–120px, double-click resets). It is teleported to `body` and positioned `fixed`; until moved it sits on the anchor span at the editor's top-right.

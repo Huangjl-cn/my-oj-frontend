@@ -13,6 +13,26 @@ import { ApiId, toGeneratedApiId } from "@/services/apiId";
  */
 
 export type HintMode = "guided" | "direct";
+
+/** 思考强度（DeepSeek 的 reasoning_effort）：聊天、提示、压缩上下文都按它 */
+export type ThinkingEffort = "none" | "low" | "high" | "max";
+
+export const THINKING_OPTIONS: {
+  value: ThinkingEffort;
+  title: string;
+  description: string;
+}[] = [
+  { value: "none", title: "不思考", description: "最快" },
+  { value: "low", title: "低", description: "快，够用" },
+  { value: "high", title: "高", description: "更准，慢一点" },
+  { value: "max", title: "最高", description: "最准，最慢" },
+];
+
+export const DEFAULT_THINKING: ThinkingEffort = "low";
+
+export const normalizeThinking = (value?: string | null): ThinkingEffort =>
+  THINKING_OPTIONS.find((option) => option.value === value)?.value ??
+  DEFAULT_THINKING;
 export type CompanionRole = "user" | "assistant";
 export type CompanionMessageType =
   | "chat"
@@ -93,6 +113,10 @@ export interface CompanionMessage {
   moodIntensity?: number | null;
   submissionId?: ApiId | null;
   content: string;
+  /** 鸭鸭这条回答的思考过程，没开思考时为空 */
+  thinking?: string | null;
+  /** 思考用了多久（只有这次打开页面时流式收到的才有） */
+  thinkingMs?: number | null;
   quote?: CodeQuote | null;
   codeEdits?: CodeEditProposal | null;
   /** 鸭鸭的笔记提议（原样，用 normalizeNoteProposals 解析），下标就是应用时的 index */
@@ -102,12 +126,14 @@ export interface CompanionMessage {
 
 export interface CompanionSession {
   questionId: ApiId;
-  /** 当前对话，聊天、提示、看答案、整理记忆都带上它 */
+  /** 当前对话，聊天、提示、看答案、压缩上下文都带上它 */
   conversationId: ApiId;
   /** 提示档位：0 不插手 / 1 搭把手 / 2 手把手 / 3 看过答案 */
   hintLevel: number;
   effectiveLevel: number;
   hintMode: HintMode;
+  /** 思考强度，旧后端没有这个字段时按默认 */
+  thinkingEffort?: ThinkingEffort | null;
   /** 各档的名字和说明，下标即档位，最后一档是看答案 */
   hintSteps: HintStep[];
   canCallModel: boolean;
@@ -134,6 +160,8 @@ export interface CompanionHint {
   hintLevel: number;
   stepTitle: string;
   message: string;
+  /** 这条提示的思考过程 */
+  thinking?: string | null;
   codeEdits?: CodeEditProposal | null;
   contextUsage: ContextUsage;
   /** 这一档能说的都说过了：建议调到下一档 */
@@ -196,6 +224,7 @@ export interface AiSetting {
   model: string;
   models: AiModelOption[];
   hintMode: HintMode;
+  thinkingEffort?: ThinkingEffort | null;
   mockMode: boolean;
 }
 
@@ -203,6 +232,7 @@ export interface AiSettingSaveRequest {
   apiKey?: string;
   model?: string;
   hintMode?: HintMode;
+  thinkingEffort?: ThinkingEffort;
 }
 
 export const COMPANION_ERROR_CODE = {

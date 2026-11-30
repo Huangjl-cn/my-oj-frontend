@@ -144,12 +144,13 @@
             streaming
             :streaming-text="companion.streaming.text"
             :thinking="companion.streaming.thinking"
+            :thinking-ms="companion.streaming.thinkingMs ?? null"
           />
           <p v-else-if="companion.busy === 'hint'" class="pending">
             {{ name }}在看你的代码…
           </p>
           <p v-else-if="companion.busy === 'compact'" class="pending">
-            正在整理之前的对话…
+            正在压缩上下文…
           </p>
         </div>
       </div>
@@ -182,6 +183,11 @@
               :name="name"
               @change="companion.changeLevel"
               @solution="solutionConfirmVisible = true"
+            />
+            <ThinkingPicker
+              :value="companion.thinkingEffort"
+              :name="name"
+              @change="companion.changeThinking"
             />
             <button
               class="hint-btn"
@@ -262,6 +268,7 @@ import CompanionMessageItem from "@/components/companion/CompanionMessageItem.vu
 import ContextUsageRing from "@/components/companion/ContextUsageRing.vue";
 import ConversationMenu from "@/components/companion/ConversationMenu.vue";
 import HintLevelPicker from "@/components/companion/HintLevelPicker.vue";
+import ThinkingPicker from "@/components/companion/ThinkingPicker.vue";
 import NoteProposalDialog from "@/components/companion/NoteProposalDialog.vue";
 import AppIcon from "@/components/ui/AppIcon.vue";
 import { CompanionState } from "@/composables/useCompanion";
@@ -368,7 +375,7 @@ const statusText = computed(() => {
     case "solution":
       return "在写参考答案…";
     case "compact":
-      return "在整理笔记…";
+      return "在压缩上下文…";
     case "conversation":
       return "在翻对话…";
     default:
