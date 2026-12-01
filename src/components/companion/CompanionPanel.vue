@@ -447,7 +447,8 @@ const pickerGroups = computed(() => [
 ]);
 const pickerLabel = computed(() => {
   const thinking = currentThinking.value;
-  if (currentModel.value) return `${currentModel.value.short}·${thinking.title}`;
+  if (currentModel.value)
+    return `${currentModel.value.short}·${thinking.title}`;
   return thinking.value === "none" ? thinking.title : `思考·${thinking.title}`;
 });
 const pickerTip = computed(() => {
