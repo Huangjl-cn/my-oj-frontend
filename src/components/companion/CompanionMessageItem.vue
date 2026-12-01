@@ -29,7 +29,12 @@
           />
           {{ thinkingTitle }}
         </button>
-        <p v-if="!thinkingCollapsed" class="thinking-text">{{ thinkingText }}</p>
+        <!-- 用 v-text：pre-wrap 下模板里的换行缩进会变成多出来的空格 -->
+        <p
+          v-if="!thinkingCollapsed"
+          class="thinking-text"
+          v-text="thinkingText"
+        ></p>
       </div>
       <div class="assistant-text">
         <MdViewer v-if="text" :value="text" />

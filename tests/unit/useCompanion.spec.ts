@@ -561,7 +561,9 @@ describe("useCompanion", () => {
 
     await expect(companion.changeModel("deepseek-v4-pro")).resolves.toBe(true);
 
-    expect(mockedSaveSetting).toHaveBeenCalledWith({ model: "deepseek-v4-pro" });
+    expect(mockedSaveSetting).toHaveBeenCalledWith({
+      model: "deepseek-v4-pro",
+    });
     expect(companion.aiModel.value).toBe("deepseek-v4-pro");
     expect(companion.contextUsage.value).toMatchObject({
       usedTokens: 1000,
