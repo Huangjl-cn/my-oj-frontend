@@ -191,44 +191,33 @@
               @solution="solutionConfirmVisible = true"
             />
             <ComposerPicker
-              v-if="modelChoices.length > 1"
-              :options="modelChoices"
-              :value="companion.aiModel"
-              :label="currentModel?.short ?? '模型'"
-              :heading="`${name}用哪个模型`"
-              list-label="模型"
-              :tip="currentModel ? `模型：${currentModel.title}` : '模型'"
-              @change="companion.changeModel"
+              :groups="pickerGroups"
+              :label="pickerLabel"
+              :tip="pickerTip"
+              @change="pick"
             />
-            <ComposerPicker
-              :options="THINKING_OPTIONS"
-              :value="companion.thinkingEffort"
-              :label="thinkingLabel"
-              :heading="`${name}想多深`"
-              list-label="思考强度"
-              :tip="`思考强度：${currentThinking.title}（${currentThinking.description}）`"
-              @change="(value) => companion.changeThinking(value as ThinkingEffort)"
-            />
-            <button
-              class="hint-btn"
-              type="button"
-              :disabled="!canAsk"
-              :title="hintTitle"
-              @click="companion.askHint()"
-            >
-              <AppIcon name="bulb" :size="14" />
-              提示
-            </button>
-            <button
-              class="send-btn tip-up tip-end"
-              type="button"
-              data-tip="发送 (Enter)，Shift+Enter 换行"
-              aria-label="发送"
-              :disabled="!canSend"
-              @click="submit"
-            >
-              <AppIcon name="arrow-up" :size="16" :stroke-width="2.2" />
-            </button>
+            <div class="composer-actions">
+              <button
+                class="hint-btn"
+                type="button"
+                :disabled="!canAsk"
+                :title="hintTitle"
+                @click="companion.askHint()"
+              >
+                <AppIcon name="bulb" :size="14" />
+                提示
+              </button>
+              <button
+                class="send-btn tip-up tip-end"
+                type="button"
+                data-tip="发送 (Enter)，Shift+Enter 换行"
+                aria-label="发送"
+                :disabled="!canSend"
+                @click="submit"
+              >
+                <AppIcon name="arrow-up" :size="16" :stroke-width="2.2" />
+              </button>
+            </div>
           </div>
         </div>
       </footer>
@@ -302,8 +291,8 @@ import { ApiId } from "@/services/apiId";
 import {
   CompanionConversation,
   CompanionMessage,
+  normalizeThinking,
   THINKING_OPTIONS,
-  ThinkingEffort,
   toModelChoice,
 } from "@/services/companion";
 import { notifyNoteChanged } from "@/composables/useNoteSync";
@@ -418,12 +407,19 @@ const placeholder = computed(() =>
     : "先配置 API Key 才能聊天"
 );
 
-/** 输入框下面的两个下拉：模型（只有一个可选时不显示）、思考强度 */
+/**
+ * 输入框下面「Flash·低」：一个按钮里选模型和思考强度。
+ * 只有一个模型可选（或读不到设置）时只有思考强度，按钮写「思考·低」
+ */
 const modelChoices = computed(() =>
   props.companion.aiModels.map(toModelChoice)
 );
 const currentModel = computed(() =>
-  modelChoices.value.find((choice) => choice.value === props.companion.aiModel)
+  modelChoices.value.length > 1
+    ? modelChoices.value.find(
+        (choice) => choice.value === props.companion.aiModel
+      )
+    : undefined
 );
 const currentThinking = computed(
   () =>
@@ -431,11 +427,39 @@ const currentThinking = computed(
       (option) => option.value === props.companion.thinkingEffort
     ) ?? THINKING_OPTIONS[1]
 );
-const thinkingLabel = computed(() =>
-  currentThinking.value.value === "none"
-    ? currentThinking.value.title
-    : `思考·${currentThinking.value.title}`
-);
+const pickerGroups = computed(() => [
+  ...(currentModel.value
+    ? [
+        {
+          key: "model",
+          heading: "模型",
+          value: props.companion.aiModel,
+          options: modelChoices.value,
+        },
+      ]
+    : []),
+  {
+    key: "thinking",
+    heading: "思考强度",
+    value: props.companion.thinkingEffort,
+    options: THINKING_OPTIONS,
+  },
+]);
+const pickerLabel = computed(() => {
+  const thinking = currentThinking.value;
+  if (currentModel.value) return `${currentModel.value.short}·${thinking.title}`;
+  return thinking.value === "none" ? thinking.title : `思考·${thinking.title}`;
+});
+const pickerTip = computed(() => {
+  const thinking = `思考强度：${currentThinking.value.title}（${currentThinking.value.description}）`;
+  return currentModel.value
+    ? `${currentModel.value.title}，${thinking}`
+    : thinking;
+});
+const pick = (key: string, value: string) => {
+  if (key === "model") void props.companion.changeModel(value);
+  else void props.companion.changeThinking(normalizeThinking(value));
+};
 
 const streamingMessage = computed<CompanionMessage>(() => ({
   id: STREAMING_MESSAGE_ID,
@@ -915,6 +939,19 @@ watch(
   flex-shrink: 0;
 }
 
+/* 「提示」和发送靠右；一行放不下时一起换到第二行 */
+.composer-tools {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+
+.composer-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
 .hint-btn {
   height: 30px;
   display: inline-flex;
@@ -951,7 +988,6 @@ watch(
   display: grid;
   place-items: center;
   flex: none;
-  margin-left: auto;
   border: none;
   border-radius: 50%;
   background: var(--primary);
