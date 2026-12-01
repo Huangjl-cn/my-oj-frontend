@@ -53,6 +53,7 @@ export type { BaseResponseQuestionProgressVO } from './models/BaseResponseQuesti
 export type { BaseResponseQuestionSolutionVO } from './models/BaseResponseQuestionSolutionVO';
 export type { BaseResponseQuestionStarterCodeVO } from './models/BaseResponseQuestionStarterCodeVO';
 export type { BaseResponseQuestionSubmit } from './models/BaseResponseQuestionSubmit';
+export type { BaseResponseQuestionSubmitCaseVO } from './models/BaseResponseQuestionSubmitCaseVO';
 export type { BaseResponseQuestionSubmitQueueStatusVO } from './models/BaseResponseQuestionSubmitQueueStatusVO';
 export type { BaseResponseQuestionSubmitRankVO } from './models/BaseResponseQuestionSubmitRankVO';
 export type { BaseResponseQuestionSubmitVO } from './models/BaseResponseQuestionSubmitVO';
@@ -145,6 +146,7 @@ export type { QuestionStarterCodeVO } from './models/QuestionStarterCodeVO';
 export type { QuestionSubmit } from './models/QuestionSubmit';
 export type { QuestionSubmitAddRequest } from './models/QuestionSubmitAddRequest';
 export type { QuestionSubmitArchiveQueryRequest } from './models/QuestionSubmitArchiveQueryRequest';
+export type { QuestionSubmitCaseVO } from './models/QuestionSubmitCaseVO';
 export type { QuestionSubmitGroupQueryRequest } from './models/QuestionSubmitGroupQueryRequest';
 export type { QuestionSubmitGroupVO } from './models/QuestionSubmitGroupVO';
 export type { QuestionSubmitQueryRequest } from './models/QuestionSubmitQueryRequest';
