@@ -18,6 +18,8 @@ export type Question = {
     reviewTime?: string;
     judgeConfig?: string;
     judgeCase?: string;
+    standardLanguage?: string;
+    standardCode?: string;
     createTime?: string;
     updateTime?: string;
     isDelete?: number;

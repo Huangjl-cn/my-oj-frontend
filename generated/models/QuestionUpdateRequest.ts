@@ -5,6 +5,7 @@
 
 import type { JudgeCaseConfig } from './JudgeCaseConfig';
 import type { JudgeConfig } from './JudgeConfig';
+import type { QuestionJudgeCaseSaveRequest } from './QuestionJudgeCaseSaveRequest';
 import type { QuestionStarterCodeSaveRequest } from './QuestionStarterCodeSaveRequest';
 
 export type QuestionUpdateRequest = {
@@ -16,4 +17,7 @@ export type QuestionUpdateRequest = {
     judgeCase?: JudgeCaseConfig;
     judgeConfig?: JudgeConfig;
     starterCodeList?: Array<QuestionStarterCodeSaveRequest>;
+    judgeCases?: Array<QuestionJudgeCaseSaveRequest>;
+    standardLanguage?: string;
+    standardCode?: string;
 };

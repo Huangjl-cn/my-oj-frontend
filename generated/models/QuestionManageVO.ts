@@ -5,6 +5,7 @@
 
 import type { JudgeCaseConfig } from './JudgeCaseConfig';
 import type { JudgeConfig } from './JudgeConfig';
+import type { QuestionJudgeCaseVO } from './QuestionJudgeCaseVO';
 
 export type QuestionManageVO = {
     id?: number;
@@ -25,6 +26,18 @@ export type QuestionManageVO = {
     reviewMessage?: string;
     judgeConfig?: JudgeConfig;
     judgeCase?: JudgeCaseConfig;
+    /**
+     * 判题用例，按顺序
+     */
+    judgeCases?: Array<QuestionJudgeCaseVO>;
+    /**
+     * 标程的语言
+     */
+    standardLanguage?: string;
+    /**
+     * 标程代码
+     */
+    standardCode?: string;
     createTime?: string;
     updateTime?: string;
 };
