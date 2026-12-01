@@ -210,74 +210,33 @@
       </div>
     </section>
 
+    <!-- ===== 标程 ===== -->
+    <section id="section-standard" class="panel form-panel">
+      <StandardSolutionPanel :cases="cases" :languages="languageOptions" />
+    </section>
+
     <!-- ===== 测试用例 ===== -->
     <section id="section-cases" class="panel form-panel">
-      <header class="section-head">
-        <div>
-          <h2>
-            测试用例
-            <span class="count num">{{ form.judgeCase.cases.length }}</span>
-          </h2>
-          <p class="form-hint">每个用例填好全部输入和预期输出。</p>
-        </div>
-        <button class="btn sm" type="button" @click="handleAddCase">
-          <AppIcon name="plus" :size="15" />
-          加一个用例
-        </button>
-      </header>
-
-      <div class="cases">
-        <article
-          v-for="(judgeCaseItem, index) of form.judgeCase.cases"
-          :key="judgeCaseItem.key"
-          class="case-card"
-        >
-          <header class="case-head">
-            <strong class="num">用例 {{ index + 1 }}</strong>
-            <button
-              class="icon-btn danger"
-              type="button"
-              aria-label="删除用例"
-              title="删除用例"
-              @click="handleDeleteCase(index)"
-            >
-              <AppIcon name="trash" :size="15" />
-            </button>
-          </header>
-          <div class="case-values">
-            <section
-              v-for="(parameter, inputIndex) in form.judgeCase.inputDefinitions"
-              :key="parameter.key"
-              class="case-value"
-            >
-              <span class="case-label">
-                <b>{{ parameter.name || `参数 ${inputIndex + 1}` }}</b>
-                {{ getJudgeTypeText(parameter.type) }}
-              </span>
-              <JudgeValueEditor
-                v-model="judgeCaseItem.inputs[inputIndex]"
-                :type="parameter.type"
-                :types="judgeTypeOptions"
-              />
-            </section>
-            <section class="case-value expected">
-              <span class="case-label">
-                <b>预期输出</b>
-                {{ getJudgeTypeText(form.judgeCase.outputDefinition.type) }}
-              </span>
-              <JudgeValueEditor
-                v-model="judgeCaseItem.expectedOutput"
-                :type="form.judgeCase.outputDefinition.type"
-                :types="judgeTypeOptions"
-              />
-            </section>
-          </div>
-        </article>
-        <p v-if="!form.judgeCase.cases.length" class="empty-hint">
-          还没有测试用例
-        </p>
-      </div>
+      <JudgeCaseTable
+        ref="caseTable"
+        :cases="cases"
+        :parameters="form.judgeCase.inputDefinitions"
+        :title="form.title"
+        :selected-key="openCase?.key"
+        @open="openCase = $event"
+      />
     </section>
+
+    <JudgeCaseDrawer
+      :cases="cases"
+      :item="openCase"
+      :parameters="form.judgeCase.inputDefinitions"
+      :output-type="form.judgeCase.outputDefinition.type"
+      :types="judgeTypeOptions"
+      :title="form.title"
+      @close="openCase = undefined"
+      @navigate="navigateCase"
+    />
 
     <!-- ===== 初始代码 ===== -->
     <section id="section-starter" class="panel form-panel">
@@ -358,7 +317,7 @@
 
 <script setup lang="ts">
 import message from "@arco-design/web-vue/es/message";
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { onBeforeRouteLeave, useRoute, useRouter } from "vue-router";
 import { useStore } from "vuex";
 
@@ -367,7 +326,9 @@ import checkAccess from "@/access/checkAccess";
 import ConfirmDialog from "@/components/common/ConfirmDialog.vue";
 import CodeEditor from "@/components/editor/CodeEditor.vue";
 import MdEditor from "@/components/editor/MdEditor.vue";
-import JudgeValueEditor from "@/components/question/JudgeValueEditor.vue";
+import JudgeCaseDrawer from "@/components/question/JudgeCaseDrawer.vue";
+import JudgeCaseTable from "@/components/question/JudgeCaseTable.vue";
+import StandardSolutionPanel from "@/components/question/StandardSolutionPanel.vue";
 import AppIcon from "@/components/ui/AppIcon.vue";
 import UiInput from "@/components/ui/UiInput.vue";
 import UiNumberInput from "@/components/ui/UiNumberInput.vue";
@@ -375,19 +336,17 @@ import UiSegmented from "@/components/ui/UiSegmented.vue";
 import UiSelect from "@/components/ui/UiSelect.vue";
 import UiSwitch from "@/components/ui/UiSwitch.vue";
 import UiTagInput from "@/components/ui/UiTagInput.vue";
+import { JudgeCaseItem, useJudgeCases } from "@/composables/useJudgeCases";
 import { ApiId, parseRouteApiId, toGeneratedApiId } from "@/services/apiId";
 import {
   buildJudgeCaseConfig,
   createDefaultJudgeCaseConfig,
-  createDefaultJudgeValue,
   createJudgeCaseConfigDraft,
-  createJudgeCaseDraft,
   createJudgeParameterDraft,
-  getJudgeTypeOption,
   getSupportedJudgeTypeOptions,
   JudgeCaseConfigDraft,
   JudgeTypeOption,
-  validateJudgeCaseConfig,
+  validateJudgeDefinitions,
 } from "@/services/questionJudgeCase";
 import {
   buildStarterCodeList,
@@ -432,7 +391,6 @@ const createDefaultForm = (): QuestionForm => ({
   judgeCase: {
     inputDefinitions: [],
     outputDefinition: { type: "" },
-    cases: [],
   },
 });
 
@@ -483,11 +441,38 @@ const pendingCreateLeavePath = ref("");
 let allowCreateLeave = false;
 const saving = ref(false);
 
+// ===== 用例和标程 =====
+const cases = useJudgeCases({
+  questionId: () => form.value.id,
+  definitions: () => buildJudgeCaseConfig(form.value.judgeCase),
+  judgeConfig: () => form.value.judgeConfig,
+  types: () => judgeTypeOptions.value,
+});
+onBeforeUnmount(() => cases.dispose());
+const caseTable = ref<InstanceType<typeof JudgeCaseTable>>();
+/** 右边抽屉里正在编辑的用例 */
+const openCase = ref<JudgeCaseItem>();
+const navigateCase = (offset: number) => {
+  if (!openCase.value) return;
+  const next = cases.items[cases.items.indexOf(openCase.value) + offset];
+  if (next) openCase.value = next;
+};
+// 删掉了就关上抽屉
+watch(
+  () => cases.items.length,
+  () => {
+    if (openCase.value && !cases.items.includes(openCase.value)) {
+      openCase.value = undefined;
+    }
+  }
+);
+
 // ===== 页面上方的分区导航 =====
 const SECTIONS = [
   { id: "section-basic", label: "基本信息" },
   { id: "section-content", label: "题面" },
   { id: "section-judge", label: "判题" },
+  { id: "section-standard", label: "标程" },
   { id: "section-cases", label: "测试用例" },
   { id: "section-starter", label: "初始代码" },
 ];
@@ -541,7 +526,8 @@ const isCreateFormDirty = computed(
   () =>
     !updatePage &&
     initialCreateFormSnapshot.value !== "" &&
-    initialCreateFormSnapshot.value !== getCreateFormSnapshot()
+    (cases.touched ||
+      initialCreateFormSnapshot.value !== getCreateFormSnapshot())
 );
 
 const loadJudgeTypeOptions = async () => {
@@ -565,6 +551,12 @@ const loadLanguageOptions = async () => {
   try {
     languageOptions.value = await getSupportedLanguageOptions();
     activeStarterLanguage.value = languageOptions.value[0]?.value || "";
+    if (!cases.standard.language) {
+      cases.setStandard(
+        languageOptions.value[0]?.value || "",
+        cases.standard.code
+      );
+    }
     starterCodes.value = createEmptyStarterCodeMap();
   } catch (error) {
     message.error(error instanceof Error ? error.message : "加载编程语言失败");
@@ -623,6 +615,10 @@ const loadData = async () => {
         defaults.judgeConfig
       ),
     };
+    if (res.data.standardLanguage) {
+      cases.setStandard(res.data.standardLanguage, res.data.standardCode ?? "");
+    }
+    cases.load(res.data.judgeCases ?? []);
     await loadStarterCodes(id);
   } else {
     message.error("加载失败，" + res.message);
@@ -654,6 +650,8 @@ onMounted(async () => {
     await loadData();
   } else if (judgeTypeOptions.value.length) {
     form.value.judgeCase = createDefaultJudgeCaseConfig(judgeTypeOptions.value);
+    cases.addCase();
+    cases.touched = false;
   }
   if (!updatePage) {
     initialCreateFormSnapshot.value = getCreateFormSnapshot();
@@ -688,12 +686,32 @@ const doSubmit = async () => {
     scrollToSection("section-basic");
     return;
   }
-  const judgeCaseError = validateJudgeCaseConfig(
+  const definitionError = validateJudgeDefinitions(
     form.value.judgeCase,
     judgeTypeOptions.value
   );
-  if (judgeCaseError) {
-    message.warning(judgeCaseError);
+  if (definitionError) {
+    message.warning(definitionError);
+    scrollToSection("section-judge");
+    return;
+  }
+  if (cases.run.active) {
+    message.warning("标程还在跑");
+    return;
+  }
+  if (!cases.items.length) {
+    message.warning("至少要有一个用例");
+    scrollToSection("section-cases");
+    return;
+  }
+  const problem = cases.firstProblem();
+  if (problem) {
+    message.warning(
+      `用例 ${cases.items.indexOf(problem) + 1}：${
+        cases.statusOf(problem).text
+      }`
+    );
+    void caseTable.value?.flash(problem);
     return;
   }
   saving.value = true;
@@ -729,6 +747,9 @@ const submitQuestion = async () => {
     content: form.value.content,
     judgeConfig: form.value.judgeConfig,
     judgeCase: buildJudgeCaseConfig(form.value.judgeCase),
+    judgeCases: cases.buildSaveCases(),
+    standardLanguage: cases.standard.code.trim() ? cases.standard.language : "",
+    standardCode: cases.standard.code.trim() ? cases.standard.code : "",
     starterCodeList,
   };
 
@@ -769,94 +790,48 @@ const submitQuestion = async () => {
   }
 };
 
-const getJudgeTypeText = (type: string) =>
-  getJudgeTypeOption(type, judgeTypeOptions.value)?.text || type || "未选择";
-
-const handleAddParameter = () => {
+// 改参数时已有的用例跟着调整；大用例要先取全文
+const handleAddParameter = async () => {
   const type = judgeTypeOptions.value[0]?.value;
-  if (!type) return;
+  if (!type || !(await cases.ensureAllLoaded())) return;
   const index = form.value.judgeCase.inputDefinitions.length;
   form.value.judgeCase.inputDefinitions.push(
     createJudgeParameterDraft(`arg${index + 1}`, type)
   );
-  form.value.judgeCase.cases.forEach((judgeCase) => {
-    judgeCase.inputs.push(
-      createDefaultJudgeValue(type, judgeTypeOptions.value)
-    );
-  });
+  cases.addParameter(type);
 };
 
-const handleDeleteParameter = (index: number) => {
+const handleDeleteParameter = async (index: number) => {
+  if (!(await cases.ensureAllLoaded())) return;
   form.value.judgeCase.inputDefinitions.splice(index, 1);
-  form.value.judgeCase.cases.forEach((judgeCase) => {
-    judgeCase.inputs.splice(index, 1);
-  });
+  cases.removeParameter(index);
 };
 
-const moveParameter = (index: number, offset: -1 | 1) => {
+const moveParameter = async (index: number, offset: -1 | 1) => {
   const targetIndex = index + offset;
-  if (
-    targetIndex < 0 ||
-    targetIndex >= form.value.judgeCase.inputDefinitions.length
-  ) {
-    return;
-  }
   const definitions = form.value.judgeCase.inputDefinitions;
+  if (targetIndex < 0 || targetIndex >= definitions.length) return;
+  if (!(await cases.ensureAllLoaded())) return;
   [definitions[index], definitions[targetIndex]] = [
     definitions[targetIndex],
     definitions[index],
   ];
-  form.value.judgeCase.cases.forEach((judgeCase) => {
-    [judgeCase.inputs[index], judgeCase.inputs[targetIndex]] = [
-      judgeCase.inputs[targetIndex],
-      judgeCase.inputs[index],
-    ];
-  });
+  cases.moveParameter(index, targetIndex);
 };
 
-const setInputType = (index: number, type: string) => {
+const setInputType = async (index: number, type: string) => {
   const parameter = form.value.judgeCase.inputDefinitions[index];
   if (!parameter || parameter.type === type) return;
   parameter.type = type;
-  handleInputTypeChange(index);
+  if (await cases.ensureAllLoaded()) cases.recheckAll();
 };
 
-const setOutputType = (type: string) => {
+const setOutputType = async (type: string) => {
   if (form.value.judgeCase.outputDefinition.type === type) return;
   form.value.judgeCase.outputDefinition.type = type;
-  handleOutputTypeChange();
+  if (await cases.ensureAllLoaded()) cases.recheckAll();
 };
 
-const handleInputTypeChange = (index: number) => {
-  const type = form.value.judgeCase.inputDefinitions[index]?.type;
-  if (!type) return;
-  form.value.judgeCase.cases.forEach((judgeCase) => {
-    judgeCase.inputs[index] = createDefaultJudgeValue(
-      type,
-      judgeTypeOptions.value
-    );
-  });
-};
-
-const handleOutputTypeChange = () => {
-  const type = form.value.judgeCase.outputDefinition.type;
-  form.value.judgeCase.cases.forEach((judgeCase) => {
-    judgeCase.expectedOutput = createDefaultJudgeValue(
-      type,
-      judgeTypeOptions.value
-    );
-  });
-};
-
-const handleAddCase = () => {
-  form.value.judgeCase.cases.push(
-    createJudgeCaseDraft(form.value.judgeCase, judgeTypeOptions.value)
-  );
-};
-
-const handleDeleteCase = (index: number) => {
-  form.value.judgeCase.cases.splice(index, 1);
-};
 const onContentChange = (value: string) => {
   form.value.content = value;
 };
@@ -1057,63 +1032,6 @@ div.page.question-editor {
   color: var(--faint);
   font-size: 13px;
   text-align: center;
-}
-
-/* ===== 测试用例 ===== */
-.cases {
-  display: grid;
-  gap: 12px;
-}
-
-.case-card {
-  display: grid;
-  gap: 12px;
-  padding: 14px 16px 16px;
-  border-radius: var(--radius-lg);
-  background: var(--bg);
-}
-
-.case-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.case-head strong {
-  color: var(--ink);
-  font-size: 14px;
-}
-
-.case-values {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 12px;
-}
-
-.case-value {
-  display: grid;
-  align-content: start;
-  gap: 8px;
-  min-width: 0;
-  padding: 12px;
-  border-radius: var(--radius-md);
-  background: var(--panel);
-}
-
-.case-value.expected {
-  box-shadow: inset 0 0 0 1px var(--line-strong);
-}
-
-.case-label {
-  color: var(--faint);
-  font-size: 12.5px;
-}
-
-.case-label b {
-  margin-right: 6px;
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 600;
 }
 
 /* ===== 初始代码 ===== */

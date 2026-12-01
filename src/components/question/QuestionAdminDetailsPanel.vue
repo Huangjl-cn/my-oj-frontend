@@ -14,10 +14,6 @@
         <dt>栈限制</dt>
         <dd class="num">{{ formatJudgeMemory(judgeConfig.stackLimit) }}</dd>
       </div>
-      <div>
-        <dt>测试用例</dt>
-        <dd class="num">{{ judgeCaseCount }} 个</dd>
-      </div>
     </dl>
   </section>
 </template>
@@ -26,7 +22,7 @@
 import { computed, defineProps } from "vue";
 
 import { formatJudgeMemory } from "@/services/questionSubmit";
-import { JudgeCaseConfig, JudgeConfig, Question } from "../../../generated";
+import { JudgeConfig, Question } from "../../../generated";
 
 const props = defineProps<{
   question: Question;
@@ -44,10 +40,6 @@ function parseJson<T>(value: string | undefined, fallback: T): T {
 const judgeConfig = computed(() =>
   parseJson<JudgeConfig>(props.question.judgeConfig, {})
 );
-const judgeCaseConfig = computed(() =>
-  parseJson<JudgeCaseConfig>(props.question.judgeCase, {})
-);
-const judgeCaseCount = computed(() => judgeCaseConfig.value.cases?.length ?? 0);
 </script>
 
 <style scoped>
