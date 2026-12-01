@@ -125,6 +125,8 @@
             :note-states="noteStates[String(item.id)]"
             :level-suggestion="companion.levelSuggestions[String(item.id)]"
             :follow-disabled="!canAsk"
+            :thinking-collapsed="companion.isThinkingCollapsed(item.id)"
+            @toggle-thinking="companion.toggleThinking(item.id)"
             @follow-level="followLevel(item.id)"
             @code-accept="acceptCode(item.id)"
             @code-reject="companion.rejectCodeEdit(item.id)"
@@ -145,6 +147,10 @@
             :streaming-text="companion.streaming.text"
             :thinking="companion.streaming.thinking"
             :thinking-ms="companion.streaming.thinkingMs ?? null"
+            :thinking-collapsed="
+              companion.isThinkingCollapsed(STREAMING_MESSAGE_ID)
+            "
+            @toggle-thinking="companion.toggleThinking(STREAMING_MESSAGE_ID)"
           />
           <p v-else-if="companion.busy === 'hint'" class="pending">
             {{ name }}在看你的代码…
@@ -184,31 +190,34 @@
               @change="companion.changeLevel"
               @solution="solutionConfirmVisible = true"
             />
-            <ThinkingPicker
-              :value="companion.thinkingEffort"
-              :name="name"
-              @change="companion.changeThinking"
+            <ComposerPicker
+              :groups="pickerGroups"
+              :label="pickerLabel"
+              :tip="pickerTip"
+              @change="pick"
             />
-            <button
-              class="hint-btn"
-              type="button"
-              :disabled="!canAsk"
-              :title="hintTitle"
-              @click="companion.askHint()"
-            >
-              <AppIcon name="bulb" :size="14" />
-              提示
-            </button>
-            <button
-              class="send-btn tip-up tip-end"
-              type="button"
-              data-tip="发送 (Enter)，Shift+Enter 换行"
-              aria-label="发送"
-              :disabled="!canSend"
-              @click="submit"
-            >
-              <AppIcon name="arrow-up" :size="16" :stroke-width="2.2" />
-            </button>
+            <div class="composer-actions">
+              <button
+                class="hint-btn"
+                type="button"
+                :disabled="!canAsk"
+                :title="hintTitle"
+                @click="companion.askHint()"
+              >
+                <AppIcon name="bulb" :size="14" />
+                提示
+              </button>
+              <button
+                class="send-btn tip-up tip-end"
+                type="button"
+                data-tip="发送 (Enter)，Shift+Enter 换行"
+                aria-label="发送"
+                :disabled="!canSend"
+                @click="submit"
+              >
+                <AppIcon name="arrow-up" :size="16" :stroke-width="2.2" />
+              </button>
+            </div>
           </div>
         </div>
       </footer>
@@ -268,15 +277,24 @@ import CompanionMessageItem from "@/components/companion/CompanionMessageItem.vu
 import ContextUsageRing from "@/components/companion/ContextUsageRing.vue";
 import ConversationMenu from "@/components/companion/ConversationMenu.vue";
 import HintLevelPicker from "@/components/companion/HintLevelPicker.vue";
-import ThinkingPicker from "@/components/companion/ThinkingPicker.vue";
+import ComposerPicker from "@/components/companion/ComposerPicker.vue";
 import NoteProposalDialog from "@/components/companion/NoteProposalDialog.vue";
 import AppIcon from "@/components/ui/AppIcon.vue";
-import { CompanionState } from "@/composables/useCompanion";
+import {
+  CompanionState,
+  STREAMING_MESSAGE_ID,
+} from "@/composables/useCompanion";
 import { toFlightRect, useDuckFlight } from "@/composables/useDuckFlight";
 import { PetBehavior } from "@/composables/usePetBehavior";
 import { usePetLook } from "@/composables/usePetLook";
 import { ApiId } from "@/services/apiId";
-import { CompanionConversation, CompanionMessage } from "@/services/companion";
+import {
+  CompanionConversation,
+  CompanionMessage,
+  normalizeThinking,
+  THINKING_OPTIONS,
+  toModelChoice,
+} from "@/services/companion";
 import { notifyNoteChanged } from "@/composables/useNoteSync";
 import {
   applyNoteProposal,
@@ -389,8 +407,63 @@ const placeholder = computed(() =>
     : "先配置 API Key 才能聊天"
 );
 
+/**
+ * 输入框下面「Flash·低」：一个按钮里选模型和思考强度。
+ * 只有一个模型可选（或读不到设置）时只有思考强度，按钮写「思考·低」
+ */
+const modelChoices = computed(() =>
+  props.companion.aiModels.map(toModelChoice)
+);
+const currentModel = computed(() =>
+  modelChoices.value.length > 1
+    ? modelChoices.value.find(
+        (choice) => choice.value === props.companion.aiModel
+      )
+    : undefined
+);
+const currentThinking = computed(
+  () =>
+    THINKING_OPTIONS.find(
+      (option) => option.value === props.companion.thinkingEffort
+    ) ?? THINKING_OPTIONS[1]
+);
+const pickerGroups = computed(() => [
+  ...(currentModel.value
+    ? [
+        {
+          key: "model",
+          heading: "模型",
+          value: props.companion.aiModel,
+          options: modelChoices.value,
+        },
+      ]
+    : []),
+  {
+    key: "thinking",
+    heading: "思考强度",
+    value: props.companion.thinkingEffort,
+    options: THINKING_OPTIONS,
+  },
+]);
+const pickerLabel = computed(() => {
+  const thinking = currentThinking.value;
+  if (currentModel.value)
+    return `${currentModel.value.short}·${thinking.title}`;
+  return thinking.value === "none" ? thinking.title : `思考·${thinking.title}`;
+});
+const pickerTip = computed(() => {
+  const thinking = `思考强度：${currentThinking.value.title}（${currentThinking.value.description}）`;
+  return currentModel.value
+    ? `${currentModel.value.title}，${thinking}`
+    : thinking;
+});
+const pick = (key: string, value: string) => {
+  if (key === "model") void props.companion.changeModel(value);
+  else void props.companion.changeThinking(normalizeThinking(value));
+};
+
 const streamingMessage = computed<CompanionMessage>(() => ({
-  id: "streaming",
+  id: STREAMING_MESSAGE_ID,
   role: "assistant",
   type: props.companion.streaming?.type ?? "chat",
   hintLevel:
@@ -867,6 +940,19 @@ watch(
   flex-shrink: 0;
 }
 
+/* 「提示」和发送靠右；一行放不下时一起换到第二行 */
+.composer-tools {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+
+.composer-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
 .hint-btn {
   height: 30px;
   display: inline-flex;
@@ -903,7 +989,6 @@ watch(
   display: grid;
   place-items: center;
   flex: none;
-  margin-left: auto;
   border: none;
   border-radius: 50%;
   background: var(--primary);

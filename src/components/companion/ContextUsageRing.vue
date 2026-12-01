@@ -1,9 +1,10 @@
 <template>
   <div ref="rootRef" class="context-ring">
+    <!-- 只画圈，占用多少停上去才显示：输入框下的工具栏放不下文字 -->
     <button
-      :class="['ring-btn', { warn: near }]"
+      :class="['ring-btn', 'tip-up', 'tip-start', { warn: near }]"
       type="button"
-      :title="`上下文占用 ${percentText}`"
+      :data-tip="open ? undefined : `上下文占用 ${percentText}`"
       :aria-label="`上下文占用 ${percentText}，点开查看`"
       :aria-expanded="open"
       @click="open = !open"
@@ -18,7 +19,6 @@
           :stroke-dasharray="`${filled} ${CIRCUMFERENCE}`"
         />
       </svg>
-      <span class="ring-text">{{ shortPercent }}</span>
     </button>
 
     <div v-if="open" class="ring-popover" role="dialog" aria-label="上下文占用">
@@ -89,11 +89,6 @@ const percentText = computed(() => {
   const percent = ratio.value * 100;
   return `${percent > 0 && percent < 0.1 ? "<0.1" : percent.toFixed(1)}%`;
 });
-const shortPercent = computed(() => {
-  const percent = ratio.value * 100;
-  if (percent > 0 && percent < 1) return "<1%";
-  return `${Math.round(percent)}%`;
-});
 
 const formatTokens = (count: number) => {
   if (count >= 1_000_000) return `${Number((count / 1_000_000).toFixed(1))}M`;
@@ -119,7 +114,7 @@ const compactNow = () => {
   align-items: center;
   gap: 4px;
   height: 26px;
-  padding: 0 6px 0 4px;
+  padding: 0 4px;
   color: var(--muted);
   background: transparent;
   border: 1px solid transparent;

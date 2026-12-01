@@ -1,12 +1,17 @@
 import type { Mock } from "vitest";
 import { ref } from "vue";
 
-import { SUMMARIZE_TO_NOTE, useCompanion } from "@/composables/useCompanion";
+import {
+  STREAMING_MESSAGE_ID,
+  SUMMARIZE_TO_NOTE,
+  useCompanion,
+} from "@/composables/useCompanion";
 import {
   CompanionApiError,
   CompanionSession,
   decideCodeEdit,
   deleteCompanionConversation,
+  getAiSetting,
   getCompanionSession,
   reactToSubmission,
   requestHint,
@@ -14,6 +19,7 @@ import {
   setHintLevel,
   startCompanionConversation,
   switchCompanionConversation,
+  toModelChoice,
 } from "@/services/companion";
 import { streamCompanion } from "@/services/companionStream";
 import { ApiId } from "@/services/apiId";
@@ -34,6 +40,7 @@ vi.mock("@/services/companion", async (importOriginal) => ({
   deleteCompanionConversation: vi.fn(),
   decideCodeEdit: vi.fn(),
   saveAiSetting: vi.fn(),
+  getAiSetting: vi.fn(),
 }));
 
 const mockedSession = getCompanionSession as Mock;
@@ -45,6 +52,20 @@ const mockedStart = startCompanionConversation as Mock;
 const mockedSwitch = switchCompanionConversation as Mock;
 const mockedDecide = decideCodeEdit as Mock;
 const mockedSaveSetting = saveAiSetting as Mock;
+const mockedGetSetting = getAiSetting as Mock;
+
+const models = [
+  {
+    id: "deepseek-flash",
+    displayName: "DeepSeek Flash（快、便宜）",
+    contextWindow: 1000000,
+  },
+  {
+    id: "deepseek-v4-pro",
+    displayName: "DeepSeek V4 Pro（更强）",
+    contextWindow: 500000,
+  },
+];
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -99,6 +120,8 @@ describe("useCompanion", () => {
     vi.resetAllMocks();
     mockedSession.mockResolvedValue(session());
     mockedDecide.mockResolvedValue({});
+    mockedGetSetting.mockResolvedValue({ model: "deepseek-flash", models });
+    localStorage.clear();
   });
 
   it("loads the session of the current question only when logged in", async () => {
@@ -485,6 +508,92 @@ describe("useCompanion", () => {
       thinking: "先看看循环条件，多走了一步。",
     });
     expect(reply.thinkingMs).toBeGreaterThanOrEqual(0);
+  });
+
+  it("keeps a collapsed thinking collapsed after the reply is saved and after reloading", async () => {
+    let finish: () => void = () => undefined;
+    mockedStream.mockImplementation(
+      (path, body, handlers) =>
+        new Promise((resolve) => {
+          handlers.onThinking("先看循环条件。");
+          finish = () => {
+            handlers.onDelta("多走了一步");
+            resolve({
+              messageId: "27",
+              hintLevel: 1,
+              contextUsage: session().contextUsage,
+              compacted: false,
+            });
+          };
+        })
+    );
+    const { companion } = setup();
+    await flush();
+
+    const sending = companion.send("为什么越界");
+    await flush();
+    expect(companion.isThinkingCollapsed(STREAMING_MESSAGE_ID)).toBe(false);
+    companion.toggleThinking(STREAMING_MESSAGE_ID);
+    expect(companion.isThinkingCollapsed(STREAMING_MESSAGE_ID)).toBe(true);
+    finish();
+    await sending;
+
+    // 流式那条换成存好的回答，收起状态跟过去
+    expect(companion.isThinkingCollapsed("27")).toBe(true);
+    expect(companion.isThinkingCollapsed("26")).toBe(false);
+
+    // 换题、刷新以后（新的 useCompanion）还是收起的；再点一下展开
+    const again = setup().companion;
+    expect(again.isThinkingCollapsed("27")).toBe(true);
+    again.toggleThinking("27");
+    expect(setup().companion.isThinkingCollapsed("27")).toBe(false);
+  });
+
+  it("switches the model from the composer and follows its context window", async () => {
+    mockedSaveSetting.mockResolvedValue({
+      model: "deepseek-v4-pro",
+      models,
+    });
+    const { companion } = setup();
+    await flush();
+    expect(companion.aiModel.value).toBe("deepseek-flash");
+    expect(companion.aiModels.value).toHaveLength(2);
+
+    await expect(companion.changeModel("deepseek-v4-pro")).resolves.toBe(true);
+
+    expect(mockedSaveSetting).toHaveBeenCalledWith({
+      model: "deepseek-v4-pro",
+    });
+    expect(companion.aiModel.value).toBe("deepseek-v4-pro");
+    expect(companion.contextUsage.value).toMatchObject({
+      usedTokens: 1000,
+      limitTokens: 500000,
+      ratio: 0.002,
+    });
+    await expect(companion.changeModel("deepseek-v4-pro")).resolves.toBe(true);
+    expect(mockedSaveSetting).toHaveBeenCalledTimes(1);
+  });
+
+  it("still chats when the AI setting can't be loaded", async () => {
+    mockedGetSetting.mockRejectedValue(new Error("offline"));
+    const { companion } = setup();
+    await flush();
+
+    expect(companion.conversationId.value).toBe("50");
+    expect(companion.aiModels.value).toEqual([]);
+    expect(companion.lastError.value).toBe("");
+  });
+
+  it("splits a model's display name into the composer's labels", () => {
+    expect(toModelChoice(models[0])).toEqual({
+      value: "deepseek-flash",
+      title: "DeepSeek Flash",
+      description: "快、便宜",
+      short: "Flash",
+    });
+    expect(
+      toModelChoice({ id: "m", displayName: "Other", contextWindow: 1 })
+    ).toEqual({ value: "m", title: "Other", description: "", short: "Other" });
   });
 
   it("starts a new conversation only when the current one has messages", async () => {
