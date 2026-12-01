@@ -3,9 +3,8 @@
 /* tslint:disable */
 /* eslint-disable */
 
-import type { JsonNode } from './JsonNode';
-
-export type JudgeCase = {
-    inputs?: Array<JsonNode>;
-    expectedOutput?: JsonNode;
+export type BaseResponseString = {
+    code?: number;
+    data?: string;
+    message?: string;
 };
