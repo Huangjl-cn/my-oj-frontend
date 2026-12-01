@@ -137,7 +137,7 @@
             <button
               class="btn sm add-btn"
               type="button"
-              :disabled="!judgeTypeOptions.length"
+              :disabled="!judgeTypeOptions.length || cases.busy.loadingAll"
               @click="handleAddParameter"
             >
               <AppIcon name="plus" :size="15" />
@@ -790,10 +790,12 @@ const submitQuestion = async () => {
   }
 };
 
-// 改参数时已有的用例跟着调整；大用例要先取全文
+// 改参数时已有的用例跟着调整；大用例要先取全文，取的时候再点不响应
 const handleAddParameter = async () => {
   const type = judgeTypeOptions.value[0]?.value;
-  if (!type || !(await cases.ensureAllLoaded())) return;
+  if (!type || cases.busy.loadingAll || !(await cases.ensureAllLoaded())) {
+    return;
+  }
   const index = form.value.judgeCase.inputDefinitions.length;
   form.value.judgeCase.inputDefinitions.push(
     createJudgeParameterDraft(`arg${index + 1}`, type)
@@ -802,7 +804,7 @@ const handleAddParameter = async () => {
 };
 
 const handleDeleteParameter = async (index: number) => {
-  if (!(await cases.ensureAllLoaded())) return;
+  if (cases.busy.loadingAll || !(await cases.ensureAllLoaded())) return;
   form.value.judgeCase.inputDefinitions.splice(index, 1);
   cases.removeParameter(index);
 };
@@ -811,7 +813,7 @@ const moveParameter = async (index: number, offset: -1 | 1) => {
   const targetIndex = index + offset;
   const definitions = form.value.judgeCase.inputDefinitions;
   if (targetIndex < 0 || targetIndex >= definitions.length) return;
-  if (!(await cases.ensureAllLoaded())) return;
+  if (cases.busy.loadingAll || !(await cases.ensureAllLoaded())) return;
   [definitions[index], definitions[targetIndex]] = [
     definitions[targetIndex],
     definitions[index],

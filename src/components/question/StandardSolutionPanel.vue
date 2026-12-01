@@ -60,17 +60,20 @@
       校验
     </button>
     <div v-if="cases.run.active" class="progress" aria-live="polite">
-      <span class="track">
+      <span :class="['track', { waiting: cases.run.starting }]">
         <span
           class="bar"
           :style="{
-            width: `${
-              (cases.run.finished / Math.max(cases.run.total, 1)) * 100
-            }%`,
+            width: cases.run.starting
+              ? undefined
+              : `${(cases.run.finished / Math.max(cases.run.total, 1)) * 100}%`,
           }"
         ></span>
       </span>
-      <span class="num">{{ cases.run.finished }}/{{ cases.run.total }}</span>
+      <span v-if="cases.run.starting">{{ startingText }}</span>
+      <span v-else class="num">
+        {{ cases.run.finished }}/{{ cases.run.total }}
+      </span>
     </div>
     <span v-else-if="cases.lastRun" class="last-run">{{ cases.lastRun }}</span>
   </div>
@@ -93,6 +96,7 @@ import CodeEditor from "@/components/editor/CodeEditor.vue";
 import AppIcon from "@/components/ui/AppIcon.vue";
 import UiSelect from "@/components/ui/UiSelect.vue";
 import { JudgeCases } from "@/composables/useJudgeCases";
+import { formatSize } from "@/services/judgeCaseText";
 import { LanguageOption } from "@/services/questionStarterCode";
 
 const props = defineProps<{
@@ -102,6 +106,13 @@ const props = defineProps<{
 
 const languageSelectOptions = computed(() =>
   props.languages.map(({ value, text }) => ({ value, label: text }))
+);
+
+/** 提交阶段：要上传的用例大时说明在传多少 */
+const startingText = computed(() =>
+  props.cases.run.uploadBytes > 100 * 1024
+    ? `提交用例 ${formatSize(props.cases.run.uploadBytes)}…`
+    : "提交中…"
 );
 
 const ready = computed(
@@ -193,6 +204,27 @@ const generateAll = () => {
   border-radius: var(--radius-pill);
   background: var(--primary);
   transition: width var(--motion-standard);
+}
+
+/* 提交阶段不知道要多久：一小段来回滑 */
+.track.waiting .bar {
+  width: 30%;
+  animation: waiting 1.1s var(--ease-in-out) infinite alternate;
+}
+
+@keyframes waiting {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(233%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track.waiting .bar {
+    animation: none;
+  }
 }
 
 .last-run {

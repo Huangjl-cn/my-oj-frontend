@@ -25,10 +25,10 @@
       <button
         class="btn sm"
         type="button"
-        :disabled="cases.run.active"
+        :disabled="cases.run.active || reading"
         @click="fileInput?.click()"
       >
-        <AppIcon name="upload" :size="15" />
+        <AppIcon :name="reading ? 'spinner' : 'upload'" :size="15" />
         上传
       </button>
       <button
@@ -36,10 +36,13 @@
         type="button"
         data-tip="全部下载"
         aria-label="全部下载"
-        :disabled="!cases.summary.total"
+        :disabled="!cases.summary.total || cases.busy.downloading"
         @click="cases.downloadAll(title)"
       >
-        <AppIcon name="download" :size="17" />
+        <AppIcon
+          :name="cases.busy.downloading ? 'spinner' : 'download'"
+          :size="17"
+        />
       </button>
       <input
         ref="fileInput"
@@ -59,7 +62,7 @@
     @dragleave.prevent="dragging = false"
     @drop.prevent="onDrop"
   >
-    拖入 zip 或 .in / .out 文件
+    {{ reading ? "读取中…" : "拖入 zip 或 .in / .out 文件" }}
   </div>
 
   <div v-if="visibleItems.length" class="case-table" role="table">
@@ -137,7 +140,7 @@
           type="button"
           data-tip="复制一份"
           aria-label="复制"
-          :disabled="cases.run.active"
+          :disabled="cases.run.active || cases.busy.copying"
           @click.stop="copy(item)"
         >
           <AppIcon name="copy" :size="15" />
@@ -277,10 +280,20 @@ const importDialog = reactive({
   mode: "append",
 });
 
+/** 正在读文件（解压 zip） */
+const reading = ref(false);
+
 const handleFiles = async (files: FileList | null | undefined) => {
-  if (!files?.length || props.cases.run.active) return;
-  const { files: read, errors } = await readCaseFiles(Array.from(files));
-  errors.forEach((error) => message.error(error));
+  if (!files?.length || props.cases.run.active || reading.value) return;
+  reading.value = true;
+  let read: Awaited<ReturnType<typeof readCaseFiles>>["files"];
+  try {
+    const result = await readCaseFiles(Array.from(files));
+    result.errors.forEach((error) => message.error(error));
+    read = result.files;
+  } finally {
+    reading.value = false;
+  }
   if (!read.length) return;
   const { pairs, skipped } = pairCaseFiles(read);
   if (!pairs.length) {
@@ -312,6 +325,8 @@ const onDrop = (event: DragEvent) => {
 };
 
 const confirmImport = () => {
+  // 导入几 MB 时页面会忙一下，这期间多点的一次不再导入一遍
+  if (!importDialog.visible) return;
   const count = props.cases.importPairs(
     importDialog.pairs,
     importDialog.mode === "replace" ? "replace" : "append"

@@ -244,4 +244,84 @@ describe("useJudgeCases", () => {
     cases.touchStandard();
     expect(cases.statusOf(ok).text).toBe("未校验");
   });
+
+  it("shows the run as started right away and ignores repeated clicks", async () => {
+    vi.useFakeTimers();
+    const { cases } = setup();
+    const item = cases.addCase();
+    cases.setValue(item, 0, "[2,7]");
+    cases.setValue(item, 1, "9");
+    cases.recheck(item);
+    let finishStart: (value: unknown) => void = () => undefined;
+    service.startStandardRun.mockReturnValue(
+      new Promise((resolve) => (finishStart = resolve))
+    );
+    service.getStandardRun.mockResolvedValue({
+      code: 0,
+      data: {
+        status: "done",
+        results: [{ key: item.key, ok: true, output: "[0,1]" }],
+      },
+    });
+
+    const first = cases.generateAll();
+    expect(cases.run.active).toBe(true);
+    expect(cases.run.starting).toBe(true);
+    expect(cases.run.uploadBytes).toBe(6);
+    const second = cases.generateAll();
+    await second;
+    await vi.advanceTimersByTimeAsync(0);
+    expect(service.startStandardRun).toHaveBeenCalledTimes(1);
+
+    finishStart({ code: 0, data: "task" });
+    await vi.advanceTimersByTimeAsync(700);
+    await first;
+    expect(cases.run.active).toBe(false);
+    expect(item.expected).toBe("[0,1]");
+  });
+
+  it("lets the user try again when starting fails", async () => {
+    vi.useFakeTimers();
+    const { cases } = setup();
+    const item = cases.addCase();
+    cases.setValue(item, 0, "[2,7]");
+    cases.setValue(item, 1, "9");
+    cases.recheck(item);
+    service.startStandardRun.mockResolvedValue({
+      code: 40000,
+      message: "标程太长",
+    });
+
+    const running = cases.generateAll();
+    await vi.advanceTimersByTimeAsync(0);
+    await running;
+
+    expect(cases.run.active).toBe(false);
+    expect(cases.run.starting).toBe(false);
+  });
+
+  it("copies a big case only once when clicked twice", async () => {
+    const { cases } = setup();
+    cases.load([
+      {
+        id: "7" as unknown as number,
+        inputPreview: "[1",
+        inputBytes: 30000,
+        outputPreview: "[0",
+        outputBytes: 20,
+      },
+    ]);
+    service.getJudgeCase.mockResolvedValue({
+      code: 0,
+      data: { input: "[1,2]\n3", expectedOutput: "[0,1]" },
+    });
+
+    const [a, b] = await Promise.all([
+      cases.copyCase(cases.items[0]),
+      cases.copyCase(cases.items[0]),
+    ]);
+
+    expect([a, b].filter(Boolean)).toHaveLength(1);
+    expect(cases.items).toHaveLength(2);
+  });
 });

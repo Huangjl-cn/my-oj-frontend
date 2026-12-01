@@ -200,9 +200,13 @@
             type="button"
             data-tip="下载这个用例"
             aria-label="下载这个用例"
+            :disabled="cases.busy.downloading"
             @click="cases.downloadCase(item, title)"
           >
-            <AppIcon name="download" :size="17" />
+            <AppIcon
+              :name="cases.busy.downloading ? 'spinner' : 'download'"
+              :size="17"
+            />
           </button>
           <button
             class="icon-btn danger"
