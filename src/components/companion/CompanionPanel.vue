@@ -196,7 +196,7 @@
               :value="companion.aiModel"
               :label="currentModel?.short ?? '模型'"
               :heading="`${name}用哪个模型`"
-              aria-label="模型"
+              list-label="模型"
               :tip="currentModel ? `模型：${currentModel.title}` : '模型'"
               @change="companion.changeModel"
             />
@@ -205,7 +205,7 @@
               :value="companion.thinkingEffort"
               :label="thinkingLabel"
               :heading="`${name}想多深`"
-              aria-label="思考强度"
+              list-label="思考强度"
               :tip="`思考强度：${currentThinking.title}（${currentThinking.description}）`"
               @change="(value) => companion.changeThinking(value as ThinkingEffort)"
             />

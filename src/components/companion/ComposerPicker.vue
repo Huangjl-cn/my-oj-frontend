@@ -14,7 +14,7 @@
 
     <div v-if="open" class="picker-popover">
       <p class="popover-title">{{ heading }}</p>
-      <ul class="option-list" role="listbox" :aria-label="ariaLabel">
+      <ul class="option-list" role="listbox" :aria-label="listLabel">
         <li v-for="option in options" :key="option.value">
           <button
             type="button"
@@ -55,7 +55,8 @@ const props = defineProps({
   label: { type: String, required: true },
   /** 弹出框的标题 */
   heading: { type: String, required: true },
-  ariaLabel: { type: String, required: true },
+  /** 选项列表给读屏的名字 */
+  listLabel: { type: String, required: true },
   /** 鼠标停在按钮上时的说明 */
   tip: { type: String, default: "" },
 });
