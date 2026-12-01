@@ -1,21 +1,21 @@
 <template>
-  <div ref="rootRef" class="thinking-picker">
+  <div ref="rootRef" class="composer-picker">
     <button
-      class="thinking-chip"
+      class="picker-chip"
       type="button"
-      :title="`思考强度：${current.title}（${current.description}）`"
+      :title="tip"
       :aria-expanded="open"
       aria-haspopup="listbox"
       @click="open = !open"
     >
-      <span>{{ chipLabel }}</span>
+      <span>{{ label }}</span>
       <AppIcon name="chevron-down" :size="12" class="chevron" />
     </button>
 
-    <div v-if="open" class="thinking-popover">
-      <p class="popover-title">{{ name }}想多深</p>
-      <ul class="option-list" role="listbox" aria-label="思考强度">
-        <li v-for="option in THINKING_OPTIONS" :key="option.value">
+    <div v-if="open" class="picker-popover">
+      <p class="popover-title">{{ heading }}</p>
+      <ul class="option-list" role="listbox" :aria-label="ariaLabel">
+        <li v-for="option in options" :key="option.value">
           <button
             type="button"
             role="option"
@@ -33,55 +33,53 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineEmits, defineProps, PropType, ref } from "vue";
+import { defineEmits, defineProps, PropType, ref } from "vue";
 
 import AppIcon from "@/components/ui/AppIcon.vue";
 import { useDismissable } from "@/composables/useDismissable";
-import {
-  DEFAULT_THINKING,
-  THINKING_OPTIONS,
-  ThinkingEffort,
-} from "@/services/companion";
 
-/** 输入框下面的思考强度：聊天、提示、压缩上下文都按它思考 */
+export interface ComposerPickerOption {
+  value: string;
+  title: string;
+  description: string;
+}
+
+/** 输入框下面的小下拉：思考强度、模型 */
 const props = defineProps({
-  value: {
-    type: String as PropType<ThinkingEffort>,
-    default: DEFAULT_THINKING,
+  options: {
+    type: Array as PropType<ComposerPickerOption[]>,
+    required: true,
   },
-  name: { type: String, default: "鸭鸭" },
+  value: { type: String, required: true },
+  /** 按钮上的字 */
+  label: { type: String, required: true },
+  /** 弹出框的标题 */
+  heading: { type: String, required: true },
+  ariaLabel: { type: String, required: true },
+  /** 鼠标停在按钮上时的说明 */
+  tip: { type: String, default: "" },
 });
 
 const emit = defineEmits<{
-  (event: "change", value: ThinkingEffort): void;
+  (event: "change", value: string): void;
 }>();
 
 const rootRef = ref<HTMLElement | null>(null);
 const open = ref(false);
 useDismissable(rootRef, open);
 
-const current = computed(
-  () =>
-    THINKING_OPTIONS.find((option) => option.value === props.value) ??
-    THINKING_OPTIONS[1]
-);
-
-const chipLabel = computed(() =>
-  props.value === "none" ? current.value.title : `思考·${current.value.title}`
-);
-
-const choose = (value: ThinkingEffort) => {
+const choose = (value: string) => {
   open.value = false;
   if (value !== props.value) emit("change", value);
 };
 </script>
 
 <style scoped>
-.thinking-picker {
+.composer-picker {
   position: relative;
 }
 
-.thinking-chip {
+.picker-chip {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -97,13 +95,13 @@ const choose = (value: ThinkingEffort) => {
   cursor: pointer;
 }
 
-.thinking-chip:hover,
-.thinking-chip[aria-expanded="true"] {
+.picker-chip:hover,
+.picker-chip[aria-expanded="true"] {
   color: var(--ink);
   border-color: var(--primary);
 }
 
-.thinking-chip:focus-visible {
+.picker-chip:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }
@@ -112,12 +110,14 @@ const choose = (value: ThinkingEffort) => {
   color: var(--muted);
 }
 
-.thinking-popover {
+.picker-popover {
   position: absolute;
   bottom: calc(100% + 8px);
   left: 0;
   z-index: 20;
-  width: 200px;
+  width: max-content;
+  min-width: 200px;
+  max-width: 280px;
   padding: 10px;
   background: var(--panel);
   border: 1px solid var(--line);

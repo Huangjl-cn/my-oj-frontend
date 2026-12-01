@@ -125,6 +125,8 @@
             :note-states="noteStates[String(item.id)]"
             :level-suggestion="companion.levelSuggestions[String(item.id)]"
             :follow-disabled="!canAsk"
+            :thinking-collapsed="companion.isThinkingCollapsed(item.id)"
+            @toggle-thinking="companion.toggleThinking(item.id)"
             @follow-level="followLevel(item.id)"
             @code-accept="acceptCode(item.id)"
             @code-reject="companion.rejectCodeEdit(item.id)"
@@ -145,6 +147,10 @@
             :streaming-text="companion.streaming.text"
             :thinking="companion.streaming.thinking"
             :thinking-ms="companion.streaming.thinkingMs ?? null"
+            :thinking-collapsed="
+              companion.isThinkingCollapsed(STREAMING_MESSAGE_ID)
+            "
+            @toggle-thinking="companion.toggleThinking(STREAMING_MESSAGE_ID)"
           />
           <p v-else-if="companion.busy === 'hint'" class="pending">
             {{ name }}在看你的代码…
@@ -184,10 +190,24 @@
               @change="companion.changeLevel"
               @solution="solutionConfirmVisible = true"
             />
-            <ThinkingPicker
+            <ComposerPicker
+              v-if="modelChoices.length > 1"
+              :options="modelChoices"
+              :value="companion.aiModel"
+              :label="currentModel?.short ?? '模型'"
+              :heading="`${name}用哪个模型`"
+              aria-label="模型"
+              :tip="currentModel ? `模型：${currentModel.title}` : '模型'"
+              @change="companion.changeModel"
+            />
+            <ComposerPicker
+              :options="THINKING_OPTIONS"
               :value="companion.thinkingEffort"
-              :name="name"
-              @change="companion.changeThinking"
+              :label="thinkingLabel"
+              :heading="`${name}想多深`"
+              aria-label="思考强度"
+              :tip="`思考强度：${currentThinking.title}（${currentThinking.description}）`"
+              @change="(value) => companion.changeThinking(value as ThinkingEffort)"
             />
             <button
               class="hint-btn"
@@ -268,15 +288,24 @@ import CompanionMessageItem from "@/components/companion/CompanionMessageItem.vu
 import ContextUsageRing from "@/components/companion/ContextUsageRing.vue";
 import ConversationMenu from "@/components/companion/ConversationMenu.vue";
 import HintLevelPicker from "@/components/companion/HintLevelPicker.vue";
-import ThinkingPicker from "@/components/companion/ThinkingPicker.vue";
+import ComposerPicker from "@/components/companion/ComposerPicker.vue";
 import NoteProposalDialog from "@/components/companion/NoteProposalDialog.vue";
 import AppIcon from "@/components/ui/AppIcon.vue";
-import { CompanionState } from "@/composables/useCompanion";
+import {
+  CompanionState,
+  STREAMING_MESSAGE_ID,
+} from "@/composables/useCompanion";
 import { toFlightRect, useDuckFlight } from "@/composables/useDuckFlight";
 import { PetBehavior } from "@/composables/usePetBehavior";
 import { usePetLook } from "@/composables/usePetLook";
 import { ApiId } from "@/services/apiId";
-import { CompanionConversation, CompanionMessage } from "@/services/companion";
+import {
+  CompanionConversation,
+  CompanionMessage,
+  THINKING_OPTIONS,
+  ThinkingEffort,
+  toModelChoice,
+} from "@/services/companion";
 import { notifyNoteChanged } from "@/composables/useNoteSync";
 import {
   applyNoteProposal,
@@ -389,8 +418,27 @@ const placeholder = computed(() =>
     : "先配置 API Key 才能聊天"
 );
 
+/** 输入框下面的两个下拉：模型（只有一个可选时不显示）、思考强度 */
+const modelChoices = computed(() =>
+  props.companion.aiModels.map(toModelChoice)
+);
+const currentModel = computed(() =>
+  modelChoices.value.find((choice) => choice.value === props.companion.aiModel)
+);
+const currentThinking = computed(
+  () =>
+    THINKING_OPTIONS.find(
+      (option) => option.value === props.companion.thinkingEffort
+    ) ?? THINKING_OPTIONS[1]
+);
+const thinkingLabel = computed(() =>
+  currentThinking.value.value === "none"
+    ? currentThinking.value.title
+    : `思考·${currentThinking.value.title}`
+);
+
 const streamingMessage = computed<CompanionMessage>(() => ({
-  id: "streaming",
+  id: STREAMING_MESSAGE_ID,
   role: "assistant",
   type: props.companion.streaming?.type ?? "chat",
   hintLevel:

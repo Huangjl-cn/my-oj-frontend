@@ -18,6 +18,8 @@ import {
   resolveProposal,
 } from "@/services/codeEditProposal";
 import {
+  AiModelOption,
+  AiSetting,
   CodeEditProposal,
   CodeQuote,
   CodeSnapshot,
@@ -30,6 +32,7 @@ import {
   decideCodeEdit,
   describeCompanionError,
   deleteCompanionConversation,
+  getAiSetting,
   getCompanionSession,
   HintStep,
   isKeyProblem,
@@ -46,6 +49,10 @@ import {
   switchCompanionConversation,
 } from "@/services/companion";
 import { streamCompanion } from "@/services/companionStream";
+import {
+  loadCollapsedThinking,
+  saveCollapsedThinking,
+} from "@/services/thinkingFold";
 import { instantMoodForJudge, PetMood } from "@/constants/companionMoods";
 
 /** 对话菜单里「整理成笔记」发给鸭鸭的话 */
@@ -66,7 +73,12 @@ export interface StreamingReply {
   /** 第一段思考到的时间，和思考用了多久（正文开始时算出） */
   thinkingStart?: number;
   thinkingMs?: number;
+  /** 流式中就收起了思考过程：存成消息后保持收起 */
+  thinkingCollapsed?: boolean;
 }
+
+/** 面板里流式中那条回答的 id */
+export const STREAMING_MESSAGE_ID = "streaming";
 
 export interface CodePreview {
   /** 修改建议所在的消息 */
@@ -139,6 +151,11 @@ export const useCompanion = (options: UseCompanionOptions) => {
   /** 回答下面的「调到这一档」，按消息 id 记；只在这次打开页面时有，不存 */
   const suggestions = ref<Record<string, LevelSuggestion>>({});
   const suggestionRetries = new Map<string, LevelRetry>();
+  /** 收起了思考过程的消息 id（存在浏览器里，换题、刷新都保留） */
+  const collapsedThinking = ref<string[]>(loadCollapsedThinking());
+  /** 当前用的模型和可选的模型，来自 AI 设置；拿不到时不显示切换 */
+  const aiModel = ref("");
+  const aiModels = ref<AiModelOption[]>([]);
 
   const conversationId = computed(() => session.value?.conversationId);
   const steps = computed<HintStep[]>(() => session.value?.hintSteps ?? []);
@@ -197,6 +214,42 @@ export const useCompanion = (options: UseCompanionOptions) => {
     suggestionRetries.set(key, retry);
   };
 
+  const isThinkingCollapsed = (messageId: ApiId) =>
+    String(messageId) === STREAMING_MESSAGE_ID
+      ? !!streaming.value?.thinkingCollapsed
+      : collapsedThinking.value.includes(String(messageId));
+
+  const setThinkingCollapsed = (messageId: ApiId, collapsed: boolean) => {
+    const key = String(messageId);
+    if (key === STREAMING_MESSAGE_ID) {
+      if (streaming.value) streaming.value.thinkingCollapsed = collapsed;
+      return;
+    }
+    if (collapsedThinking.value.includes(key) === collapsed) return;
+    const rest = collapsedThinking.value.filter((id) => id !== key);
+    collapsedThinking.value = collapsed ? [...rest, key] : rest;
+    saveCollapsedThinking(collapsedThinking.value);
+  };
+
+  /** 点了回答上面的「思考了 N 秒」：收起或展开思考过程 */
+  const toggleThinking = (messageId: ApiId) =>
+    setThinkingCollapsed(messageId, !isThinkingCollapsed(messageId));
+
+  const applyAiSetting = (setting: AiSetting) => {
+    aiModel.value = setting.model ?? "";
+    aiModels.value = setting.models ?? [];
+  };
+
+  /** 模型是用户级的设置：随会话一起拿，失败了只是不显示切换 */
+  const loadAiSetting = async (current: number) => {
+    try {
+      const setting = await getAiSetting();
+      if (current === generation && setting) applyAiSetting(setting);
+    } catch {
+      // 不影响聊天
+    }
+  };
+
   const applySession = (result: CompanionSession) => {
     clearSuggestions();
     session.value = result;
@@ -227,6 +280,7 @@ export const useCompanion = (options: UseCompanionOptions) => {
     reset();
     if (!options.enabled.value || questionId == null) return;
     loading.value = true;
+    void loadAiSetting(current);
     try {
       const result = await getCompanionSession(questionId);
       if (current === generation) applySession(result);
@@ -525,6 +579,9 @@ export const useCompanion = (options: UseCompanionOptions) => {
       );
       if (current !== generation) return true;
       const reply = streaming.value as StreamingReply | null;
+      if (reply?.thinkingCollapsed) {
+        setThinkingCollapsed(done.messageId, true);
+      }
       pushMessage({
         id: done.messageId,
         role: "assistant",
@@ -669,6 +726,34 @@ export const useCompanion = (options: UseCompanionOptions) => {
     }
   };
 
+  /** 输入框下面换模型：存进 AI 设置，下一次请求起生效；上下文上限跟着模型变 */
+  const changeModel = async (model: string) => {
+    if (model === aiModel.value) return true;
+    const current = generation;
+    try {
+      const setting = await saveAiSetting({ model });
+      if (current !== generation) return false;
+      applyAiSetting(setting);
+      const limit = aiModels.value.find(
+        (option) => option.id === setting.model
+      )?.contextWindow;
+      const usage = session.value?.contextUsage;
+      if (usage && limit) {
+        updateSession({
+          contextUsage: {
+            ...usage,
+            limitTokens: limit,
+            ratio: usage.usedTokens / limit,
+          },
+        });
+      }
+      return true;
+    } catch (error) {
+      if (current === generation) handleFailure(error);
+      return false;
+    }
+  };
+
   /**
    * 点了回答下面的「调到这一档」：调档后重发刚才那句（提示就再要一条）。
    * 建议的是看答案时返回 "solution"，由界面先确认再走看答案。
@@ -800,6 +885,8 @@ export const useCompanion = (options: UseCompanionOptions) => {
     levelSuggestions,
     isDirectMode,
     thinkingEffort,
+    aiModel,
+    aiModels,
     contextUsage,
     isFreshConversation,
     load,
@@ -816,6 +903,9 @@ export const useCompanion = (options: UseCompanionOptions) => {
     changeLevel,
     followLevelSuggestion,
     changeThinking,
+    changeModel,
+    isThinkingCollapsed,
+    toggleThinking,
     compact,
     onJudged,
     codeEditStatuses,

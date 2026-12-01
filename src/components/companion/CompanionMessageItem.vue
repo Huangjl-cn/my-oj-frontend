@@ -19,17 +19,17 @@
         <button
           class="thinking-toggle"
           type="button"
-          :aria-expanded="showThinking"
-          @click="showThinking = !showThinking"
+          :aria-expanded="!thinkingCollapsed"
+          @click="emit('toggle-thinking')"
         >
           <AppIcon
             name="chevron-down"
             :size="12"
-            :class="['thinking-chevron', { closed: !showThinking }]"
+            :class="['thinking-chevron', { closed: thinkingCollapsed }]"
           />
           {{ thinkingTitle }}
         </button>
-        <p v-if="showThinking" class="thinking-text">{{ thinkingText }}</p>
+        <p v-if="!thinkingCollapsed" class="thinking-text">{{ thinkingText }}</p>
       </div>
       <div class="assistant-text">
         <MdViewer v-if="text" :value="text" />
@@ -83,7 +83,6 @@ import {
   defineAsyncComponent,
   defineEmits,
   defineProps,
-  ref,
   withDefaults,
 } from "vue";
 
@@ -120,6 +119,8 @@ const props = withDefaults(
     thinking?: string;
     /** 流式中的这一条思考了多久（正文开始后才有） */
     thinkingMs?: number | null;
+    /** 思考过程收起了（状态记在 useCompanion 里，组件重建也不丢） */
+    thinkingCollapsed?: boolean;
     /** 本题 id：有了才显示「存进笔记」 */
     questionId?: ApiId | null;
     /** 代码修改现在的状态（随编辑器里的代码变） */
@@ -141,6 +142,7 @@ const props = withDefaults(
     streamingText: "",
     thinking: "",
     thinkingMs: null,
+    thinkingCollapsed: false,
   }
 );
 
@@ -152,6 +154,7 @@ const emit = defineEmits<{
   (event: "note-reject", index: number): void;
   (event: "note-preview", index: number, proposal: NoteProposal): void;
   (event: "follow-level"): void;
+  (event: "toggle-thinking"): void;
 }>();
 
 /** 下标和后端一致（应用时按下标找），解析不了的是 null，不显示 */
@@ -167,9 +170,6 @@ const canSaveToNote = computed(
     ["chat", "hint", "solution"].includes(props.message.type) &&
     !!props.message.content.trim()
 );
-
-/** 思考过程默认展开，可以收起 */
-const showThinking = ref(true);
 
 const thinkingText = computed(() =>
   (props.streaming ? props.thinking : props.message.thinking ?? "").trim()

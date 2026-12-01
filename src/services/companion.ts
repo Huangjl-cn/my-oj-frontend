@@ -217,6 +217,27 @@ export interface AiModelOption {
   contextWindow: number;
 }
 
+/** 输入框下面「换模型」的一项：title、description 拆自显示名，short 放在按钮上 */
+export interface ModelChoice {
+  value: string;
+  title: string;
+  description: string;
+  short: string;
+}
+
+/** 「DeepSeek Flash（快、便宜）」→ 名字「DeepSeek Flash」、说明「快、便宜」、短名「Flash」 */
+export const toModelChoice = (option: AiModelOption): ModelChoice => {
+  const name = option.displayName?.trim() || option.id;
+  const match = /^(.+?)\s*[（(]([^（()）]*)[)）]$/.exec(name);
+  const title = match ? match[1].trim() : name;
+  return {
+    value: option.id,
+    title,
+    description: match ? match[2].trim() : "",
+    short: title.replace(/^DeepSeek\s+/i, "") || title,
+  };
+};
+
 export interface AiSetting {
   provider: string;
   keyConfigured: boolean;
