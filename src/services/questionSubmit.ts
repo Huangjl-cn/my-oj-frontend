@@ -8,6 +8,7 @@ import {
   QuestionSubmitQueueStatusVO,
   QuestionSubmitSummaryVO,
   QuestionSubmitVO,
+  QuestionSubmitCaseVO,
 } from "../../generated";
 import { CancelablePromise } from "../../generated/core/CancelablePromise";
 import { ApiId, toGeneratedApiId } from "@/services/apiId";
@@ -320,4 +321,32 @@ export const getJudgeResultPresentation = (
     };
   }
   return { label: "未知状态", message: judgeMessage, tone: "failed" as const };
+};
+
+/** 没通过的提交出错的那个用例（全文），用例删了等情况抛出后端的说明 */
+export const fetchSubmissionCase = async (
+  submissionId: ApiId
+): Promise<QuestionSubmitCaseVO> => {
+  const response = await QuestionControllerService.getQuestionSubmitCase(
+    toGeneratedApiId(submissionId)
+  );
+  if (response.code !== 0 || !response.data) {
+    throw new Error(response.message || "下载用例失败");
+  }
+  return response.data;
+};
+
+/** 下载出错用例时 zip 里的文件：用例 N 的 N.in / N.out */
+export const submissionCaseFiles = (failedCase: QuestionSubmitCaseVO) => {
+  const number = failedCase.caseIndex ?? 1;
+  const files = [
+    { name: `${number}.in`, text: (failedCase.input ?? "") + "\n" },
+  ];
+  if (failedCase.expectedOutput) {
+    files.push({
+      name: `${number}.out`,
+      text: failedCase.expectedOutput + "\n",
+    });
+  }
+  return { number, files };
 };

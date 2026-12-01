@@ -19,6 +19,7 @@ import type { BaseResponseQuestionProgressVO } from '../models/BaseResponseQuest
 import type { BaseResponseQuestionSolutionVO } from '../models/BaseResponseQuestionSolutionVO';
 import type { BaseResponseQuestionStarterCodeVO } from '../models/BaseResponseQuestionStarterCodeVO';
 import type { BaseResponseQuestionSubmit } from '../models/BaseResponseQuestionSubmit';
+import type { BaseResponseQuestionSubmitCaseVO } from '../models/BaseResponseQuestionSubmitCaseVO';
 import type { BaseResponseQuestionSubmitQueueStatusVO } from '../models/BaseResponseQuestionSubmitQueueStatusVO';
 import type { BaseResponseQuestionSubmitRankVO } from '../models/BaseResponseQuestionSubmitRankVO';
 import type { BaseResponseQuestionSubmitVO } from '../models/BaseResponseQuestionSubmitVO';
@@ -393,6 +394,23 @@ id: number,
         return __request(OpenAPI, {
             method: 'GET',
             url: '/question/question_submit/get',
+            query: {
+                'id': id,
+            },
+        });
+    }
+
+    /**
+     * @param id 
+     * @returns BaseResponseQuestionSubmitCaseVO OK
+     * @throws ApiError
+     */
+    public static getQuestionSubmitCase(
+id: number,
+): CancelablePromise<BaseResponseQuestionSubmitCaseVO> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/question/question_submit/case',
             query: {
                 'id': id,
             },

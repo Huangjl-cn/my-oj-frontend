@@ -5,6 +5,7 @@ import {
   normalizeJudgeInfo,
   normalizeQuestionSubmit,
   splitJudgeMessage,
+  submissionCaseFiles,
 } from "@/services/questionSubmit";
 
 describe("question submit adaptation", () => {
@@ -71,6 +72,37 @@ describe("question submit adaptation", () => {
     expect(splitJudgeMessage(message)).toEqual({
       title: "Runtime Error",
       details: 'Execution timed out after 8000 ms\n<img onerror="alert(1)">',
+    });
+  });
+
+  it("keeps the failed case fields and names its files by the case number", () => {
+    const submission = normalizeQuestionSubmit({
+      status: 2,
+      judgeInfo: JSON.stringify({
+        message:
+          "Time Limit Exceeded\n用例: 14\n输入:\n[1,2…（共 1104000 个字符）",
+        caseIndex: 14,
+        caseId: "2127",
+        caseTruncated: true,
+      }),
+    });
+    expect(submission.judgeInfo).toMatchObject({
+      caseIndex: 14,
+      caseTruncated: true,
+    });
+
+    expect(
+      submissionCaseFiles({
+        caseIndex: 14,
+        input: "[1,2]\n3",
+        expectedOutput: "[0,1]",
+      })
+    ).toEqual({
+      number: 14,
+      files: [
+        { name: "14.in", text: "[1,2]\n3\n" },
+        { name: "14.out", text: "[0,1]\n" },
+      ],
     });
   });
 });

@@ -7,4 +7,8 @@ export type JudgeInfo = {
     message?: string;
     memory?: number;
     time?: number;
+    caseIndex?: number;
+    caseId?: number;
+    caseHash?: string;
+    caseTruncated?: boolean;
 };

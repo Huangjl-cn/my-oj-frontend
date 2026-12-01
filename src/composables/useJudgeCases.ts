@@ -106,9 +106,19 @@ export const useJudgeCases = (options: Options) => {
   const standard = reactive({ language: "", code: "", version: 0 });
   const run = reactive({
     active: false,
+    /** 点了之后、拿到任务之前：正在把用例交给后端 */
+    starting: false,
+    /** 这次要上传的用例内容有多大（没保存的用例要带内容） */
+    uploadBytes: 0,
     mode: "" as "" | "generate" | "verify",
     finished: 0,
     total: 0,
+  });
+  /** 进行中的操作，进行中再点一律忽略 */
+  const busy = reactive({
+    copying: false,
+    downloading: false,
+    loadingAll: false,
   });
   const lastRun = ref("");
   /** 打开页面后用例或标程有没有动过（新建页离开时确认用） */
@@ -223,6 +233,12 @@ export const useJudgeCases = (options: Options) => {
   const isProblem = (status: CaseStatus) =>
     status.level === "error" || status.level === "warn";
 
+  /** 输入的大小：加载了的按各参数相加，没加载的用存的字节数 */
+  const inputSize = (item: JudgeCaseItem) =>
+    item.inputLoaded
+      ? item.checks.reduce((sum, check) => sum + check.size, 0)
+      : item.inputBytes;
+
   const summary = computed(() => {
     let ok = 0;
     let idle = 0;
@@ -236,9 +252,7 @@ export const useJudgeCases = (options: Options) => {
       else if (level === "error") bad++;
       else idle++;
       size +=
-        (item.inputLoaded
-          ? item.checks.reduce((sum, check) => sum + check.size, 0)
-          : item.inputBytes) +
+        inputSize(item) +
         (item.outputLoaded ? item.expectedCheck.size : item.outputBytes);
     }
     return { total: items.value.length, ok, idle, pending, bad, size };
@@ -306,10 +320,15 @@ export const useJudgeCases = (options: Options) => {
   };
 
   const ensureAllLoaded = async () => {
-    for (const item of items.value) {
-      if (!(await ensureLoaded(item))) return false;
+    busy.loadingAll = true;
+    try {
+      for (const item of items.value) {
+        if (!(await ensureLoaded(item))) return false;
+      }
+      return true;
+    } finally {
+      busy.loadingAll = false;
     }
-    return true;
   };
 
   // ===== 编辑 =====
@@ -362,6 +381,16 @@ export const useJudgeCases = (options: Options) => {
   };
 
   const copyCase = async (item: JudgeCaseItem) => {
+    if (busy.copying) return undefined;
+    busy.copying = true;
+    try {
+      return await copyLoaded(item);
+    } finally {
+      busy.copying = false;
+    }
+  };
+
+  const copyLoaded = async (item: JudgeCaseItem) => {
     if (!(await ensureLoaded(item))) return undefined;
     const copy = createItem({
       values: [...item.values],
@@ -461,22 +490,34 @@ export const useJudgeCases = (options: Options) => {
       filename
     );
 
-  const downloadAll = async (title: string) => {
-    if (!items.value.length || !(await ensureAllLoaded())) return;
-    const files = items.value.flatMap((item, index) =>
-      caseFiles(item, index + 1)
-    );
-    downloadZip(files, `${title || "题目"}-用例.zip`);
+  const whileDownloading = async (work: () => Promise<void>) => {
+    if (busy.downloading) return;
+    busy.downloading = true;
+    try {
+      await work();
+    } finally {
+      busy.downloading = false;
+    }
   };
 
-  const downloadCase = async (item: JudgeCaseItem, title: string) => {
-    if (!(await ensureLoaded(item))) return;
-    const number = items.value.indexOf(item) + 1;
-    downloadZip(
-      caseFiles(item, number),
-      `${title || "题目"}-用例${number}.zip`
-    );
-  };
+  const downloadAll = (title: string) =>
+    whileDownloading(async () => {
+      if (!items.value.length || !(await ensureAllLoaded())) return;
+      const files = items.value.flatMap((item, index) =>
+        caseFiles(item, index + 1)
+      );
+      downloadZip(files, `${title || "题目"}-用例.zip`);
+    });
+
+  const downloadCase = (item: JudgeCaseItem, title: string) =>
+    whileDownloading(async () => {
+      if (!(await ensureLoaded(item))) return;
+      const number = items.value.indexOf(item) + 1;
+      downloadZip(
+        caseFiles(item, number),
+        `${title || "题目"}-用例${number}.zip`
+      );
+    });
 
   // ===== 标程 =====
 
@@ -551,6 +592,17 @@ export const useJudgeCases = (options: Options) => {
       message.warning("先写标程");
       return;
     }
+    // 点下去马上进入运行中：按钮禁用、显示「提交用例」，再点不会重复触发
+    run.active = true;
+    run.starting = true;
+    run.mode = mode;
+    run.finished = 0;
+    run.total = targets.length;
+    run.uploadBytes = targets.reduce(
+      (sum, item) =>
+        sum + (item.id == null || item.inputDirty ? inputSize(item) : 0),
+      0
+    );
     const questionId = options.questionId();
     const snapshots = targets.map((item) => ({
       item,
@@ -559,6 +611,8 @@ export const useJudgeCases = (options: Options) => {
     }));
     let taskId: string;
     try {
+      // 先让页面画出「提交用例」，再整理几 MB 的内容
+      await sleep(0);
       const res = await QuestionJudgeCaseControllerService.startStandardRun({
         questionId:
           questionId == null ? undefined : toGeneratedApiId(questionId),
@@ -572,14 +626,13 @@ export const useJudgeCases = (options: Options) => {
       if (res.code !== 0 || !res.data) throw new Error(res.message);
       taskId = res.data;
     } catch (error) {
+      run.active = false;
       message.error(errorText(error, "标程运行失败"));
       return;
+    } finally {
+      run.starting = false;
     }
 
-    run.active = true;
-    run.mode = mode;
-    run.finished = 0;
-    run.total = targets.length;
     targets[0].running = true;
     const byKey = new Map(snapshots.map((target) => [target.item.key, target]));
     const counts = { done: 0, same: 0, diff: 0, failed: [] as number[] };
@@ -714,6 +767,7 @@ export const useJudgeCases = (options: Options) => {
     items,
     standard,
     run,
+    busy,
     lastRun,
     touched,
     summary,

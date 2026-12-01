@@ -39,7 +39,13 @@
       <div v-if="presentation.message" class="block">
         <h3>判题信息</h3>
         <div class="diagnostic">
-          <strong :class="presentation.tone">{{ messageParts.title }}</strong>
+          <div class="message-head">
+            <strong :class="presentation.tone">{{ messageParts.title }}</strong>
+            <FailedCaseDownload
+              :submission-id="tab.detail.id"
+              :judge-info="tab.detail.judgeInfo"
+            />
+          </div>
           <pre v-if="messageParts.details">{{ messageParts.details }}</pre>
         </div>
       </div>
@@ -58,6 +64,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, defineProps, PropType } from "vue";
 
+import FailedCaseDownload from "@/components/question/FailedCaseDownload.vue";
 import SubmissionRankRings from "@/components/question/SubmissionRankRings.vue";
 import { SubmissionTab } from "@/composables/problem/useMySubmissions";
 import {
@@ -178,6 +185,13 @@ h3 {
   color: var(--ink);
   font-size: 14px;
   font-weight: 700;
+}
+
+.message-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
 }
 
 .diagnostic {

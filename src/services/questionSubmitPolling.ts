@@ -8,7 +8,8 @@ import {
 } from "@/services/questionSubmit";
 import { ApiId } from "@/services/apiId";
 
-export const QUESTION_SUBMIT_POLL_INTERVAL = 3000;
+/** 判题中每秒查一次：结果最多晚 1 秒显示 */
+export const QUESTION_SUBMIT_POLL_INTERVAL = 1000;
 export const QUESTION_SUBMIT_POLL_TIMEOUT = 75000;
 
 type PollerOptions = {
