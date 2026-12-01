@@ -3,7 +3,13 @@
     <div v-if="messageParts.title" class="block">
       <h3>判题信息</h3>
       <div class="diagnostic-content">
-        <strong :class="presentation.tone">{{ messageParts.title }}</strong>
+        <div class="message-head">
+          <strong :class="presentation.tone">{{ messageParts.title }}</strong>
+          <FailedCaseDownload
+            :submission-id="submission.id"
+            :judge-info="submission.judgeInfo"
+          />
+        </div>
         <pre v-if="messageParts.details">{{ messageParts.details }}</pre>
       </div>
     </div>
@@ -24,6 +30,7 @@
 import { computed, defineProps } from "vue";
 
 import CodeBlock from "@/components/editor/CodeBlock.vue";
+import FailedCaseDownload from "@/components/question/FailedCaseDownload.vue";
 import {
   getJudgeResultPresentation,
   splitJudgeMessage,
@@ -58,6 +65,13 @@ h3 {
   color: var(--ink);
   font-size: 14px;
   font-weight: 700;
+}
+
+.message-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
 }
 
 .diagnostic-content {

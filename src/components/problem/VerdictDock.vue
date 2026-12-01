@@ -51,7 +51,13 @@
       <i />
     </div>
     <div v-if="hasDetails && judge.detailsOpen" class="details">
-      <strong>{{ judge.messageParts.title }}</strong>
+      <div class="message-head">
+        <strong>{{ judge.messageParts.title }}</strong>
+        <FailedCaseDownload
+          :submission-id="judge.result?.id"
+          :judge-info="judge.result?.judgeInfo"
+        />
+      </div>
       <pre v-if="judge.messageParts.details">{{
         judge.messageParts.details
       }}</pre>
@@ -62,6 +68,7 @@
 <script setup lang="ts">
 import { computed, defineProps, PropType } from "vue";
 
+import FailedCaseDownload from "@/components/question/FailedCaseDownload.vue";
 import AppIcon from "@/components/ui/AppIcon.vue";
 import { Judge } from "@/composables/problem/useJudge";
 import { formatJudgeMemory } from "@/services/questionSubmit";
@@ -213,6 +220,13 @@ const queueText = computed(() => {
   border-radius: inherit;
   background: var(--ink);
   animation: verdict-slide 1.4s var(--ease-in-out) infinite;
+}
+
+.message-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
 }
 
 .details {
