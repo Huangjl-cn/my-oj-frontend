@@ -20,17 +20,20 @@ import "bytemd/dist/index.css";
 import zhHans from "bytemd/locales/zh_Hans.json";
 import { withDefaults, defineProps } from "vue";
 
+import codeTabs from "@/components/editor/codeTabs";
+
 interface Props {
   value: string;
   mode?: string;
   handleChange: (v: string) => void;
 }
 
-// 编辑器和 gfm 插件的按钮、提示都用中文
+// 编辑器和 gfm 插件的按钮、提示都用中文；预览和 MdViewer 一样合并代码标签页
 const plugins = [
   gfm({ locale: gfmZhHans }),
   highlight(),
   math({ locale: mathZhHans }),
+  codeTabs(),
 ];
 
 withDefaults(defineProps<Props>(), {
