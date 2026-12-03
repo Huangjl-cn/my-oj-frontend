@@ -3,6 +3,7 @@
  * 直接 import "monaco-editor" 会把全部语言和功能都打包进来，体积大很多。
  * JavaScript 的补全和报错由 TypeScript 语言服务提供，跑在单独的 worker 里；
  * 其他语言的补全是关键字加上文档里出现过的词（见 monacoCompletions.ts）。
+ * 沙箱判题读写库 require("oj") 的类型（链表、二叉树）交给 TypeScript 语言服务，见 ojTypes.ts。
  * 提示框、悬停说明的样式在 styles/monaco.css。
  */
 import * as monaco from "monaco-editor/esm/vs/editor/editor.api";
@@ -23,6 +24,7 @@ import EditorWorker from "monaco-editor/esm/vs/editor/editor.worker?worker";
 import TsWorker from "monaco-editor/esm/vs/language/typescript/ts.worker?worker";
 
 import { registerKeywordCompletions } from "@/components/editor/monacoCompletions";
+import { OJ_MODULE_TYPES } from "@/components/editor/ojTypes";
 import "@/styles/monaco.css";
 
 self.MonacoEnvironment = {
@@ -33,5 +35,9 @@ self.MonacoEnvironment = {
 };
 
 registerKeywordCompletions(monaco);
+monaco.languages.typescript.javascriptDefaults.addExtraLib(
+  OJ_MODULE_TYPES,
+  "file:///node_modules/oj/index.d.ts"
+);
 
 export default monaco;
