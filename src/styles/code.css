@@ -100,3 +100,65 @@
 .hljs-strong {
   font-weight: 700;
 }
+
+/* ========================================
+   Markdown 的代码标签页（components/editor/codeTabs.ts）：相邻的不同语言代码块合成一个框，
+   上面一排语言，点哪个显示哪个。题面、题解、笔记、鸭鸭的回答和编辑器预览共用。
+   ======================================== */
+
+.markdown-code-tabs {
+  margin: 16px 0;
+  background: var(--code-surface);
+  border-radius: 14px;
+}
+
+.markdown-code-tabs-bar {
+  display: flex;
+  gap: 4px;
+  padding: 8px 10px 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.markdown-code-tab {
+  flex: none;
+  min-height: 26px;
+  padding: 3px 12px;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  cursor: pointer;
+  transition: color var(--motion-fast) ease,
+    background-color var(--motion-fast) ease,
+    border-color var(--motion-fast) ease;
+}
+
+.markdown-code-tab:hover {
+  color: var(--ink);
+}
+
+.markdown-code-tab[aria-selected="true"] {
+  color: var(--ink);
+  background: var(--panel);
+  border-color: var(--line);
+}
+
+.markdown-code-tab:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.markdown-code-tab-panel[hidden] {
+  display: none;
+}
+
+/* 外边距由外层的框给，里面的代码块（和 MdViewer 包的复制按钮层）不再留 */
+.markdown-code-tab-panel > pre,
+.markdown-code-tab-panel > .markdown-code-block {
+  margin: 0 !important;
+}

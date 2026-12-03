@@ -21,6 +21,7 @@ import {
   withDefaults,
 } from "vue";
 
+import codeTabs from "@/components/editor/codeTabs";
 import { copyText } from "@/utils/copyText";
 
 interface Props {
@@ -31,7 +32,8 @@ const props = withDefaults(defineProps<Props>(), {
   value: () => "",
 });
 
-const plugins = [gfm(), highlight(), math()];
+// codeTabs：相邻的不同语言代码块合成一个带标签页的代码框
+const plugins = [gfm(), highlight(), math(), codeTabs()];
 
 const viewerRoot = ref<HTMLElement | null>(null);
 const copyTimers = new WeakMap<
