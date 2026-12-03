@@ -41,7 +41,7 @@ const tabLabels = (group: Element) =>
 const visibleCode = (group: Element) =>
   Array.from(group.querySelectorAll<HTMLElement>(".markdown-code-tab-panel"))
     .filter((panel) => !panel.hidden)
-    .map((panel) => panel.querySelector("code")?.textContent);
+    .map((panel) => panel.querySelector("code")?.textContent?.trim());
 
 const tab = (group: Element, label: string) =>
   Array.from(group.querySelectorAll<HTMLElement>(".markdown-code-tab")).find(
