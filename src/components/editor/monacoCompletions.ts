@@ -1,8 +1,8 @@
 import type * as Monaco from "monaco-editor";
 
 /**
- * Java、C++、Python、Go 的补全：关键字、常用类型和函数，加上文档里出现过的词。
- * JavaScript / TypeScript 由 TypeScript 语言服务补全，不走这里。
+ * Java、C++、Python、Go 的补全：关键字、常用类型和函数（包括判题读写库的链表、二叉树），加上文档里出现过的词。
+ * JavaScript / TypeScript 由 TypeScript 语言服务补全，不走这里；判题读写库 require("oj") 的类型见 ojTypes.ts。
  *
  * Monaco 自带的「文档里的词」关掉了（CodeEditor 的 wordBasedSuggestions），在这里一起给，
  * 免得同一个词出现两次。
@@ -19,6 +19,7 @@ export const KEYWORDS: Record<string, string[]> = {
     while String Integer Long Character Math System List ArrayList LinkedList
     Map HashMap TreeMap Set HashSet TreeSet Deque ArrayDeque Queue
     PriorityQueue Arrays Collections StringBuilder
+    ListNode TreeNode val next left right Json gson
   `),
   cpp: words(`
     auto bool break case catch char class const constexpr continue default
@@ -28,6 +29,7 @@ export const KEYWORDS: Record<string, string[]> = {
     unsigned using void while std string vector map unordered_map set
     unordered_set pair queue priority_queue stack deque sort min max swap
     reverse push_back size begin end
+    ListNode TreeNode val next left right oj read write
   `),
   python: words(`
     False None True and as assert break class continue def del elif else
@@ -35,12 +37,15 @@ export const KEYWORDS: Record<string, string[]> = {
     raise return try while with yield self int str float bool list dict set
     tuple len range enumerate zip sorted reversed min max sum abs print append
     collections deque defaultdict Counter heapq bisect List Optional
+    ListNode TreeNode val next left right from_list to_list
   `),
   go: words(`
     break case chan const continue default defer else fallthrough for func go
     goto if import interface map package range return select struct switch
     type var nil true false int int64 int32 uint byte rune string bool float64
     error append len cap make copy delete panic sort strings strconv math fmt
+    ListNode TreeNode Val Next Left Right oj UnmarshalList MarshalList
+    UnmarshalTree MarshalTree
   `),
 };
 

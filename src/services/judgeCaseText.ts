@@ -85,7 +85,32 @@ const scalarError = (value: unknown, type: string): string | null => {
   }
 };
 
+/**
+ * 二叉树：和 LeetCode 一样按层序写成数组，空位写 null。从根开始数空位，每个节点带来左右两个空位，
+ * 空位用完了还有节点就说明它没有父节点（比如 [1,null,null,2]）；末尾多写的 null 可以
+ */
+const treeError = (value: unknown): string | null => {
+  if (!Array.isArray(value)) return "要写成数组，比如 [1,null,2,3]";
+  if (value.length > 0 && value[0] === null)
+    return "根节点不能是 null（空树写 []）";
+  let slots = 1;
+  for (let i = 0; i < value.length; i++) {
+    if (value[i] === null) {
+      if (slots > 0) slots--;
+      continue;
+    }
+    const error = scalarError(value[i], "INTEGER");
+    if (error) return `第 ${i + 1} 个元素 ${error}`;
+    if (slots === 0) {
+      return `第 ${i + 1} 个元素没有父节点（前面的空位都用完了）`;
+    }
+    slots += 1; // 占一个空位，带来两个
+  }
+  return null;
+};
+
 const typeError = (value: unknown, option: JudgeTypeOption): string | null => {
+  if (option.category === "TREE") return treeError(value);
   if (option.dimensions === 0) return scalarError(value, option.value);
   const element = option.elementType || "";
   if (!Array.isArray(value)) {
@@ -257,6 +282,13 @@ const summarize = (
   }
   if (option.dimensions === 0) return { message: option.text };
   const rows = value as unknown[];
+  if (option.category === "LIST" || option.category === "TREE") {
+    const nodes = rows.filter((item) => item !== null).length;
+    return {
+      message: `${option.text} · ${formatCount(nodes)} 个节点${sizeText}`,
+      count: `${formatCount(nodes)} 个节点`,
+    };
+  }
   if (option.dimensions === 1) {
     return {
       message: `${option.text} · ${formatCount(rows.length)} 个元素${sizeText}`,
@@ -345,6 +377,8 @@ const PLACEHOLDERS: Record<string, string> = {
   INTEGER_ARRAY: "比如 [2,7,11,15]",
   INTEGER_MATRIX: "比如 [[1,2],[3,4]]",
   STRING_ARRAY: '比如 ["a","b"]',
+  LINKED_LIST: "比如 [1,2,3]",
+  BINARY_TREE: "按层序写，空位写 null，比如 [1,null,2,3]",
 };
 
 export const placeholderFor = (type: string) => PLACEHOLDERS[type] ?? "";

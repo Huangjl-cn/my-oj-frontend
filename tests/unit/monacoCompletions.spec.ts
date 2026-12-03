@@ -22,6 +22,31 @@ describe("editor completions", () => {
     ).toEqual(["total"]);
   });
 
+  it("offers the list and tree nodes from the judge library", () => {
+    for (const language of ["java", "cpp", "python"]) {
+      expect(KEYWORDS[language]).toEqual(
+        expect.arrayContaining([
+          "ListNode",
+          "TreeNode",
+          "val",
+          "next",
+          "left",
+          "right",
+        ])
+      );
+    }
+    expect(KEYWORDS.go).toEqual(
+      expect.arrayContaining([
+        "TreeNode",
+        "Val",
+        "Left",
+        "Right",
+        "Next",
+        "UnmarshalTree",
+      ])
+    );
+  });
+
   it("leaves JavaScript and unknown languages to others", () => {
     expect(completionWords("javascript", code, "")).toBeNull();
     expect(completionWords("plaintext", code, "")).toBeNull();

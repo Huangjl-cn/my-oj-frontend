@@ -36,6 +36,20 @@ const types = normalizeJudgeTypeOptions([
     dimensions: 1,
     elementType: "STRING",
   },
+  {
+    value: "LINKED_LIST",
+    text: "链表",
+    category: "LIST",
+    dimensions: 1,
+    elementType: "INTEGER",
+  },
+  {
+    value: "BINARY_TREE",
+    text: "二叉树",
+    category: "TREE",
+    dimensions: 1,
+    elementType: "INTEGER",
+  },
 ]);
 
 const check = (text: string, type: string) =>
@@ -69,6 +83,36 @@ describe("judge case text", () => {
     expect(check("9", "INTEGER_ARRAY").message).toBe(
       "要写成数组，比如 [1,2,3]"
     );
+  });
+
+  it("checks lists and trees like LeetCode", () => {
+    expect(check("[1,2,3]", "LINKED_LIST")).toMatchObject({
+      state: "ok",
+      message: "链表 · 3 个节点",
+    });
+    expect(check("[1,null]", "LINKED_LIST").message).toBe(
+      "第 2 个元素 null 不是整数"
+    );
+    expect(check("[1,null,2,3]", "BINARY_TREE")).toMatchObject({
+      state: "ok",
+      message: "二叉树 · 3 个节点",
+    });
+    expect(check("[]", "BINARY_TREE").state).toBe("ok");
+    // 末尾多写的 null 可以
+    expect(check("[1,null,2,null,null,null]", "BINARY_TREE").state).toBe("ok");
+    expect(check("[null]", "BINARY_TREE").message).toBe(
+      "根节点不能是 null（空树写 []）"
+    );
+    expect(check("[1,null,null,2]", "BINARY_TREE").message).toBe(
+      "第 4 个元素没有父节点（前面的空位都用完了）"
+    );
+    expect(check('[1,"x"]', "BINARY_TREE").message).toBe(
+      '第 2 个元素 "x" 不是整数'
+    );
+    expect(check("1", "BINARY_TREE").message).toBe(
+      "要写成数组，比如 [1,null,2,3]"
+    );
+    expect(defaultValueText("BINARY_TREE", types)).toBe("[]");
   });
 
   it("points at JSON syntax errors", () => {
