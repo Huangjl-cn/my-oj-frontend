@@ -1,7 +1,9 @@
 <template>
-  <main class="auth-page">
+  <main :class="['auth-page', { dark: isDark }]">
+    <!-- 和介绍页同一片海；晚一点加载，表单先出来 -->
+    <SeaScene />
     <header class="auth-top">
-      <router-link class="brand" to="/" aria-label="回到题库">
+      <router-link class="brand" to="/" aria-label="MyOJ 首页">
         <CompanionAvatar :size="32" />
         <span>MyOJ</span>
       </router-link>
@@ -39,7 +41,7 @@
 </template>
 
 <script setup lang="ts">
-import { defineProps, PropType } from "vue";
+import { defineAsyncComponent, defineProps, PropType } from "vue";
 
 import CompanionAvatar from "@/components/companion/CompanionAvatar.vue";
 import AppIcon from "@/components/ui/AppIcon.vue";
@@ -52,17 +54,36 @@ defineProps({
   mood: { type: String as PropType<PetMood>, default: "idle" },
 });
 
+const SeaScene = defineAsyncComponent(
+  () => import("@/components/brand/SeaScene.vue")
+);
+
 const { isDark, toggleTheme } = useTheme();
 </script>
 
 <style scoped>
+/* 背后是一片海（SeaScene，铺满窗口）；页面这一层只让自己的内容接住鼠标，海上的鸭鸭也能悬停 */
 .auth-page {
+  --halo: var(--line);
   min-height: 100vh;
   display: grid;
   grid-template-rows: auto 1fr auto;
   justify-items: center;
   padding: 16px 20px 12px;
+  pointer-events: none;
   animation: page-enter var(--motion-standard) var(--ease-out);
+}
+
+.auth-page.dark {
+  --halo: var(--fill);
+}
+
+.auth-top,
+.auth-card,
+.auth-foot {
+  position: relative;
+  z-index: 1;
+  pointer-events: auto;
 }
 
 .auth-top {
@@ -81,7 +102,8 @@ const { isDark, toggleTheme } = useTheme();
   font-weight: 800;
   letter-spacing: -0.02em;
   text-decoration: none;
-  --mascot-fill: var(--bg);
+  text-shadow: 0 0 10px var(--halo), 0 0 3px var(--halo);
+  --mascot-fill: var(--halo);
 }
 
 .auth-card {
@@ -167,12 +189,13 @@ h1 {
 }
 
 .auth-foot a {
-  color: var(--faint);
+  color: var(--muted);
   text-decoration: none;
+  text-shadow: 0 0 10px var(--halo), 0 0 3px var(--halo);
 }
 
 .auth-foot a:hover {
-  color: var(--muted);
+  color: var(--ink);
 }
 
 @media (max-width: 480px) {

@@ -14,7 +14,7 @@ npm run test:unit          # Vitest unit tests (tests/unit/*.spec.ts, jsdom, glo
 npm run generate:api       # Regenerate API client from backend OpenAPI spec (requires backend running on :8102)
 ```
 
-- **Unit tests exist** in `tests/unit/`: `questionSubmit.spec.ts` (judge-info adaptation), `questionSubmitPolling.spec.ts` (poller, uses fake timers), `questionJudgeCase.spec.ts` (parameter definitions), `judgeCaseText.spec.ts` (value checks incl. LeetCode-style lists / trees, error positions, one-line input), `judgeCaseFiles.spec.ts` (zip read / write, .in / .out pairing), `useJudgeCases.spec.ts` (loading big cases, save payload, statuses, standard runs), `questionJudgeConfig.spec.ts` (judge config normalization), `questionProgress.spec.ts` (submission → progress state, acceptance rate), `questionStarterCode.spec.ts` (language options + starter code, short language names for lists), `pageSize.spec.ts` (rows that fit a height, page to land on after a size change, saved choice), `questionDraft.spec.ts` (draft management), `useTheme.spec.ts`, `companionStream.spec.ts` (SSE parsing + stream errors), `codeEditProposal.spec.ts` (applying AI code edits, card status, line counts), `useCompanion.spec.ts` (companion state, level suggestions, model / thinking switch, collapsed thinking, services mocked), `petPlacement.spec.ts` (pet position/size clamping + storage parsing), `editorSelection.spec.ts` (selected line range), `useProblemEditor.spec.ts` (language pick, drafts, reset), `problemNavigation.spec.ts` (prev / next across pages), `difficulty.spec.ts`, `dateTime.spec.ts` (relative time, compact numbers), `apiConfig.spec.ts`, `apiId.spec.ts`, `checkAccess.spec.ts`, `userSummary.spec.ts`, `userRole.spec.ts`, `duckPoses.spec.ts` (mascot poses, wing angles, face shapes), `usePetBehavior.spec.ts` (pet states over time, fake timers), `useDuckFlight.spec.ts`, `learningStats.spec.ts` (stats normalization, bar widths, attempt wording, busiest hours, calendar summary, sparkline, verdict segments), `questionList.spec.ts` (list normalization, move up / down, form checks), `useFavorites.spec.ts` (optimistic star, rollback on failure), `note.spec.ts` (Obsidian markdown / file names / URI, snippets, appending with one retry on a conflict, card excerpts, column dealing), `useNoteEditor.spec.ts` (autosave, saving again, conflicts, retry), `companionNotes.spec.ts` (duck's note proposals: normalizing, wording, preview / apply / reject calls), `lineDiff.spec.ts` (line diffs on proposals), `monacoCompletions.spec.ts` (editor keyword / word completions), `questionReview.spec.ts` (review status, filter, approve / reject calls), `companionTrace.spec.ts` (trace normalizing, rows per turn, toggles, search, timeline layout, tool parameter schema), `jsonTree.spec.ts` (collapsible JSON: children, key quoting, one-line previews), `floatingTip.spec.ts` (tooltip placement, flipping, clamping, hover in a clipping panel). Run one file via `npm run test:unit tests/unit/<file>.spec.ts`.
+- **Unit tests exist** in `tests/unit/`: `questionSubmit.spec.ts` (judge-info adaptation), `questionSubmitPolling.spec.ts` (poller, uses fake timers), `questionJudgeCase.spec.ts` (parameter definitions), `judgeCaseText.spec.ts` (value checks incl. LeetCode-style lists / trees, error positions, one-line input), `judgeCaseFiles.spec.ts` (zip read / write, .in / .out pairing), `useJudgeCases.spec.ts` (loading big cases, save payload, statuses, standard runs), `questionJudgeConfig.spec.ts` (judge config normalization), `questionProgress.spec.ts` (submission → progress state, acceptance rate), `questionStarterCode.spec.ts` (language options + starter code, short language names for lists), `pageSize.spec.ts` (rows that fit a height, page to land on after a size change, saved choice), `welcome.spec.ts` (who gets the welcome page), `seaScene.spec.ts` (token colors, brightness → color table, moon kept above the text, render scale, duck shape), `questionDraft.spec.ts` (draft management), `useTheme.spec.ts`, `companionStream.spec.ts` (SSE parsing + stream errors), `codeEditProposal.spec.ts` (applying AI code edits, card status, line counts), `useCompanion.spec.ts` (companion state, level suggestions, model / thinking switch, collapsed thinking, services mocked), `petPlacement.spec.ts` (pet position/size clamping + storage parsing), `editorSelection.spec.ts` (selected line range), `useProblemEditor.spec.ts` (language pick, drafts, reset), `problemNavigation.spec.ts` (prev / next across pages), `difficulty.spec.ts`, `dateTime.spec.ts` (relative time, compact numbers), `apiConfig.spec.ts`, `apiId.spec.ts`, `checkAccess.spec.ts`, `userSummary.spec.ts`, `userRole.spec.ts`, `duckPoses.spec.ts` (mascot poses, wing angles, face shapes), `usePetBehavior.spec.ts` (pet states over time, fake timers), `useDuckFlight.spec.ts`, `learningStats.spec.ts` (stats normalization, bar widths, attempt wording, busiest hours, calendar summary, sparkline, verdict segments), `questionList.spec.ts` (list normalization, move up / down, form checks), `useFavorites.spec.ts` (optimistic star, rollback on failure), `note.spec.ts` (Obsidian markdown / file names / URI, snippets, appending with one retry on a conflict, card excerpts, column dealing), `useNoteEditor.spec.ts` (autosave, saving again, conflicts, retry), `companionNotes.spec.ts` (duck's note proposals: normalizing, wording, preview / apply / reject calls), `lineDiff.spec.ts` (line diffs on proposals), `monacoCompletions.spec.ts` (editor keyword / word completions), `questionReview.spec.ts` (review status, filter, approve / reject calls), `companionTrace.spec.ts` (trace normalizing, rows per turn, toggles, search, timeline layout, tool parameter schema), `jsonTree.spec.ts` (collapsible JSON: children, key quoting, one-line previews), `floatingTip.spec.ts` (tooltip placement, flipping, clamping, hover in a clipping panel). Run one file via `npm run test:unit tests/unit/<file>.spec.ts`.
 - The dev server proxies `/api` to `http://127.0.0.1:8102` (configured in `vite.config.mts`).
 - If the dev server shows stale results, kill `node` processes and restart `npm run serve`.
 - Env values come from `import.meta.env` (e.g. `BASE_URL`); there is no `process.env` in app code.
@@ -106,8 +106,9 @@ src/
 │   ├── page.css          # Page skeleton for normal pages: .page, .page-head, .list-panel, .list-row, .field, .tag, .verdict-text
 │   ├── arco.css          # Styles the Arco message toast (the only Arco piece left)
 │   └── monaco.css        # Monaco's suggest / hover / parameter-hint widgets as our floating panels (imported by monaco.ts)
-├── utils/                # dateTime (+ relative time, compact numbers), difficulty, editorSelection, userRole, copyText
+├── utils/                # dateTime (+ relative time, compact numbers), difficulty, editorSelection, userRole, copyText, pageSize
 ├── views/
+│   ├── welcome/WelcomeView.vue    # 介绍页 (/welcome; guests opening / land here)
 │   ├── problem/ProblemsView.vue   # 题库 (/ and /questions)
 │   ├── problem/ProblemView.vue    # 做题页 (/problem/:id)
 │   ├── question/                  # AddQuestionView, ManageQuestionView (also /my/question with scope=mine), QuestionSubmitView
@@ -115,7 +116,7 @@ src/
 │   ├── note/NotesView.vue         # 笔记 (/notes?id=)
 │   ├── user/                      # Login, Register, Profile, UserManage, LearningStats (/stats)
 │   └── NoAuthView.vue
-├── App.vue               # AppLayout, or UserLayout for /user/*
+├── App.vue               # AppLayout, or a bare router-view for routes with meta.layout "bare" (/user/*, /welcome)
 └── main.ts               # Fonts, styles, Arco message CSS, router, store, access guard
 
 generated/               # Auto-generated API client — DO NOT EDIT (npm run generate:api)
@@ -165,7 +166,15 @@ Monaco uses ResizeObserver internally; when the editor's container changes size 
 
 ### Layout
 
+`App.vue` renders nothing until the router's first navigation resolves (login check + the guest redirect), so the rail doesn't flash before the welcome page. Routes with `meta.layout: "bare"` (`/user/*`, `/welcome`) render without `AppLayout`; everything else goes inside it. `AppLayout`'s footer has 「关于」 (→ `/welcome`) next to the ICP number.
+
 `AppLayout` is a grid: 68px icon rail + main area (on screens ≤720px the rail becomes a bottom bar — `AppRail` must keep a single root element so `class="app-rail"` falls through). The main area scrolls, except for routes with `meta.fullHeight` (the problem page), which fill the viewport and scroll inside their panels. The router view is keyed by `fullPath`, except routes with `meta.queryState` (the problem list keeps its filters in the query string and must not remount on every filter change).
+
+### 介绍页 (WelcomeView, /welcome) and the sea
+
+Guests opening `/` with no query are redirected (replace) to `/welcome` by the access guard (`shouldShowWelcome` in `access/welcome.ts`); logged-in users and shared filter links (`/?tag=…`) go to 题库. So links meaning "题库" point to `/questions` (rail item, 回到题库 / 去题库 buttons); the rail logo and AuthShell's brand stay `/` (home). The page: full-window sea, one statement in the middle (links to 题库 / 题单 / 笔记, hovering 「鸭鸭」 makes the duck talk), 「开始做题」, corners with brand, theme toggle / 登录 / 题库 ↗, 「MyOJ · Online Judge」 + ICP, and the question count (`listQuestionVoByPage` total, works logged out).
+
+`components/brand/SeaScene.vue` (+ `seaScene.ts`) draws the sea behind `WelcomeView` and `AuthShell` (login / register, loaded async so the form shows first). Canvas 2D: one point per 2+ CSS px (at most ~1000 across), a moving heightfield marched front-to-back per column, Fresnel sky reflection, fog into the horizon glow, moon + stars + shooting star (dark) or sun glow + birds (light), and the duck as a back-lit silhouette floating in the reflection (DOM hover box with a bubble). Colors only from tokens (dark `--bg`→`--ink`, sky `--fill`; light `--ink`→`--panel`, sky `--line`); text over the sea gets a `--halo` text-shadow of the sky color. 24 fps, paused while the tab is hidden, a single still frame with reduced motion. The horizon is at 62% (`HORIZON`); WelcomeView's statement sits on it with `bottom: calc(38% + 64px)`, and the moon / sun is kept above the statement (`avoid` prop).
 
 ### 题库 (ProblemsView)
 
@@ -312,10 +321,11 @@ Backend contract: `docs/frontend/ai-companion.md` in the backend repo. `generate
 
 `src/access/accessEnum.ts` defines four roles: `NOT_LOGIN`, `USER`, `ADMIN`, `BAN`. The router guard (`src/access/index.ts`) runs `beforeEach`:
 1. If `store.state.user.initialized` is false, dispatches `user/getLoginUser` (auto-login)
-2. Checks `to.meta.access` against the user's role
-3. Redirects unauthenticated users to `/user/login?redirect=...`
-4. Redirects unauthorized users to `/noAuth`
-5. `BAN` role users are blocked like `NOT_LOGIN`
+2. Sends guests opening `/` (no query) to `/welcome` (`shouldShowWelcome`)
+3. Checks `to.meta.access` against the user's role
+4. Redirects unauthenticated users to `/user/login?redirect=...`
+5. Redirects unauthorized users to `/noAuth`
+6. `BAN` role users are blocked like `NOT_LOGIN`
 
 ### Route Lazy Loading
 

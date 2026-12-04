@@ -178,7 +178,7 @@
         <div v-else-if="loadError" class="missing">
           <CompanionAvatar :size="64" mood="confused" />
           <p>{{ loadError }}</p>
-          <router-link class="btn sm" to="/">回到题库</router-link>
+          <router-link class="btn sm" to="/questions">回到题库</router-link>
         </div>
         <div v-else class="statement-skeleton" aria-hidden="true">
           <i /><i /><i /><i /><i />

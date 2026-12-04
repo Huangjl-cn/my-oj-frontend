@@ -2,6 +2,7 @@ import router from "@/router";
 import store from "@/store";
 import ACCESS_ENUM from "@/access/accessEnum";
 import checkAccess from "@/access/checkAccess";
+import { shouldShowWelcome } from "@/access/welcome";
 
 router.beforeEach(async (to, from, next) => {
   let loginUser = store.state.user.loginUser;
@@ -10,6 +11,11 @@ router.beforeEach(async (to, from, next) => {
     // 加 await 是为了等用户登录成功之后，再执行后续的代码
     await store.dispatch("user/getLoginUser");
     loginUser = store.state.user.loginUser;
+  }
+  // 没登录的人打开首页先看介绍页；replace，返回键不会再回到首页又被带过来
+  if (shouldShowWelcome(to, loginUser)) {
+    next({ path: "/welcome", replace: true });
+    return;
   }
   const needAccess = (to.meta?.access as string) ?? ACCESS_ENUM.NOT_LOGIN;
   // 要跳转的页面必须要登陆

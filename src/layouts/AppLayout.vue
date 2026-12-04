@@ -8,6 +8,7 @@
         </router-view>
       </div>
       <footer class="app-foot">
+        <router-link to="/welcome">关于</router-link>
         <a
           href="http://beian.miit.gov.cn/"
           target="_blank"
@@ -76,8 +77,10 @@ const viewKey = (viewRoute: RouteLocationNormalizedLoaded) =>
 
 .app-foot {
   flex: none;
+  display: flex;
+  justify-content: center;
+  gap: 16px;
   padding: 10px 0 12px;
-  text-align: center;
   font-size: 12px;
 }
 

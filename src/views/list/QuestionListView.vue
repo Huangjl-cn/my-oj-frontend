@@ -129,7 +129,7 @@
                 : "在做题页「加入题单」"
             }}
           </p>
-          <router-link class="btn sm primary" to="/">
+          <router-link class="btn sm primary" to="/questions">
             <AppIcon name="book" :size="16" />
             去题库
           </router-link>
