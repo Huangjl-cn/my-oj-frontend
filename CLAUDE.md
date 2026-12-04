@@ -33,7 +33,7 @@ npm only: `package-lock.json` is the lockfile (`npm ci` to install). Do not add 
 - **State:** Vuex 4 (namespaced `user` module)
 - **Router:** Vue Router 4 (`createWebHistory`)
 - **HTTP:** Axios (`withCredentials: true`, interceptors in `src/plugins/axios.ts`)
-- **Editor:** Monaco Editor, assembled on demand in `src/components/editor/monaco.ts` (java, javascript, typescript, python, cpp, go)
+- **Editor:** Monaco Editor, assembled on demand in `src/components/editor/monaco.ts` (java, javascript, typescript, python, cpp, go; features: core commands, find, suggest, snippets, parameter hints, hover, format)
 - **Markdown:** ByteMD (`@bytemd/vue-next`) with plugin-gfm, plugin-highlight and plugin-math (formulas `$...$` / `$$...$$` rendered by KaTeX, `katex/dist/katex.css` imported by `MdViewer` / `MdEditor`); `MdEditor` uses ByteMD's and gfm's `zh_Hans` locales (JSON imports, hence `resolveJsonModule` in tsconfig)
 - **Syntax highlighting:** `highlight.js` (direct dependency) — used by `CodeBlock.vue` and ByteMD's plugin-highlight; colors come from `styles/code.css`
 - **Codegen:** `openapi-typescript-codegen` generates API client from OpenAPI spec into `generated/`
@@ -212,7 +212,8 @@ Save behavior lives in `useProblemEditor` (do not re-implement elsewhere):
 
 `CodeEditor.vue` exposes `format()` via `defineExpose` and calls the `onFormat` prop callback afterwards (ProblemView turns the format icon into a check for a moment):
 - **Shortcut:** Ctrl+Alt+L, registered via `editor.addCommand` — both button and shortcut go through the same `format()`
-- **Supported languages:** Monaco has built-in formatting providers only for `javascript`/`typescript` (the standalone build never sets the `editorHasDocumentFormattingProvider` context key, so `action.isSupported()` is unreliable — a `FORMATTABLE_LANGUAGES` whitelist is used instead). For other languages, a hint "暂不支持 xxx 格式化" fades in/out over the editor (2.2s, `<Transition>`), and `onFormat` is NOT called
+- **The action comes from `contrib/format/browser/formatActions`, imported in `monaco.ts`.** Monaco is assembled on demand, so an `editor.action.*` that the UI calls only exists if its module is imported there; a missing one fails silently (`getAction` returns null). `format()` shows 「格式化没有加载」 in that case instead of pretending it worked.
+- **Supported languages:** Monaco has built-in formatting providers only for `javascript`/`typescript` (the TypeScript worker registers a range formatter once a JS / TS model exists; the editor then turns on `editorHasDocumentFormattingProvider` by itself). The `FORMATTABLE_LANGUAGES` whitelist decides when to try; for other languages a hint "暂不支持 xxx 格式化" fades in/out over the editor (2.2s, `<Transition>`), and `onFormat` is NOT called. `onFormat` is called only after the action ran.
 - If you add formatting for other languages, update the whitelist or register a real `DocumentFormattingEditProvider`
 
 ### Code Submission & Polling

@@ -213,7 +213,7 @@ const showFormatHint = (message: string) => {
   }, 2200);
 };
 
-const format = () => {
+const format = async () => {
   const editor = codeEditor.value;
   if (!editor) return;
   const language = editor.getModel()?.getLanguageId() ?? props.language;
@@ -221,7 +221,18 @@ const format = () => {
     showFormatHint(`暂不支持 ${language} 格式化`);
     return;
   }
-  editor.getAction("editor.action.formatDocument")?.run();
+  // 动作来自 monaco.ts 引入的格式化模块；拿不到时说一声，不要假装格式化过了
+  const action = editor.getAction("editor.action.formatDocument");
+  if (!action) {
+    showFormatHint("格式化没有加载");
+    return;
+  }
+  try {
+    await action.run();
+  } catch {
+    showFormatHint("格式化失败");
+    return;
+  }
   props.onFormat();
 };
 
