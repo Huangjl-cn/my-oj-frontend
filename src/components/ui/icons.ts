@@ -19,6 +19,8 @@ export const ICONS = {
   files:
     '<path d="M15 2H8a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z"/><path d="M15 2v5h5M3 7v13a2 2 0 0 0 2 2h10"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  image:
+    '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="m3 17 5-4.5 4 3.5 3-2.5 6 5"/>',
   "plus-circle": '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
   close: '<path d="M6 6l12 12M18 6 6 18"/>',
   "chevron-left": '<path d="m15 6-6 6 6 6"/>',

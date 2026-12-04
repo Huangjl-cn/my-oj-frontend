@@ -13,6 +13,7 @@ const ProblemsView = () => import("@/views/problem/ProblemsView.vue");
 const QuestionSubmitView = () =>
   import("@/views/question/QuestionSubmitView.vue");
 const UserManageView = () => import("@/views/user/UserManageView.vue");
+const ImageManageView = () => import("@/views/image/ImageManageView.vue");
 const LearningStatsView = () => import("@/views/user/LearningStatsView.vue");
 const QuestionListsView = () => import("@/views/list/QuestionListsView.vue");
 const QuestionListView = () => import("@/views/list/QuestionListView.vue");
@@ -160,6 +161,14 @@ export const routes: Array<RouteRecordRaw> = [
     path: "/manage/user",
     name: "用户管理",
     component: UserManageView,
+    meta: {
+      access: ACCESS_ENUM.ADMIN,
+    },
+  },
+  {
+    path: "/manage/image",
+    name: "图片管理",
+    component: ImageManageView,
     meta: {
       access: ACCESS_ENUM.ADMIN,
     },

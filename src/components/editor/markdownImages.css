@@ -1,0 +1,27 @@
+/*
+ * Markdown 里的图片：MdViewer 和编辑器的预览都用（两边各自 import），所以不放在 MdViewer 的全局样式里
+ */
+.markdown-body img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-sm);
+}
+
+/*
+ * 深色模式：示意图多是透明底黑线，直接放在深色背景上看不见，统一垫一块白底。
+ * 加载失败（裂图）时不垫，免得出现一块白框
+ */
+:root[data-theme="dark"] .markdown-body img:not(.img-broken) {
+  background: #fff;
+}
+
+/* 加载失败的图：一个虚线框写着说明文字，不撑开版面 */
+.markdown-body img.img-broken {
+  display: inline-block;
+  min-width: 120px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px dashed var(--line-strong);
+  color: var(--muted);
+  font-size: 12px;
+}

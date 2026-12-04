@@ -22,6 +22,8 @@ import {
 } from "vue";
 
 import codeTabs from "@/components/editor/codeTabs";
+import markdownImages from "@/components/editor/markdownImages";
+import "@/components/editor/markdownImages.css";
 import { copyText } from "@/utils/copyText";
 
 interface Props {
@@ -32,8 +34,8 @@ const props = withDefaults(defineProps<Props>(), {
   value: () => "",
 });
 
-// codeTabs：相邻的不同语言代码块合成一个带标签页的代码框
-const plugins = [gfm(), highlight(), math(), codeTabs()];
+// codeTabs：相邻的不同语言代码块合成一个带标签页的代码框；markdownImages：图片滚到附近才加载
+const plugins = [gfm(), highlight(), math(), codeTabs(), markdownImages()];
 
 const viewerRoot = ref<HTMLElement | null>(null);
 const copyTimers = new WeakMap<
@@ -94,12 +96,21 @@ watch(
   { flush: "post" }
 );
 
+// 图片加载失败（外站删图、没权限看）时换成虚线框样式；error 事件不冒泡，在捕获阶段接
+const markBrokenImage = (event: Event) => {
+  if (event.target instanceof HTMLImageElement) {
+    event.target.classList.add("img-broken");
+  }
+};
+
 onMounted(() => {
   void enhanceCodeBlocks();
+  viewerRoot.value?.addEventListener("error", markBrokenImage, true);
 });
 
 onBeforeUnmount(() => {
   const root = viewerRoot.value;
+  root?.removeEventListener("error", markBrokenImage, true);
   root
     ?.querySelectorAll<HTMLButtonElement>(".markdown-code-copy")
     .forEach((button) => {
@@ -283,9 +294,7 @@ onBeforeUnmount(() => {
   border-top: 1px solid var(--line);
 }
 
-.markdown-body img {
-  max-width: 100%;
-}
+/* 图片的样式在 markdownImages.css（编辑器预览也用） */
 
 .markdown-body a {
   color: var(--info);

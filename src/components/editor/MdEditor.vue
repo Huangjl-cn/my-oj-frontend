@@ -18,28 +18,49 @@ import mathZhHans from "@bytemd/plugin-math/locales/zh_Hans.json";
 import "katex/dist/katex.css";
 import "bytemd/dist/index.css";
 import zhHans from "bytemd/locales/zh_Hans.json";
-import { withDefaults, defineProps } from "vue";
+import message from "@arco-design/web-vue/es/message";
+import { computed, withDefaults, defineProps } from "vue";
 
 import codeTabs from "@/components/editor/codeTabs";
+import imageUpload from "@/components/editor/imageUpload";
+import markdownImages from "@/components/editor/markdownImages";
+import "@/components/editor/markdownImages.css";
+import { ImagePurpose, uploadImage } from "@/services/image";
 
 interface Props {
   value: string;
   mode?: string;
   handleChange: (v: string) => void;
+  /** 给了就能传图片（粘贴、拖进来、工具栏按钮），图片用在哪：笔记 / 题面题解 */
+  imageUsage?: ImagePurpose;
 }
 
-// 编辑器和 gfm 插件的按钮、提示都用中文；预览和 MdViewer 一样合并代码标签页
-const plugins = [
-  gfm({ locale: gfmZhHans }),
-  highlight(),
-  math({ locale: mathZhHans }),
-  codeTabs(),
-];
-
-withDefaults(defineProps<Props>(), {
+const props = withDefaults(defineProps<Props>(), {
   value: () => "",
   mode: () => "split",
   handleChange: () => undefined,
+  imageUsage: undefined,
+});
+
+// 编辑器和 gfm 插件的按钮、提示都用中文；预览和 MdViewer 一样合并代码标签页、处理图片
+const plugins = computed(() => {
+  const list = [
+    gfm({ locale: gfmZhHans }),
+    highlight(),
+    math({ locale: mathZhHans }),
+    codeTabs(),
+    markdownImages(),
+  ];
+  const usage = props.imageUsage;
+  if (usage) {
+    list.push(
+      imageUpload({
+        upload: (file) => uploadImage(file, usage),
+        onError: (text) => message.error(text),
+      })
+    );
+  }
+  return list;
 });
 </script>
 

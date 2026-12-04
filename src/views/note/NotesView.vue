@@ -16,6 +16,12 @@
           {{ item.label }}<span class="num">{{ item.count }}</span>
         </button>
       </div>
+      <span
+        v-if="imageSpace"
+        :class="['image-space', 'num', { warn: imageSpace.warn }]"
+      >
+        {{ imageSpace.text }}
+      </span>
       <UiInput
         v-model="keyword"
         class="search"
@@ -201,7 +207,9 @@ import {
   stripTitleHeading,
   toNoteSummary,
 } from "@/services/note";
+import { describeImageUsage, loadImageUsage } from "@/services/image";
 import { formatRelativeTime } from "@/utils/dateTime";
+import type { ImageUsageVO } from "../../../generated";
 
 const MdViewer = defineAsyncComponent(
   () => import("@/components/editor/MdViewer.vue")
@@ -385,9 +393,17 @@ watch(selectedId, async (id, previous) => {
   }
 });
 
+// 笔记里图片占的空间：用了才显示，快满（80%）时变色
+const imageUsage = ref<ImageUsageVO | null>(null);
+const imageSpace = computed(() => {
+  const info = describeImageUsage(imageUsage.value);
+  return info && (imageUsage.value?.usedBytes ?? 0) > 0 ? info : null;
+});
+
 onMounted(() => {
   void reload();
   void loadOverview();
+  void loadImageUsage().then((usage) => (imageUsage.value = usage));
 });
 </script>
 
@@ -465,6 +481,21 @@ onMounted(() => {
 .wall-head .search {
   width: 260px;
   margin-left: auto;
+}
+
+.image-space {
+  margin-left: auto;
+  color: var(--faint);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.image-space.warn {
+  color: var(--warning);
+}
+
+.image-space + .search {
+  margin-left: 0;
 }
 
 .wall {

@@ -253,6 +253,7 @@ const adminItems = computed<RailMenuItem[]>(() => [
     badge: pendingReviews.value,
   },
   { label: "用户管理", icon: "users", to: "/manage/user" },
+  { label: "图片管理", icon: "image", to: "/manage/image" },
 ]);
 
 const accountItems: RailMenuItem[] = [
