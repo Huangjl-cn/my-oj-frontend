@@ -122,7 +122,10 @@
         :current="current"
         :total="total"
         :page-size="pageSize"
+        :size-options="pageSizeOptions"
+        :size-value="pageSizeValue"
         @change="changePage"
+        @size-change="onPageSizeChange"
       />
     </section>
 
@@ -162,9 +165,11 @@ import UserFormDialog, {
   UserFormValue,
 } from "@/components/user/UserFormDialog.vue";
 import UserIdentity from "@/components/user/UserIdentity.vue";
+import { usePageSize } from "@/composables/usePageSize";
 import { toGeneratedApiId } from "@/services/apiId";
 import { clearUserSummaryCache } from "@/services/userSummary";
 import { formatDateTime } from "@/utils/dateTime";
+import { anchorPage } from "@/utils/pageSize";
 import type { AdminUserVO, UserRoleVO } from "../../../generated";
 import { UserControllerService } from "../../../generated";
 
@@ -173,7 +178,13 @@ const users = ref<AdminUserVO[]>([]);
 const roles = ref<UserRoleVO[]>([]);
 const total = ref(0);
 const current = ref(1);
-const pageSize = 10;
+// 后台表格：默认一页 10 条，可以换成 20 条
+const {
+  options: pageSizeOptions,
+  value: pageSizeValue,
+  pageSize,
+  setPageSize,
+} = usePageSize("myoj:page-size:users", [10, 20], 10);
 const loading = ref(false);
 const rolesLoading = ref(false);
 const saving = ref(false);
@@ -227,7 +238,7 @@ const loadUsers = async () => {
   try {
     const response = await UserControllerService.listUserByPage({
       current: current.value,
-      pageSize,
+      pageSize: pageSize.value,
       userAccount: filters.userAccount.trim() || undefined,
       userName: filters.userName.trim() || undefined,
       userRole: filters.userRole || undefined,
@@ -282,6 +293,13 @@ const resetFilters = () => {
 const changePage = (page: number) => {
   current.value = page;
   loadUsers();
+};
+
+/** 换每页条数：翻到原来这一页第一条所在的那一页 */
+const onPageSizeChange = (value: string) => {
+  const previous = setPageSize(value);
+  if (previous == null) return;
+  changePage(anchorPage(current.value, previous, pageSize.value));
 };
 
 const openAddDialog = () => {
