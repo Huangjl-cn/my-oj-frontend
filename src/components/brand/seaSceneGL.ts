@@ -63,29 +63,32 @@ float skyLum(float e) {
   return uDark > 0.5 ? uSky + 0.24 * exp(-e / 0.07) : uSky + (1.0 - uSky) * exp(-e / 0.05);
 }
 
-float hash(vec2 p) {
-  p = fract(p * vec2(123.34, 456.21));
-  p += dot(p, p + 45.32);
-  return fract(p.x * p.y);
+// 整数哈希（iq）：按点的坐标给出 0..1 的随机数；seed 不同就是另一串随机数。
+// 不要用 fract(p * 常数) 那种：坐标是整数时会每隔几十个点重复一次，星星排成行
+float hash(vec2 p, uint seed) {
+  uvec2 x = uvec2(ivec2(p) + 8192) ^ uvec2(seed * 2654435761u, seed * 40503u);
+  uvec2 q = 1103515245u * ((x >> 1u) ^ x.yx);
+  uint n = 1103515245u * (q.x ^ (q.y >> 3u));
+  return float(n) * (1.0 / 4294967295.0);
 }
 
 // 星星：每个点按自己的坐标定有没有星、多亮、闪不闪；4% 是大星，亮时十字形
 float starAt(vec2 cell) {
   if (cell.y >= uHy - 4.0 || cell.y >= uSize.y * 0.58) return 0.0;
-  if (hash(cell) < 1.0 - 0.0012) return 0.0;
+  if (hash(cell, 1u) < 1.0 - 0.0012) return 0.0;
   if (distance(cell, uMoon.xy) < uMoon.z * 2.4) return 0.0;
-  float bright = 0.35 + 0.5 * hash(cell + 17.0);
-  float phase = hash(cell + 31.0) * 6.2831853;
-  float speed = 0.5 + 2.0 * hash(cell + 53.0);
-  if (hash(cell + 71.0) >= 0.6 && sin(uTime * speed + phase) < -0.3) return 0.0;
+  float bright = 0.35 + 0.5 * hash(cell, 2u);
+  float phase = hash(cell, 3u) * 6.2831853;
+  float speed = 0.5 + 2.0 * hash(cell, 4u);
+  if (hash(cell, 5u) >= 0.6 && sin(uTime * speed + phase) < -0.3) return 0.0;
   return bright;
 }
 
 float bigStar(vec2 cell) {
   float s = starAt(cell);
-  if (s == 0.0 || hash(cell + 97.0) >= 0.04) return 0.0;
-  float speed = 0.5 + 2.0 * hash(cell + 53.0);
-  float phase = hash(cell + 31.0) * 6.2831853;
+  if (s == 0.0 || hash(cell, 6u) >= 0.04) return 0.0;
+  float speed = 0.5 + 2.0 * hash(cell, 4u);
+  float phase = hash(cell, 3u) * 6.2831853;
   return sin(uTime * speed * 0.7 + phase) > 0.0 ? s * 0.55 : 0.0;
 }
 

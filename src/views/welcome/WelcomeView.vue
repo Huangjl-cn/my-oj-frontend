@@ -253,6 +253,7 @@ onMounted(async () => {
   line-height: 1.6;
   letter-spacing: 0.01em;
   text-shadow: 0 0 14px var(--halo), 0 0 3px var(--halo);
+  text-wrap: balance; /* 折行时各行差不多长，不会剩一两个字 */
 }
 
 .statement .mono {
@@ -261,14 +262,14 @@ onMounted(async () => {
   letter-spacing: -0.01em;
 }
 
-.statement a,
+.statement p a,
 .duck-word {
   color: inherit;
   text-decoration: underline dotted 1.5px;
   text-underline-offset: 7px;
 }
 
-.statement a:hover,
+.statement p a:hover,
 .duck-word:hover,
 .duck-word:focus-visible {
   outline: none;
