@@ -10,6 +10,7 @@ import {
   formatBytes,
   prepareImage,
   renameForType,
+  uploadAvatar,
   uploadImage,
 } from "@/services/image";
 
@@ -154,5 +155,14 @@ describe("upload", () => {
 
     upload.mockRejectedValue(new Error("Network Error"));
     await expect(uploadImage(gif, "question")).rejects.toThrow("上传失败");
+  });
+
+  it("sends a cropped avatar as it is", async () => {
+    const avatar = new File(["RIFF"], "avatar.webp", { type: "image/webp" });
+    const url = "/img/pub/avatar/2026/12/0123456789abcdef0123456789abcdef.webp";
+    upload.mockResolvedValue({ code: 0, data: { url } });
+
+    await expect(uploadAvatar(avatar)).resolves.toBe(url);
+    expect(upload).toHaveBeenCalledWith("avatar", { file: avatar });
   });
 });

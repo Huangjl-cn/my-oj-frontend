@@ -91,8 +91,20 @@ const avatarDefinitionMap = new Map<string, AvatarDefinition>(
 const avatarSourceCache = new Map<string, string>();
 const avatarSourcePromiseCache = new Map<string, Promise<string>>();
 
-export const normalizeUserAvatar = (avatar?: string) =>
-  avatar && avatarDefinitionMap.has(avatar) ? avatar : DEFAULT_USER_AVATAR;
+/** 自己传的头像：/img/pub/avatar/年/月/32 位.扩展名（和后端 ImageKeys 一致） */
+const UPLOADED_AVATAR =
+  /^\/img\/pub\/avatar\/\d{4}\/\d{2}\/[0-9a-f]{32}\.(?:png|jpg|gif|webp)$/;
+
+export const isUploadedAvatar = (avatar?: string | null): avatar is string =>
+  !!avatar && UPLOADED_AVATAR.test(avatar);
+
+/** 预设头像的标识或自己传的头像原样保留，其他的（空、旧数据、外站地址）都当默认头像 */
+export const normalizeUserAvatar = (avatar?: string): string => {
+  if (isUploadedAvatar(avatar)) return avatar;
+  return avatar && avatarDefinitionMap.has(avatar)
+    ? avatar
+    : DEFAULT_USER_AVATAR;
+};
 
 const createAvatarSource = async (definition: AvatarDefinition) => {
   const options = {
@@ -116,7 +128,9 @@ const createAvatarSource = async (definition: AvatarDefinition) => {
   }
 };
 
+/** 头像图片的地址：自己传的直接用，预设的现画（画好的留着） */
 export const resolveUserAvatar = async (avatar?: string) => {
+  if (isUploadedAvatar(avatar)) return avatar;
   const normalizedAvatar = normalizeUserAvatar(avatar);
   const cachedSource = avatarSourceCache.get(normalizedAvatar);
   if (cachedSource) return cachedSource;

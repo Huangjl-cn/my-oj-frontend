@@ -81,7 +81,7 @@ src/
 │   ├── questionList/        # FavoriteButton (star), AddToListMenu (problem page), ListFormDialog (new / edit list)
 │   ├── note/                # NoteEditor (autosave, conflict bar), ProblemNotes (problem page tab), ObsidianExport + ObsidianIcon
 │   ├── ui/                  # AppIcon + icons.ts, UiInput, UiSelect, UiNumberInput, UiTagInput, UiSwitch, UiSegmented, UiPagination, JsonTree
-│   └── user/                # AuthShell, AvatarPicker, UserAvatar, UserFormDialog, UserIdentity,
+│   └── user/                # AuthShell, AvatarPicker (+ AvatarCropDialog), UserAvatar, UserFormDialog, UserIdentity,
 │                            # SubmitCalendar (props weeks / showStats), DifficultyBars (per-difficulty solved bars)
 ├── composables/
 │   ├── problem/useProblemEditor.ts   # Languages, starter code, local drafts (300ms debounce)
@@ -98,7 +98,7 @@ src/
 ├── layouts/
 │   ├── AppLayout.vue     # Rail + main area + ICP footer
 │   └── UserLayout.vue    # Login / register
-├── services/             # apiId, companion(+Stream, Notes, Trace), codeEditProposal, image, jsonTree, lineDiff, learningStats, note, problemNavigation, questionDraft, questionList, questionReview,
+├── services/             # apiId, companion(+Stream, Notes, Trace), avatarCrop, codeEditProposal, image, jsonTree, lineDiff, learningStats, note, problemNavigation, questionDraft, questionList, questionReview,
 │                         # questionJudgeCase, judgeCaseText, judgeCaseFiles, questionJudgeConfig, questionProgress, questionStarterCode,
 │                         # questionSubmit, questionSubmitPolling, userSummary
 ├── styles/
@@ -290,6 +290,7 @@ Backend contract: `docs/frontend/images.md` in the backend repo. Images live in 
 - **Showing** (`markdownImages.ts` + `markdownImages.css`, both imported by `MdViewer` and `MdEditor`, so the editor preview gets them too): images are lazy, sent without a referrer, `max-width: 100%`; in dark mode they sit on white (diagrams are often black lines on transparent); a failed image (`error` caught on the root) gets `.img-broken` (dashed box, no white).
 - **External images** (`findExternalImages`): AddQuestionView shows 「N 张外链图片，可能失效」 under the editors (URLs in the tooltip, saving isn't blocked); ManageQuestionView (admins, all questions) shows 「N 张外链图片」 under the title. Code blocks don't count.
 - **Image space**: NotesView's wall header shows 「图片空间 35MB / 200MB」 once something is used (warning color from 80%); admins have no quota.
+- **Avatars** (`AvatarPicker`, `AvatarCropDialog`, `services/avatarCrop.ts`, `constants/userAvatars.ts`): `userAvatar` is a preset key (`avatar_<style>_<nn>`, drawn by DiceBear in the browser) or the user's own upload `/img/pub/avatar/…` (`isUploadedAvatar`); anything else shows the default. The picker's first tab 自定义 holds the uploaded one (kept there after switching to a preset, so it can be picked again) and, with `uploadable` (个人中心 only, not the admin user dialog), a + tile: pick any image the browser can decode → crop dialog (square frame with a round mask, drag / wheel / slider / arrow keys, zoom 1–4×) → drawn to 256×256 WebP (PNG fallback, halving steps for big pictures) → `uploadAvatar` → selected; it takes effect on 保存资料 like a preset. `UserAvatar` falls back to the default when an uploaded avatar fails to load (e.g. deleted by an admin).
 - **图片管理** (`/manage/image`, rail 管理 menu): usage tiles (全部 / 在用 / 待清理 / 保留中), cleanup (next scheduled run and how many it will delete, 立即清理 — confirm with the pending count, then polls every 2s while running —, the last 30 runs: time, 定时 / 手动 · who, result, deleted, freed, note), 上传限额 for normal users (MB / 张 in the form, bytes on the wire, 0 = uploads off), and 删除图片 by address (confirm).
 - **nginx**: `/img/` only accepts addresses in the backend's file-name format (else 404) and fetches them from OSS over the VPC (`http://myoj-img.oss-cn-beijing-internal.aliyuncs.com`, resolved per request via Docker DNS, query strings dropped, OSS's forced-download headers hidden); `/img/check/` first asks `/api/image/auth` (`auth_request`, cookies forwarded) and answers 404 when not allowed. Public images cache for a day, checked ones `private` for 5 minutes.
 

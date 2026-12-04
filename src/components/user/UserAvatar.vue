@@ -5,7 +5,13 @@
     role="img"
     :aria-label="`${name || '用户'}的头像`"
   >
-    <img v-if="avatarSrc" :src="avatarSrc" alt="" />
+    <img
+      v-if="avatarSrc"
+      :src="avatarSrc"
+      alt=""
+      decoding="async"
+      @error="showDefault"
+    />
     <span v-else class="avatar-loading" aria-hidden="true"></span>
   </span>
 </template>
@@ -13,7 +19,11 @@
 <script setup lang="ts">
 import { defineProps, ref, watch, withDefaults } from "vue";
 
-import { resolveUserAvatar } from "@/constants/userAvatars";
+import {
+  DEFAULT_USER_AVATAR,
+  isUploadedAvatar,
+  resolveUserAvatar,
+} from "@/constants/userAvatars";
 
 const props = withDefaults(
   defineProps<{
@@ -45,6 +55,18 @@ watch(
   },
   { immediate: true }
 );
+
+// 自己传的头像打不开了（比如被管理员删了）：显示默认头像
+const showDefault = async () => {
+  if (!isUploadedAvatar(avatarSrc.value)) return;
+  const request = ++avatarRequest;
+  try {
+    const source = await resolveUserAvatar(DEFAULT_USER_AVATAR);
+    if (request === avatarRequest) avatarSrc.value = source;
+  } catch {
+    // 默认头像也画不出来时留着裂图
+  }
+};
 </script>
 
 <style scoped>
@@ -67,6 +89,7 @@ watch(
   width: 100%;
   height: 100%;
   display: block;
+  object-fit: cover;
 }
 
 .avatar-loading {
