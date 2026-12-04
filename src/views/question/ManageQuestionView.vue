@@ -86,6 +86,13 @@
               >
                 {{ question.reviewMessage }}
               </p>
+              <p
+                v-if="externalImages.get(String(question.id))?.length"
+                class="external-note"
+                :title="externalImages.get(String(question.id))?.join('\n')"
+              >
+                {{ externalImages.get(String(question.id))?.length }} 张外链图片
+              </p>
             </div>
             <UserIdentity
               v-if="scope === 'all'"
@@ -253,6 +260,7 @@ import {
   reviewStatusOf,
   ReviewStatus,
 } from "@/services/questionReview";
+import { findExternalImages } from "@/services/image";
 import { formatDateTime } from "@/utils/dateTime";
 import { getDifficulty, getTopicTags } from "@/utils/difficulty";
 import { anchorPage } from "@/utils/pageSize";
@@ -342,6 +350,28 @@ const statusOf = (question: QuestionListRecord) =>
   reviewStatusOf(question.reviewStatus);
 
 const formatDate = (value?: string) => formatDateTime(value).slice(0, 10);
+
+/**
+ * 管理员看全部题目时，标出题面、题解里引用外站图片的题（审核时留意：外站删图、开防盗链后会裂）。
+ * 值是这些图片的地址，鼠标移上去能看到
+ */
+const externalImages = computed(() => {
+  const found = new Map<string, string[]>();
+  if (props.scope !== "all") return found;
+  for (const question of dataList.value) {
+    const text = `${question.content ?? ""}\n${
+      getAdminQuestion(question).answer ?? ""
+    }`;
+    const images = findExternalImages(text, window.location.host);
+    if (images.length) {
+      found.set(
+        String(question.id),
+        images.map((image) => image.url)
+      );
+    }
+  }
+  return found;
+});
 
 const isExpanded = (questionId?: ApiId) =>
   questionId != null && expandedIds.value.includes(String(questionId));
@@ -528,6 +558,17 @@ const doUpdate = (question: QuestionListRecord) => {
   margin: 0;
   overflow: hidden;
   color: var(--danger);
+  font-size: 12.5px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* 引用外站图片的题：标题下面一行 */
+.external-note {
+  max-width: 100%;
+  margin: 0;
+  overflow: hidden;
+  color: var(--warning);
   font-size: 12.5px;
   white-space: nowrap;
   text-overflow: ellipsis;

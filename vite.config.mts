@@ -43,8 +43,14 @@ export default defineConfig({
   server: {
     port: 8080,
     strictPort: true,
+    // 图片：线上 nginx 直接从 OSS 取，本地由后端的 /api/image/raw/ 提供（预览服务也用这份代理）
     proxy: {
       "/api": { target: "http://127.0.0.1:8102", changeOrigin: true },
+      "/img/": {
+        target: "http://127.0.0.1:8102",
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/img\//, "/api/image/raw/"),
+      },
     },
   },
   build: {

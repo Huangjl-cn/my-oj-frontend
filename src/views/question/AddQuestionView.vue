@@ -83,15 +83,24 @@
           v-if="contentTab === 'content'"
           key="content"
           :value="form.content"
+          image-usage="question"
           :handle-change="onContentChange"
         />
         <MdEditor
           v-else
           key="answer"
           :value="form.answer"
+          image-usage="question"
           :handle-change="onAnswerChange"
         />
       </div>
+      <p
+        v-if="externalImages.length"
+        class="external-hint"
+        :title="externalImages.map((image) => image.url).join('\n')"
+      >
+        {{ externalImages.length }} 张外链图片，可能失效
+      </p>
     </section>
 
     <!-- ===== 判题 ===== -->
@@ -357,6 +366,7 @@ import {
   StarterCodeMap,
   StarterCodeServiceError,
 } from "@/services/questionStarterCode";
+import { findExternalImages } from "@/services/image";
 import { normalizeJudgeConfig } from "@/services/questionJudgeConfig";
 import { reviewStatusOf, ReviewStatus } from "@/services/questionReview";
 import { clearQuestionDraftsForQuestion } from "@/services/questionDraft";
@@ -398,6 +408,14 @@ const route = useRoute();
 const router = useRouter();
 const updatePage = route.path.includes("update");
 const form = ref<QuestionForm>(createDefaultForm());
+
+// 题面、题解里引用外站的图：别人删图、开防盗链后会裂，提醒一下（不拦着保存）
+const externalImages = computed(() =>
+  findExternalImages(
+    `${form.value.content ?? ""}\n${form.value.answer ?? ""}`,
+    window.location.host
+  )
+);
 
 // ===== 审核：管理员发的题直接进题库，其他人的要等管理员审核 =====
 const store = useStore();
@@ -947,6 +965,12 @@ div.page.question-editor {
 }
 
 /* ===== 题面 ===== */
+.external-hint {
+  margin: 8px 0 0;
+  color: var(--warning);
+  font-size: 12.5px;
+}
+
 .md-area :deep(.bytemd) {
   height: 520px !important;
   border: 1px solid var(--line) !important;

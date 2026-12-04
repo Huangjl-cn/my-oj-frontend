@@ -82,6 +82,7 @@
           :value="editor.content.value"
           :mode="mode"
           :handle-change="onContent"
+          image-usage="note"
         />
       </div>
     </template>
