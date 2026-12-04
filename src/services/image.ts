@@ -15,8 +15,8 @@ import type {
  * GIF 不压缩，保留动画。后端接口见后端仓库 docs/frontend/images.md
  */
 
-/** note 笔记 / question 题面、题解 */
-export type ImagePurpose = "note" | "question";
+/** note 笔记 / question 题面、题解 / avatar 头像 */
+export type ImagePurpose = "note" | "question" | "avatar";
 
 /** 系统上限：任何人单张都不能超过（和后端 image.hard-max-bytes 一致） */
 export const HARD_MAX_BYTES = 10 * 1024 * 1024;
@@ -162,12 +162,11 @@ export const prepareImage = async (file: File): Promise<File> => {
   });
 };
 
-/** 上传一张图（先压缩），返回站内地址 */
-export const uploadImage = async (
-  file: File,
+/** 发给后端，返回站内地址；出错时抛 ImageUploadError（message 可以直接显示） */
+const sendImage = async (
+  prepared: File,
   purpose: ImagePurpose
 ): Promise<string> => {
-  const prepared = await prepareImage(file);
   if (prepared.size > HARD_MAX_BYTES) {
     throw new ImageUploadError(`图片超过 ${formatBytes(HARD_MAX_BYTES)}`);
   }
@@ -187,6 +186,16 @@ export const uploadImage = async (
   }
   return response.data.url;
 };
+
+/** 上传一张图（先压缩），返回站内地址 */
+export const uploadImage = async (
+  file: File,
+  purpose: ImagePurpose
+): Promise<string> => sendImage(await prepareImage(file), purpose);
+
+/** 上传裁好的头像（services/avatarCrop.ts 画好的小方图），返回站内地址 */
+export const uploadAvatar = (file: File): Promise<string> =>
+  sendImage(file, "avatar");
 
 /** 一张外站图片 */
 export interface ExternalImage {

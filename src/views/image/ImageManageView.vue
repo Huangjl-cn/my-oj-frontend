@@ -42,7 +42,7 @@
             class="btn sm"
             type="button"
             :disabled="running || starting"
-            @click="runNow"
+            @click="askCleanup"
           >
             <AppIcon
               :name="running ? 'spinner' : 'play'"
@@ -184,6 +184,14 @@
     </div>
 
     <ConfirmDialog
+      v-model:visible="cleanupOpen"
+      title="立即清理"
+      :message="cleanupMessage"
+      confirm-text="清理"
+      tone="danger"
+      @confirm="runNow"
+    />
+    <ConfirmDialog
       v-model:visible="deleteOpen"
       title="删除图片"
       message="删除后不能恢复"
@@ -295,7 +303,21 @@ const pollWhileRunning = () => {
   }, POLL_MS);
 };
 
+// 立即清理会真删文件，先确认；打开时顺便刷新一下待删的张数
+const cleanupOpen = ref(false);
+const cleanupMessage = computed(() => {
+  const count = overview.value?.pendingCount ?? 0;
+  if (!count) return "现在没有要删的图";
+  const bytes = formatBytes(overview.value?.pendingBytes ?? 0);
+  return `删除 ${count} 张没人用的图（${bytes}），不能恢复`;
+});
+const askCleanup = () => {
+  cleanupOpen.value = true;
+  void refresh();
+};
+
 const runNow = async () => {
+  cleanupOpen.value = false;
   starting.value = true;
   try {
     await runCleanupNow();

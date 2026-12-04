@@ -73,7 +73,7 @@
             </div>
             <div class="field avatar-field">
               <span class="field-label">头像</span>
-              <AvatarPicker v-model="profileForm.userAvatar" />
+              <AvatarPicker v-model="profileForm.userAvatar" uploadable />
             </div>
             <footer class="form-actions">
               <p v-if="profileError" class="form-error">{{ profileError }}</p>

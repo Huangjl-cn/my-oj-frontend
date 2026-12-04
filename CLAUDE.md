@@ -81,7 +81,7 @@ src/
 │   ├── questionList/        # FavoriteButton (star), AddToListMenu (problem page), ListFormDialog (new / edit list)
 │   ├── note/                # NoteEditor (autosave, conflict bar), ProblemNotes (problem page tab), ObsidianExport + ObsidianIcon
 │   ├── ui/                  # AppIcon + icons.ts, UiInput, UiSelect, UiNumberInput, UiTagInput, UiSwitch, UiSegmented, UiPagination, JsonTree
-│   └── user/                # AuthShell, AvatarPicker, UserAvatar, UserFormDialog, UserIdentity,
+│   └── user/                # AuthShell, AvatarPicker (+ AvatarCropDialog), UserAvatar, UserFormDialog, UserIdentity,
 │                            # SubmitCalendar (props weeks / showStats), DifficultyBars (per-difficulty solved bars)
 ├── composables/
 │   ├── problem/useProblemEditor.ts   # Languages, starter code, local drafts (300ms debounce)
@@ -98,7 +98,7 @@ src/
 ├── layouts/
 │   ├── AppLayout.vue     # Rail + main area + ICP footer
 │   └── UserLayout.vue    # Login / register
-├── services/             # apiId, companion(+Stream, Notes, Trace), codeEditProposal, image, jsonTree, lineDiff, learningStats, note, problemNavigation, questionDraft, questionList, questionReview,
+├── services/             # apiId, companion(+Stream, Notes, Trace), avatarCrop, codeEditProposal, image, jsonTree, lineDiff, learningStats, note, problemNavigation, questionDraft, questionList, questionReview,
 │                         # questionJudgeCase, judgeCaseText, judgeCaseFiles, questionJudgeConfig, questionProgress, questionStarterCode,
 │                         # questionSubmit, questionSubmitPolling, userSummary
 ├── styles/
@@ -129,6 +129,7 @@ generated/               # Auto-generated API client — DO NOT EDIT (npm run ge
 
 Gray canvas with floating white panels (gaps between them, no hairline-glued blocks), black / white / gray only. Color is used only for meaning: difficulty (`--easy` / `--medium` / `--hard`) and verdicts (`--success` / `--danger`). The one decorative exception is the icon rail: each item has its own `--tint-*` color (blue 题库, yellow 题单, violet 笔记, green 提交记录, orange 学习统计, pink 出题, teal 管理, indigo / amber theme toggle; light and dark values in `tokens.css`), set as `--tint` on the button and shown only on hover / keyboard focus (not on the ≤720px bottom bar, so a tap doesn't leave it colored; no scale with reduced motion). A new rail item gets a new tint. Prefer icons with `data-tip` tooltips over text labels where the meaning is obvious; keep text short.
 
+- **Confirm before anything that can't be undone:** deleting (questions, notes, lists, users, images, conversations, the AI Key), 立即清理, replacing code with the template, dropping a parameter that cases use — open `ConfirmDialog` (`tone="danger"`, the message says what goes and that it's gone for good, in one phrase). Things that can be undone or redone in a click (移出题单, removing a judge case — it has an undo toast) don't ask.
 - **Copy:** hints, subtitles, empty states and toasts are one short phrase — say what it is or what to do, not how it works or why (「只有你能看到」, 「还没有笔记」, 「笔记之后改过，已重新对上」). No second sentence explaining mechanics; if something needs explaining, it belongs in docs, not under a title. Page titles that explain themselves get no subtitle.
 
 - **Tokens** live in `src/styles/tokens.css` for light and `:root[data-theme="dark"]`: surfaces `--bg` (canvas), `--panel`, `--fill`, `--fill-strong`; lines `--line`, `--line-strong`; text `--ink`, `--body`, `--muted`, `--faint`; `--primary` is black in light mode and near-white in dark mode (`--on-primary` flips with it); radii `--radius-sm` 8 / `md` 12 / `lg` 18 / `xl` 22 / `pill`; `--shadow-panel`, `--shadow-float`, `--focus-ring`; motion `--motion-fast|standard|layout`, `--ease-out|in-out|drawer`.
@@ -289,7 +290,8 @@ Backend contract: `docs/frontend/images.md` in the backend repo. Images live in 
 - **Showing** (`markdownImages.ts` + `markdownImages.css`, both imported by `MdViewer` and `MdEditor`, so the editor preview gets them too): images are lazy, sent without a referrer, `max-width: 100%`; in dark mode they sit on white (diagrams are often black lines on transparent); a failed image (`error` caught on the root) gets `.img-broken` (dashed box, no white).
 - **External images** (`findExternalImages`): AddQuestionView shows 「N 张外链图片，可能失效」 under the editors (URLs in the tooltip, saving isn't blocked); ManageQuestionView (admins, all questions) shows 「N 张外链图片」 under the title. Code blocks don't count.
 - **Image space**: NotesView's wall header shows 「图片空间 35MB / 200MB」 once something is used (warning color from 80%); admins have no quota.
-- **图片管理** (`/manage/image`, rail 管理 menu): usage tiles (全部 / 在用 / 待清理 / 保留中), cleanup (next scheduled run and how many it will delete, 立即清理 — polls every 2s while running —, the last 30 runs: time, 定时 / 手动 · who, result, deleted, freed, note), 上传限额 for normal users (MB / 张 in the form, bytes on the wire, 0 = uploads off), and 删除图片 by address (confirm).
+- **Avatars** (`AvatarPicker`, `AvatarCropDialog`, `services/avatarCrop.ts`, `constants/userAvatars.ts`): `userAvatar` is a preset key (`avatar_<style>_<nn>`, drawn by DiceBear in the browser) or the user's own upload `/img/pub/avatar/…` (`isUploadedAvatar`); anything else shows the default. The picker's first tab 自定义 holds the uploaded one (kept there after switching to a preset, so it can be picked again) and, with `uploadable` (个人中心 only, not the admin user dialog), a + tile: pick any image the browser can decode → crop dialog (square frame with a round mask, drag / wheel / slider / arrow keys, zoom 1–4×) → drawn to 256×256 WebP (PNG fallback, halving steps for big pictures) → `uploadAvatar` → selected; it takes effect on 保存资料 like a preset. `UserAvatar` falls back to the default when an uploaded avatar fails to load (e.g. deleted by an admin).
+- **图片管理** (`/manage/image`, rail 管理 menu): usage tiles (全部 / 在用 / 待清理 / 保留中), cleanup (next scheduled run and how many it will delete, 立即清理 — confirm with the pending count, then polls every 2s while running —, the last 30 runs: time, 定时 / 手动 · who, result, deleted, freed, note), 上传限额 for normal users (MB / 张 in the form, bytes on the wire, 0 = uploads off), and 删除图片 by address (confirm).
 - **nginx**: `/img/` only accepts addresses in the backend's file-name format (else 404) and fetches them from OSS over the VPC (`http://myoj-img.oss-cn-beijing-internal.aliyuncs.com`, resolved per request via Docker DNS, query strings dropped, OSS's forced-download headers hidden); `/img/check/` first asks `/api/image/auth` (`auth_request`, cookies forwarded) and answers 404 when not allowed. Public images cache for a day, checked ones `private` for 5 minutes.
 
 ### Question Progress Tracking
