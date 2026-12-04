@@ -492,14 +492,19 @@ const sizeOptions = computed(() => [
 
 /** 列表区域（.plist.fit）的高度由页面剩下的空间决定，量它就知道能放几行 */
 const plistRef = ref<HTMLElement | null>(null);
+/** 分页条的高度：第一次加载前它还没出来，量的时候要先替它留出位置，不然出来后又少一行、多取一次 */
+let pagerHeight = 61;
 const measureFitRows = () => {
   const el = plistRef.value;
   if (!el) return fitRows.value;
+  const pager = el.parentElement?.querySelector<HTMLElement>(":scope > .pager");
+  if (pager) pagerHeight = pager.offsetHeight;
   const style = window.getComputedStyle(el);
   const available =
     el.clientHeight -
     parseFloat(style.paddingTop) -
-    parseFloat(style.paddingBottom);
+    parseFloat(style.paddingBottom) -
+    (pager ? 0 : pagerHeight);
   return fitRowCount(available, ROW_HEIGHT, MIN_FIT_ROWS);
 };
 
