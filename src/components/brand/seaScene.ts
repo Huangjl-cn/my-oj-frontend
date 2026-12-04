@@ -73,12 +73,12 @@ export const celestialPosition = (W: number, H: number, textTop = 0) => {
 /** 海平线在屏幕高度的 62% 处；页面上的文字按这个位置排（见 WelcomeView） */
 export const HORIZON = 0.62;
 /** 镜头离平均海面的高度 */
-const CAM = 1;
+export const CAM = 1;
 /** 雾：越远越融进海平线上的那层光 */
-const FOGZ = 140;
+export const FOGZ = 140;
 
 // exp(sin) 让浪尖窄、浪谷宽，像涌浪而不是正弦波
-const WAVES = [
+export const WAVES = [
   { a: 0.25, len: 9.5, dir: 0.22, sp: 1.0, p: 0.0 },
   { a: 0.17, len: 6.1, dir: -0.47, sp: 1.1, p: 1.7 },
   { a: 0.1, len: 3.7, dir: 0.62, sp: 1.25, p: 4.1 },
@@ -93,10 +93,10 @@ const WAVES = [
     w: q.sp * 0.55 * Math.sqrt(4.9 * k),
   };
 });
-const NW = WAVES.length;
+export const NW = WAVES.length;
 const KX = Float32Array.from(WAVES, (q) => q.kx);
 const KZ = Float32Array.from(WAVES, (q) => q.kz);
-const AMAX = 0.85 * WAVES.reduce((sum, q) => sum + q.a, 0);
+export const AMAX = 0.85 * WAVES.reduce((sum, q) => sum + q.a, 0);
 
 // 查表：exp(sin φ - 1) 和它对 φ 的导数，免得每个点都算三角函数
 const TN = 4096;
@@ -111,7 +111,10 @@ for (let k = 0; k < TN; k++) {
 }
 
 /** 海面着色：A 底色；B 背光面（朝海平线、被天光照到）比迎着镜头那面亮多少；C 浪尖提亮 */
-const SHADE = { dark: [0.05, 0.2, 0.12], light: [0.58, 0.27, 0.1] } as const;
+export const SHADE = {
+  dark: [0.05, 0.2, 0.12],
+  light: [0.58, 0.27, 0.1],
+} as const;
 
 // ===== 鸭鸭：逆光的剪影 =====
 // 鸭鸭自己的坐标：朝左（看着文案），身长约 28 个单位；v = 0 是吃水线，往上为负
@@ -182,6 +185,147 @@ export const inDuck = (u: number, v: number) => {
 const SUB = [-0.375, -0.125, 0.125, 0.375];
 /** 鸭鸭在海平线到底边之间的位置 */
 const DUCK_DEPTH = 0.32;
+
+/** 各道浪此刻的相位（w·t + p），对 2π 取余，免得时间长了精度不够 */
+export const wavePhases = (t: number, out: Float32Array) => {
+  for (let i = 0; i < NW; i++) {
+    out[i] = (WAVES[i].w * t + WAVES[i].p) % (2 * Math.PI);
+  }
+  return out;
+};
+
+/** 镜头前某一点（x 左右，z 远近）的浪高，所有浪都算（鸭鸭用） */
+export const waveHeightAt = (x: number, z: number, phases: Float32Array) => {
+  let h = 0;
+  for (let i = 0; i < NW; i++) {
+    const q = WAVES[i];
+    h +=
+      q.a *
+      1.6 *
+      (Math.exp(Math.sin(q.kx * x + q.kz * z + phases[i]) - 1) - 0.466);
+  }
+  return h;
+};
+
+/** 画鸭鸭要的这一帧的情况；单位都是画布上的点 */
+export type DuckFrame = {
+  W: number;
+  H: number;
+  F: number;
+  hy: number;
+  seaH: number;
+  scale: number;
+  cssHeight: number;
+  dark: boolean;
+  t: number;
+  phases: Float32Array;
+};
+
+/**
+ * 鸭鸭：逆光的剪影，身子暗、朝上的边被身后的光勾出亮边，下半截在水里，水下有晃动的倒影。
+ * 每个要涂的点调一次 paint(下标, 亮度, 盖住多少)，由调用方决定怎么叠上去。返回鸭鸭的位置（CSS 像素）。
+ */
+export const paintDuck = (
+  f: DuckFrame,
+  paint: (index: number, lum: number, alpha: number) => void
+): DuckBox => {
+  const { W, H, F, hy, dark, scale, t, phases } = f;
+  const k = Math.min(62, Math.max(34, (f.cssHeight * 0.115) / scale)) / 28;
+  const z = (CAM * F) / (f.seaH * DUCK_DEPTH);
+  const cx = W * 0.745;
+  const surf = (col: number) =>
+    hy + ((CAM - waveHeightAt(((col - W / 2) / F) * z, z, phases)) * F) / z;
+  const back = surf(cx + 8 * k);
+  const front = surf(cx - 8 * k);
+  const mid = surf(cx);
+  const yf = (back + front + 2 * mid) / 4; // 吃水线：身子底下几处浪高的平均
+  const tilt = Math.max(-0.2, Math.min(0.2, Math.atan2(back - front, 16 * k)));
+  const cs = Math.cos(tilt);
+  const sn = Math.sin(tilt);
+
+  // 剪影在每个点上的覆盖比例（4x4 超采样，边缘平滑）
+  const x0 = Math.floor(cx - 16 * k);
+  const x1 = Math.ceil(cx + 15 * k);
+  const y0 = Math.floor(yf - 20 * k);
+  const yA = Math.ceil(yf + 5 * k);
+  const y1 = Math.min(H, Math.ceil(yf + 14 * k));
+  const gw = x1 - x0;
+  const gh = yA - y0;
+  const cov = new Float32Array(gw * gh);
+  for (let gy = 0; gy < gh; gy++) {
+    for (let gx = 0; gx < gw; gx++) {
+      let hits = 0;
+      for (const oy of SUB) {
+        for (const ox of SUB) {
+          const dx = x0 + gx + 0.5 + ox - cx;
+          const dy = y0 + gy + 0.5 + oy - yf;
+          if (inDuck((dx * cs + dy * sn) / k, (-dx * sn + dy * cs) / k)) hits++;
+        }
+      }
+      cov[gy * gw + gx] = hits / 16;
+    }
+  }
+  const at = (gx: number, gy: number) =>
+    gx < 0 || gy < 0 || gx >= gw || gy >= gh ? 0 : cov[gy * gw + gx];
+
+  const [body, rimL, refl] = dark ? [0.06, 0.55, 0.03] : [0.4, 0.95, 0.34];
+  for (let x = Math.max(0, x0); x < Math.min(W, x1); x++) {
+    const sy = surf(x);
+    const gx = x - x0;
+    for (let y = Math.max(0, y0); y < y1; y++) {
+      const i = y * W + x;
+      const gy = y - y0;
+      const above = Math.min(1, Math.max(0, sy - y)); // 这一点在水面以上的比例
+      if (above > 0 && y < yA) {
+        const c = at(gx, gy) * above;
+        if (c > 0) {
+          const rim = Math.max(
+            0,
+            1 -
+              0.45 * at(gx, gy - 1) -
+              0.35 * at(gx, gy - 2) -
+              0.2 * at(gx, gy - 3)
+          );
+          paint(i, body + (rimL - body) * rim, c);
+        }
+      }
+      if (above < 1) {
+        const d = y - sy;
+        const ry = Math.round(sy - d - 1);
+        const rx = Math.round(x + Math.sin(d * 0.9 + t * 3.2) * 0.9);
+        const c =
+          at(rx - x0, ry - y0) * (1 - above) * 0.5 * Math.exp(-d / (5 * k));
+        if (c > 0) paint(i, refl, c);
+      }
+    }
+  }
+
+  // 眼睛：一个小亮点
+  const eu = -7.9;
+  const ev = -11.2;
+  const er = Math.max(0.75, 0.5 * k);
+  const ex = cx + k * (eu * cs - ev * sn);
+  const ey = yf + k * (eu * sn + ev * cs);
+  const eyeL = dark ? 0.7 : 0.95;
+  for (let y = Math.floor(ey - er - 1); y <= Math.ceil(ey + er + 1); y++) {
+    for (let x = Math.floor(ex - er - 1); x <= Math.ceil(ex + er + 1); x++) {
+      if (x < 0 || y < 0 || x >= W || y >= H) continue;
+      const a = smooth(
+        er + 0.6,
+        er - 0.6,
+        Math.hypot(x + 0.5 - ex, y + 0.5 - ey)
+      );
+      if (a > 0) paint(y * W + x, eyeL, a);
+    }
+  }
+
+  return {
+    left: (cx - 16 * k) * scale,
+    top: (yf - 19 * k) * scale,
+    width: 31 * k * scale,
+    height: 22 * k * scale,
+  };
+};
 
 type Star = {
   x: number;
@@ -256,8 +400,7 @@ export class SeaRenderer {
   render(timeSeconds: number): DuckBox {
     const { W, H, lum, dark } = this;
     if (!this.img) return { left: 0, top: 0, width: 0, height: 0 };
-    for (let i = 0; i < NW; i++)
-      this.wt[i] = WAVES[i].w * timeSeconds + WAVES[i].p;
+    wavePhases(timeSeconds, this.wt);
     const m = celestialPosition(W, H, this.textTop);
 
     for (let y = 0; y < this.hy; y++) {
@@ -459,19 +602,6 @@ export class SeaRenderer {
     }
   }
 
-  /** 镜头前某一点（x 左右，z 远近）的浪高，所有浪都算，鸭鸭用 */
-  private waveHeight(x: number, z: number) {
-    let h = 0;
-    for (let i = 0; i < NW; i++) {
-      const q = WAVES[i];
-      h +=
-        q.a *
-        1.6 *
-        (Math.exp(Math.sin(q.kx * x + q.kz * z + this.wt[i]) - 1) - 0.466);
-    }
-    return h;
-  }
-
   private drawSea(m: { x: number; y: number; r: number }) {
     const { W, H, F, hy, lum, dark, zs, wts, fogs, wt } = this;
     // 月亮 / 太阳的方向，用来算水面上的倒影
@@ -571,108 +701,24 @@ export class SeaRenderer {
 
   // ===== 鸭鸭 =====
 
-  /** 逆光的剪影：身子暗、朝上的边被身后的光勾出亮边，下半截在水里，水下有晃动的倒影 */
   private drawDuck(t: number): DuckBox {
-    const { W, H, F, hy, lum, dark, scale } = this;
-    const k = Math.min(62, Math.max(34, (this.cssHeight * 0.115) / scale)) / 28;
-    const z = (CAM * F) / (this.seaH * DUCK_DEPTH);
-    const cx = W * 0.745;
-    const surf = (col: number) =>
-      hy + ((CAM - this.waveHeight(((col - W / 2) / F) * z, z)) * F) / z;
-    const back = surf(cx + 8 * k);
-    const front = surf(cx - 8 * k);
-    const mid = surf(cx);
-    const yf = (back + front + 2 * mid) / 4; // 吃水线：身子底下几处浪高的平均
-    const tilt = Math.max(
-      -0.2,
-      Math.min(0.2, Math.atan2(back - front, 16 * k))
+    const { lum } = this;
+    return paintDuck(
+      {
+        W: this.W,
+        H: this.H,
+        F: this.F,
+        hy: this.hy,
+        seaH: this.seaH,
+        scale: this.scale,
+        cssHeight: this.cssHeight,
+        dark: this.dark,
+        t,
+        phases: this.wt,
+      },
+      (i, L, c) => {
+        lum[i] += (L - lum[i]) * c;
+      }
     );
-    const cs = Math.cos(tilt);
-    const sn = Math.sin(tilt);
-
-    // 剪影在每个点上的覆盖比例（4x4 超采样，边缘平滑）
-    const x0 = Math.floor(cx - 16 * k);
-    const x1 = Math.ceil(cx + 15 * k);
-    const y0 = Math.floor(yf - 20 * k);
-    const yA = Math.ceil(yf + 5 * k);
-    const y1 = Math.min(H, Math.ceil(yf + 14 * k));
-    const gw = x1 - x0;
-    const gh = yA - y0;
-    const cov = new Float32Array(gw * gh);
-    for (let gy = 0; gy < gh; gy++) {
-      for (let gx = 0; gx < gw; gx++) {
-        let hits = 0;
-        for (const oy of SUB) {
-          for (const ox of SUB) {
-            const dx = x0 + gx + 0.5 + ox - cx;
-            const dy = y0 + gy + 0.5 + oy - yf;
-            if (inDuck((dx * cs + dy * sn) / k, (-dx * sn + dy * cs) / k))
-              hits++;
-          }
-        }
-        cov[gy * gw + gx] = hits / 16;
-      }
-    }
-    const at = (gx: number, gy: number) =>
-      gx < 0 || gy < 0 || gx >= gw || gy >= gh ? 0 : cov[gy * gw + gx];
-
-    const [body, rimL, refl] = dark ? [0.06, 0.55, 0.03] : [0.4, 0.95, 0.34];
-    for (let x = Math.max(0, x0); x < Math.min(W, x1); x++) {
-      const sy = surf(x);
-      const gx = x - x0;
-      for (let y = Math.max(0, y0); y < y1; y++) {
-        const i = y * W + x;
-        const gy = y - y0;
-        const above = Math.min(1, Math.max(0, sy - y)); // 这一点在水面以上的比例
-        if (above > 0 && y < yA) {
-          const c = at(gx, gy) * above;
-          if (c > 0) {
-            const rim = Math.max(
-              0,
-              1 -
-                0.45 * at(gx, gy - 1) -
-                0.35 * at(gx, gy - 2) -
-                0.2 * at(gx, gy - 3)
-            );
-            const L = body + (rimL - body) * rim;
-            lum[i] += (L - lum[i]) * c;
-          }
-        }
-        if (above < 1) {
-          const d = y - sy;
-          const ry = Math.round(sy - d - 1);
-          const rx = Math.round(x + Math.sin(d * 0.9 + t * 3.2) * 0.9);
-          const c =
-            at(rx - x0, ry - y0) * (1 - above) * 0.5 * Math.exp(-d / (5 * k));
-          if (c > 0) lum[i] += (refl - lum[i]) * c;
-        }
-      }
-    }
-
-    // 眼睛：一个小亮点
-    const eu = -7.9;
-    const ev = -11.2;
-    const er = Math.max(0.75, 0.5 * k);
-    const ex = cx + k * (eu * cs - ev * sn);
-    const ey = yf + k * (eu * sn + ev * cs);
-    const eyeL = dark ? 0.7 : 0.95;
-    for (let y = Math.floor(ey - er - 1); y <= Math.ceil(ey + er + 1); y++) {
-      for (let x = Math.floor(ex - er - 1); x <= Math.ceil(ex + er + 1); x++) {
-        if (x < 0 || y < 0 || x >= W || y >= H) continue;
-        const a = smooth(
-          er + 0.6,
-          er - 0.6,
-          Math.hypot(x + 0.5 - ex, y + 0.5 - ey)
-        );
-        if (a > 0) lum[y * W + x] += (eyeL - lum[y * W + x]) * a;
-      }
-    }
-
-    return {
-      left: (cx - 16 * k) * scale,
-      top: (yf - 19 * k) * scale,
-      width: 31 * k * scale,
-      height: 22 * k * scale,
-    };
   }
 }

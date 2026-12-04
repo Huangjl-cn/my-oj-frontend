@@ -1,5 +1,7 @@
 <template>
   <div class="sea-scene">
+    <!-- 下层：WebGL 画天空和海；上层：鸭鸭、流星、鸟（不支持 WebGL2 时整幅都画在上层） -->
+    <canvas ref="glRef" class="sea-canvas" aria-hidden="true" />
     <canvas ref="canvasRef" class="sea-canvas" aria-hidden="true" />
     <div
       ref="grainRef"
@@ -37,10 +39,12 @@ import {
   ScenePalette,
   SeaRenderer,
 } from "@/components/brand/seaScene";
+import { SeaRendererGL } from "@/components/brand/seaSceneGL";
 import { useTheme } from "@/composables/useTheme";
 
 /**
- * 介绍页、登录页、注册页背后的那片海（画法见 seaScene.ts）。铺满窗口、在内容下面。
+ * 介绍页、登录页、注册页背后的那片海。铺满窗口、在内容下面。
+ * 优先用 WebGL2 在 GPU 上画（seaSceneGL.ts），不支持时退回 CPU 画法（seaScene.ts），两者长得一样。
  * 24 帧就够；切到别的标签页时停；系统要求减少动态效果时只画一帧。
  */
 const props = defineProps({
@@ -55,6 +59,7 @@ const FRAME_MS = 1000 / 24;
 /** 减少动态效果时画的那一刻 */
 const STILL_TIME = 3;
 
+const glRef = ref<HTMLCanvasElement | null>(null);
 const canvasRef = ref<HTMLCanvasElement | null>(null);
 const grainRef = ref<HTMLElement | null>(null);
 const duckRef = ref<HTMLElement | null>(null);
@@ -102,7 +107,27 @@ const makeGrain = () => {
   return grainUrl;
 };
 
-let renderer: SeaRenderer | null = null;
+type Renderer = Pick<
+  SeaRenderer,
+  "setPalette" | "setTextTop" | "resize" | "render"
+>;
+let renderer: Renderer | null = null;
+let gpu: SeaRendererGL | null = null;
+
+const createRenderer = (): Renderer | null => {
+  if (!glRef.value || !canvasRef.value) return null;
+  try {
+    gpu = new SeaRendererGL(glRef.value, canvasRef.value);
+    return gpu;
+  } catch {
+    glRef.value.style.display = "none";
+  }
+  try {
+    return new SeaRenderer(canvasRef.value);
+  } catch {
+    return null; // 画不了就只剩背景色，页面照常用
+  }
+};
 let raf = 0;
 let last = 0;
 
@@ -168,12 +193,8 @@ onMounted(() => {
   if (grainRef.value) {
     grainRef.value.style.backgroundImage = `url(${makeGrain()})`;
   }
-  if (!canvasRef.value) return;
-  try {
-    renderer = new SeaRenderer(canvasRef.value);
-  } catch {
-    return; // 画不了就只剩背景色，页面照常用
-  }
+  renderer = createRenderer();
+  if (!renderer) return;
   renderer.setPalette(readPalette(isDark.value), isDark.value);
   layout();
   start();
@@ -190,6 +211,8 @@ onBeforeUnmount(() => {
   window.removeEventListener("resize", onResize);
   document.removeEventListener("visibilitychange", start);
   reduceMotion.removeEventListener("change", start);
+  gpu?.dispose();
+  gpu = null;
   renderer = null;
 });
 </script>
