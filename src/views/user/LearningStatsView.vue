@@ -255,7 +255,9 @@
         <div v-else-if="!loading" class="empty-state">
           <CompanionAvatar mood="encouraging" :size="56" />
           <p>还没有通过的题</p>
-          <router-link class="btn sm primary" to="/questions">去题库</router-link>
+          <router-link class="btn sm primary" to="/questions"
+            >去题库</router-link
+          >
         </div>
       </section>
 
