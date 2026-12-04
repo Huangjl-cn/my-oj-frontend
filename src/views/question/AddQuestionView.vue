@@ -321,12 +321,27 @@
       tone="danger"
       @confirm="confirmCreateLeave"
     />
+    <ConfirmDialog
+      v-model:visible="parameterDelete.visible"
+      :title="`删除参数「${parameterDelete.name}」`"
+      :message="`${cases.items.length} 个用例里的这一列也会删掉`"
+      confirm-text="删除"
+      tone="danger"
+      @confirm="confirmDeleteParameter"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import message from "@arco-design/web-vue/es/message";
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  reactive,
+  ref,
+  watch,
+} from "vue";
 import { onBeforeRouteLeave, useRoute, useRouter } from "vue-router";
 import { useStore } from "vuex";
 
@@ -821,10 +836,31 @@ const handleAddParameter = async () => {
   cases.addParameter(type);
 };
 
-const handleDeleteParameter = async (index: number) => {
+// 删参数会把每个用例里的这一列一起删掉：有用例时先确认
+const parameterDelete = reactive({ visible: false, index: -1, name: "" });
+
+const deleteParameter = async (index: number) => {
   if (cases.busy.loadingAll || !(await cases.ensureAllLoaded())) return;
   form.value.judgeCase.inputDefinitions.splice(index, 1);
   cases.removeParameter(index);
+};
+
+const handleDeleteParameter = (index: number) => {
+  if (!cases.items.length) {
+    void deleteParameter(index);
+    return;
+  }
+  const name = form.value.judgeCase.inputDefinitions[index]?.name.trim();
+  Object.assign(parameterDelete, {
+    visible: true,
+    index,
+    name: name || `参数 ${index + 1}`,
+  });
+};
+
+const confirmDeleteParameter = () => {
+  parameterDelete.visible = false;
+  void deleteParameter(parameterDelete.index);
 };
 
 const moveParameter = async (index: number, offset: -1 | 1) => {

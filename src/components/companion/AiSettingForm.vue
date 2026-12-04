@@ -72,7 +72,7 @@
           class="remove-key"
           type="button"
           :disabled="saving"
-          @click="removeKey"
+          @click="removeOpen = true"
         >
           删除 Key
         </button>
@@ -92,6 +92,15 @@
         </button>
       </footer>
     </form>
+
+    <ConfirmDialog
+      v-model:visible="removeOpen"
+      title="删除 Key"
+      message="删除后要重新填写才能用鸭鸭"
+      confirm-text="删除"
+      tone="danger"
+      @confirm="removeKey"
+    />
   </div>
 </template>
 
@@ -99,6 +108,7 @@
 import message from "@arco-design/web-vue/es/message";
 import { computed, defineEmits, defineProps, onMounted, ref } from "vue";
 
+import ConfirmDialog from "@/components/common/ConfirmDialog.vue";
 import AppIcon from "@/components/ui/AppIcon.vue";
 import UiInput from "@/components/ui/UiInput.vue";
 import UiSelect from "@/components/ui/UiSelect.vue";
@@ -196,7 +206,9 @@ const save = async () => {
   }
 };
 
+const removeOpen = ref(false);
 const removeKey = async () => {
+  removeOpen.value = false;
   saving.value = true;
   saveError.value = "";
   try {
