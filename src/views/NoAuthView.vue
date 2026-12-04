@@ -5,7 +5,7 @@
       <h1>这里进不去</h1>
       <p>没有权限，需要的话找管理员开通</p>
       <div class="actions">
-        <router-link class="btn primary sm" to="/">
+        <router-link class="btn primary sm" to="/questions">
           <AppIcon name="book" :size="16" />
           回到题库
         </router-link>

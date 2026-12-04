@@ -115,7 +115,12 @@ onBeforeUnmount(() => {
   font-family: var(--font-sans) !important;
   color: var(--body) !important;
   line-height: 1.8 !important;
+  /* 长链接、长的行内代码可以在任意处断行，不把栏位撑宽 */
+  overflow-wrap: anywhere;
 }
+
+/* 内容不能比所在的栏宽：代码块、表格、公式太宽时各自左右滑动，页面本身不出现横向滚动。
+   题面、题解、笔记、鸭鸭的回答都用这一份，用的地方不要再各自补 overflow */
 
 .markdown-code-block {
   position: relative;
@@ -142,8 +147,10 @@ onBeforeUnmount(() => {
 }
 
 .markdown-body pre {
+  max-width: 100%;
   margin: 0 !important;
   padding: 14px 16px !important;
+  overflow-x: auto;
   background: var(--code-surface) !important;
   border: none !important;
   border-radius: 14px !important;
@@ -301,7 +308,13 @@ onBeforeUnmount(() => {
   overflow-y: hidden;
 }
 
+/* 表格：宽度跟内容走，超过栏宽时这一块左右滑动 */
 .markdown-body table {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-wrap: normal;
   border-collapse: collapse !important;
 }
 

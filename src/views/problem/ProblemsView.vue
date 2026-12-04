@@ -174,7 +174,13 @@
         </div>
       </div>
 
-      <div :class="['plist', { stale: loading && rows.length > 0 }]">
+      <div
+        ref="plistRef"
+        :class="[
+          'plist',
+          { stale: loading && rows.length > 0, fit: fitActive },
+        ]"
+      >
         <template v-if="rows.length > 0">
           <router-link
             v-for="item in rows"
@@ -216,7 +222,7 @@
           </router-link>
         </template>
         <template v-else-if="loading">
-          <div v-for="index in 6" :key="index" class="prow skeleton">
+          <div v-for="index in pageSize" :key="index" class="prow skeleton">
             <i /><i /><i /><i />
           </div>
         </template>
@@ -247,8 +253,11 @@
         class="pager"
         :current="filters.page"
         :total="rowTotal"
-        :page-size="PAGE_SIZE"
+        :page-size="pageSize"
+        :size-options="sizeOptions"
+        :size-value="sizeChoice"
         @change="setFilter({ page: $event }, false)"
+        @size-change="onSizeChange"
       />
     </section>
   </div>
@@ -256,7 +265,14 @@
 
 <script setup lang="ts">
 import message from "@arco-design/web-vue/es/message";
-import { computed, onMounted, ref, watch } from "vue";
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from "vue";
 import { LocationQuery, useRoute, useRouter } from "vue-router";
 
 import CompanionAvatar from "@/components/companion/CompanionAvatar.vue";
@@ -280,13 +296,20 @@ import {
 import { formatCompactNumber, formatRelativeTime } from "@/utils/dateTime";
 import { Difficulty, getDifficulty, getTopicTags } from "@/utils/difficulty";
 import {
+  anchorPage,
+  AUTO_PAGE_SIZE,
+  fitRowCount,
+  pageSizeOption,
+  readPageSizePreference,
+  savePageSizePreference,
+} from "@/utils/pageSize";
+import {
   QuestionControllerService,
   QuestionQueryRequest,
   QuestionTagVO,
   QuestionVO,
 } from "../../../generated";
 
-const PAGE_SIZE = 15;
 const LEVELS: Difficulty[] = ["easy", "medium", "hard"];
 const LEVEL_OPTIONS = [
   { value: "all", label: "全部" },
@@ -430,6 +453,106 @@ const loadTags = async () => {
   }
 };
 
+// ===== 每页几道题：默认「自适应」，按列表区域的高度放满一屏；也可以固定 10 / 15 / 20 =====
+// 选择记在 localStorage，不放进地址栏（是个人的显示偏好）
+const PAGE_SIZE_KEY = "myoj:page-size:problems";
+const FIXED_SIZES = [10, 15, 20];
+/** 不自适应时（窄窗口、手机）的条数 */
+const DEFAULT_PAGE_SIZE = 15;
+/** 一行题目的高度，和 .prow 的 height 一致 */
+const ROW_HEIGHT = 58;
+/** 自适应最少放几行；窗口再矮就照常整页滚动 */
+const MIN_FIT_ROWS = 6;
+
+const sizeChoice = ref(
+  readPageSizePreference(
+    PAGE_SIZE_KEY,
+    [AUTO_PAGE_SIZE, ...FIXED_SIZES.map(String)],
+    AUTO_PAGE_SIZE
+  )
+);
+const narrowQuery = window.matchMedia("(max-width: 900px)");
+const narrow = ref(narrowQuery.matches);
+const fitRows = ref(DEFAULT_PAGE_SIZE);
+const fitActive = computed(
+  () => sizeChoice.value === AUTO_PAGE_SIZE && !narrow.value
+);
+const pageSize = computed(() => {
+  if (sizeChoice.value !== AUTO_PAGE_SIZE) return Number(sizeChoice.value);
+  return fitActive.value ? fitRows.value : DEFAULT_PAGE_SIZE;
+});
+const sizeOptions = computed(() => [
+  {
+    value: AUTO_PAGE_SIZE,
+    label: "自适应",
+    size: fitActive.value ? fitRows.value : DEFAULT_PAGE_SIZE,
+  },
+  ...FIXED_SIZES.map(pageSizeOption),
+]);
+
+/** 列表区域（.plist.fit）的高度由页面剩下的空间决定，量它就知道能放几行 */
+const plistRef = ref<HTMLElement | null>(null);
+/** 分页条的高度：第一次加载前它还没出来，量的时候要先替它留出位置，不然出来后又少一行、多取一次 */
+let pagerHeight = 61;
+const measureFitRows = () => {
+  const el = plistRef.value;
+  if (!el) return fitRows.value;
+  const pager = el.parentElement?.querySelector<HTMLElement>(":scope > .pager");
+  if (pager) pagerHeight = pager.offsetHeight;
+  const style = window.getComputedStyle(el);
+  const available =
+    el.clientHeight -
+    parseFloat(style.paddingTop) -
+    parseFloat(style.paddingBottom) -
+    (pager ? 0 : pagerHeight);
+  return fitRowCount(available, ROW_HEIGHT, MIN_FIT_ROWS);
+};
+
+/** 每页条数变了：翻到原来这一页第一题所在的页，再重新加载 */
+const applyPageSize = (previous: number) => {
+  const next = pageSize.value;
+  if (next === previous) return;
+  const page = anchorPage(filters.value.page, previous, next);
+  if (page !== filters.value.page) setFilter({ page }, false);
+  else void loadRows();
+};
+
+/** 改了布局（选了自适应、窗口变宽变窄）以后，等页面排好再量 */
+const refit = async (previous: number) => {
+  await nextTick();
+  if (fitActive.value) fitRows.value = measureFitRows();
+  applyPageSize(previous);
+};
+
+const onSizeChange = (value: string) => {
+  if (value === sizeChoice.value) return;
+  const previous = pageSize.value;
+  sizeChoice.value = value;
+  savePageSizePreference(PAGE_SIZE_KEY, value);
+  void refit(previous);
+};
+
+const onNarrowChange = (event: MediaQueryListEvent) => {
+  const previous = pageSize.value;
+  narrow.value = event.matches;
+  void refit(previous);
+};
+
+// 窗口高度变了、上面的面板变高变矮了：停下来 200ms 再重新量
+let resizeTimer: number | undefined;
+const resizeObserver =
+  typeof ResizeObserver === "undefined"
+    ? null
+    : new ResizeObserver(() => {
+        if (!fitActive.value) return;
+        window.clearTimeout(resizeTimer);
+        resizeTimer = window.setTimeout(() => {
+          const previous = pageSize.value;
+          fitRows.value = measureFitRows();
+          applyPageSize(previous);
+        }, 200);
+      });
+
 // ===== 题目列表 =====
 const rows = ref<QuestionVO[]>([]);
 const rowTotal = ref(0);
@@ -450,7 +573,7 @@ const buildQuery = (): QuestionQueryRequest => {
   const sortField = SORT_FIELDS[sort];
   return {
     current: page,
-    pageSize: PAGE_SIZE,
+    pageSize: pageSize.value,
     title: q || undefined,
     tags: tag ? [tag] : [],
     difficulty: level === "all" ? undefined : level,
@@ -480,13 +603,13 @@ const loadRows = async () => {
     setProblemListContext({
       query: listQuery,
       page: filters.value.page,
-      pageSize: PAGE_SIZE,
+      pageSize: pageSize.value,
       total: rowTotal.value,
       items: rows.value,
     });
     if (!hasFilters.value) unfilteredTotal.value = rowTotal.value;
     // 翻到了不存在的页（比如筛选后题变少了），回到最后一页
-    const lastPage = Math.max(1, Math.ceil(rowTotal.value / PAGE_SIZE));
+    const lastPage = Math.max(1, Math.ceil(rowTotal.value / pageSize.value));
     if (filters.value.page > lastPage) setFilter({ page: lastPage }, false);
   } catch (error) {
     if (generation !== loadGeneration) return;
@@ -576,10 +699,20 @@ watch(userId, () => {
 });
 
 onMounted(() => {
+  // 先量好能放几行再加载，免得第一次按 15 条取、量完又取一次
+  if (fitActive.value) fitRows.value = measureFitRows();
+  if (plistRef.value) resizeObserver?.observe(plistRef.value);
+  narrowQuery.addEventListener("change", onNarrowChange);
   void loadRows();
   void loadTags();
   void loadProgress();
   void loadResume();
+});
+
+onBeforeUnmount(() => {
+  window.clearTimeout(resizeTimer);
+  resizeObserver?.disconnect();
+  narrowQuery.removeEventListener("change", onNarrowChange);
 });
 </script>
 
@@ -947,6 +1080,15 @@ div.problems-page {
 
 .plist.stale {
   opacity: 0.55;
+}
+
+/* 自适应：列表区域的高度由页面剩下的空间决定，不让题目行把它撑高（contain: size），
+   量出来的高度才不会随放了几行而变；最少放得下 6 行，窗口再矮就整页滚动 */
+.plist.fit {
+  flex: 1 1 0;
+  min-height: calc(58px * 6 + 6px);
+  overflow: hidden;
+  contain: size;
 }
 
 .prow {

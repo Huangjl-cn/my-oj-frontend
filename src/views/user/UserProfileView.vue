@@ -29,7 +29,7 @@
           </header>
           <DifficultyBars :total="total" :solved="solved" />
           <div class="progress-links">
-            <router-link class="btn sm" to="/">
+            <router-link class="btn sm" to="/questions">
               <AppIcon name="book" :size="16" />
               去题库
             </router-link>

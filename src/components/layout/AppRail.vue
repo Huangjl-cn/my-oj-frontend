@@ -4,8 +4,9 @@
       <CompanionAvatar :size="38" />
     </router-link>
 
+    <!-- 题库指向 /questions：首页 / 对没登录的人是介绍页 -->
     <router-link
-      to="/"
+      to="/questions"
       :class="['rail-btn', { on: section === 'problems' }]"
       style="--tint: var(--tint-blue)"
       data-tip="题库"

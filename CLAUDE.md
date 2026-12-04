@@ -14,7 +14,7 @@ npm run test:unit          # Vitest unit tests (tests/unit/*.spec.ts, jsdom, glo
 npm run generate:api       # Regenerate API client from backend OpenAPI spec (requires backend running on :8102)
 ```
 
-- **Unit tests exist** in `tests/unit/`: `questionSubmit.spec.ts` (judge-info adaptation), `questionSubmitPolling.spec.ts` (poller, uses fake timers), `questionJudgeCase.spec.ts` (parameter definitions), `judgeCaseText.spec.ts` (value checks incl. LeetCode-style lists / trees, error positions, one-line input), `judgeCaseFiles.spec.ts` (zip read / write, .in / .out pairing), `useJudgeCases.spec.ts` (loading big cases, save payload, statuses, standard runs), `questionJudgeConfig.spec.ts` (judge config normalization), `questionProgress.spec.ts` (submission → progress state, acceptance rate), `questionStarterCode.spec.ts` (language options + starter code), `questionDraft.spec.ts` (draft management), `useTheme.spec.ts`, `companionStream.spec.ts` (SSE parsing + stream errors), `codeEditProposal.spec.ts` (applying AI code edits, card status, line counts), `useCompanion.spec.ts` (companion state, level suggestions, model / thinking switch, collapsed thinking, services mocked), `petPlacement.spec.ts` (pet position/size clamping + storage parsing), `editorSelection.spec.ts` (selected line range), `useProblemEditor.spec.ts` (language pick, drafts, reset), `problemNavigation.spec.ts` (prev / next across pages), `difficulty.spec.ts`, `dateTime.spec.ts` (relative time, compact numbers), `apiConfig.spec.ts`, `apiId.spec.ts`, `checkAccess.spec.ts`, `userSummary.spec.ts`, `userRole.spec.ts`, `duckPoses.spec.ts` (mascot poses, wing angles, face shapes), `usePetBehavior.spec.ts` (pet states over time, fake timers), `useDuckFlight.spec.ts`, `learningStats.spec.ts` (stats normalization, bar widths, attempt wording, busiest hours, calendar summary, sparkline, verdict segments), `questionList.spec.ts` (list normalization, move up / down, form checks), `useFavorites.spec.ts` (optimistic star, rollback on failure), `note.spec.ts` (Obsidian markdown / file names / URI, snippets, appending with one retry on a conflict, card excerpts, column dealing), `useNoteEditor.spec.ts` (autosave, saving again, conflicts, retry), `companionNotes.spec.ts` (duck's note proposals: normalizing, wording, preview / apply / reject calls), `lineDiff.spec.ts` (line diffs on proposals), `monacoCompletions.spec.ts` (editor keyword / word completions), `questionReview.spec.ts` (review status, filter, approve / reject calls), `companionTrace.spec.ts` (trace normalizing, rows per turn, toggles, search, timeline layout, tool parameter schema), `jsonTree.spec.ts` (collapsible JSON: children, key quoting, one-line previews), `floatingTip.spec.ts` (tooltip placement, flipping, clamping, hover in a clipping panel). Run one file via `npm run test:unit tests/unit/<file>.spec.ts`.
+- **Unit tests exist** in `tests/unit/`: `questionSubmit.spec.ts` (judge-info adaptation), `questionSubmitPolling.spec.ts` (poller, uses fake timers), `questionJudgeCase.spec.ts` (parameter definitions), `judgeCaseText.spec.ts` (value checks incl. LeetCode-style lists / trees, error positions, one-line input), `judgeCaseFiles.spec.ts` (zip read / write, .in / .out pairing), `useJudgeCases.spec.ts` (loading big cases, save payload, statuses, standard runs), `questionJudgeConfig.spec.ts` (judge config normalization), `questionProgress.spec.ts` (submission → progress state, acceptance rate), `questionStarterCode.spec.ts` (language options + starter code, short language names for lists), `pageSize.spec.ts` (rows that fit a height, page to land on after a size change, saved choice), `welcome.spec.ts` (who gets the welcome page), `seaScene.spec.ts` (token colors, brightness → color table, moon kept above the text, render scale, duck shape), `questionDraft.spec.ts` (draft management), `useTheme.spec.ts`, `companionStream.spec.ts` (SSE parsing + stream errors), `codeEditProposal.spec.ts` (applying AI code edits, card status, line counts), `useCompanion.spec.ts` (companion state, level suggestions, model / thinking switch, collapsed thinking, services mocked), `petPlacement.spec.ts` (pet position/size clamping + storage parsing), `editorSelection.spec.ts` (selected line range), `useProblemEditor.spec.ts` (language pick, drafts, reset), `problemNavigation.spec.ts` (prev / next across pages), `difficulty.spec.ts`, `dateTime.spec.ts` (relative time, compact numbers), `apiConfig.spec.ts`, `apiId.spec.ts`, `checkAccess.spec.ts`, `userSummary.spec.ts`, `userRole.spec.ts`, `duckPoses.spec.ts` (mascot poses, wing angles, face shapes), `usePetBehavior.spec.ts` (pet states over time, fake timers), `useDuckFlight.spec.ts`, `learningStats.spec.ts` (stats normalization, bar widths, attempt wording, busiest hours, calendar summary, sparkline, verdict segments), `questionList.spec.ts` (list normalization, move up / down, form checks), `useFavorites.spec.ts` (optimistic star, rollback on failure), `note.spec.ts` (Obsidian markdown / file names / URI, snippets, appending with one retry on a conflict, card excerpts, column dealing), `useNoteEditor.spec.ts` (autosave, saving again, conflicts, retry), `companionNotes.spec.ts` (duck's note proposals: normalizing, wording, preview / apply / reject calls), `lineDiff.spec.ts` (line diffs on proposals), `monacoCompletions.spec.ts` (editor keyword / word completions), `questionReview.spec.ts` (review status, filter, approve / reject calls), `companionTrace.spec.ts` (trace normalizing, rows per turn, toggles, search, timeline layout, tool parameter schema), `jsonTree.spec.ts` (collapsible JSON: children, key quoting, one-line previews), `floatingTip.spec.ts` (tooltip placement, flipping, clamping, hover in a clipping panel). Run one file via `npm run test:unit tests/unit/<file>.spec.ts`.
 - The dev server proxies `/api` to `http://127.0.0.1:8102` (configured in `vite.config.mts`).
 - If the dev server shows stale results, kill `node` processes and restart `npm run serve`.
 - Env values come from `import.meta.env` (e.g. `BASE_URL`); there is no `process.env` in app code.
@@ -28,12 +28,12 @@ npm only: `package-lock.json` is the lockfile (`npm ci` to install). Do not add 
 
 - **Framework:** Vue 3 (Composition API, `<script setup lang="ts">`)
 - **Build:** Vite 6 (`@vitejs/plugin-vue`) + TypeScript ~5.6, type-checked by `vue-tsc`
-- **UI Library:** own components in `src/components/ui/` (`AppIcon`, `UiInput`, `UiSelect` — a custom listbox, not a native `<select>`: the list is teleported to `body` so dialogs and panels don't clip it, arrow keys / Enter / Esc / letter jump work, `size="sm"` is the toolbar pill — `UiNumberInput`, `UiTagInput`, `UiSwitch`, `UiSegmented`, `UiPagination`). Arco Design Vue is only used for `message` toasts (styled by `src/styles/arco.css`); no Arco components are registered
+- **UI Library:** own components in `src/components/ui/` (`AppIcon`, `UiInput`, `UiSelect` — a custom listbox, not a native `<select>`: the list is teleported to `body` so dialogs and panels don't clip it, arrow keys / Enter / Esc / letter jump work, `size="sm"` is the toolbar pill — `UiNumberInput`, `UiTagInput`, `UiSwitch`, `UiSegmented`, `UiPagination` — page buttons centered, optional 每页条数 select on the right via `sizeOptions` / `sizeValue` / `size-change`). Arco Design Vue is only used for `message` toasts (styled by `src/styles/arco.css`); no Arco components are registered
 - **Fonts:** Geist / Geist Mono (`@fontsource-variable/*`, self-hosted); Chinese falls back to system fonts
 - **State:** Vuex 4 (namespaced `user` module)
 - **Router:** Vue Router 4 (`createWebHistory`)
 - **HTTP:** Axios (`withCredentials: true`, interceptors in `src/plugins/axios.ts`)
-- **Editor:** Monaco Editor, assembled on demand in `src/components/editor/monaco.ts` (java, javascript, typescript, python, cpp, go)
+- **Editor:** Monaco Editor, assembled on demand in `src/components/editor/monaco.ts` (java, javascript, typescript, python, cpp, go; features: core commands, find, suggest, snippets, parameter hints, hover, format)
 - **Markdown:** ByteMD (`@bytemd/vue-next`) with plugin-gfm, plugin-highlight and plugin-math (formulas `$...$` / `$$...$$` rendered by KaTeX, `katex/dist/katex.css` imported by `MdViewer` / `MdEditor`); `MdEditor` uses ByteMD's and gfm's `zh_Hans` locales (JSON imports, hence `resolveJsonModule` in tsconfig)
 - **Syntax highlighting:** `highlight.js` (direct dependency) — used by `CodeBlock.vue` and ByteMD's plugin-highlight; colors come from `styles/code.css`
 - **Codegen:** `openapi-typescript-codegen` generates API client from OpenAPI spec into `generated/`
@@ -106,8 +106,9 @@ src/
 │   ├── page.css          # Page skeleton for normal pages: .page, .page-head, .list-panel, .list-row, .field, .tag, .verdict-text
 │   ├── arco.css          # Styles the Arco message toast (the only Arco piece left)
 │   └── monaco.css        # Monaco's suggest / hover / parameter-hint widgets as our floating panels (imported by monaco.ts)
-├── utils/                # dateTime (+ relative time, compact numbers), difficulty, editorSelection, userRole, copyText
+├── utils/                # dateTime (+ relative time, compact numbers), difficulty, editorSelection, userRole, copyText, pageSize
 ├── views/
+│   ├── welcome/WelcomeView.vue    # 介绍页 (/welcome; guests opening / land here)
 │   ├── problem/ProblemsView.vue   # 题库 (/ and /questions)
 │   ├── problem/ProblemView.vue    # 做题页 (/problem/:id)
 │   ├── question/                  # AddQuestionView, ManageQuestionView (also /my/question with scope=mine), QuestionSubmitView
@@ -115,7 +116,7 @@ src/
 │   ├── note/NotesView.vue         # 笔记 (/notes?id=)
 │   ├── user/                      # Login, Register, Profile, UserManage, LearningStats (/stats)
 │   └── NoAuthView.vue
-├── App.vue               # AppLayout, or UserLayout for /user/*
+├── App.vue               # AppLayout, or a bare router-view for routes with meta.layout "bare" (/user/*, /welcome)
 └── main.ts               # Fonts, styles, Arco message CSS, router, store, access guard
 
 generated/               # Auto-generated API client — DO NOT EDIT (npm run generate:api)
@@ -131,6 +132,14 @@ Gray canvas with floating white panels (gaps between them, no hairline-glued blo
 - The bottom of `tokens.css` keeps **legacy aliases** (`--canvas`, `--hairline`, `--surface-soft`, `--surface-dark`, `--font-display`, `--error`, …) that a few companion components still use. New code uses the new names.
 - **Shared classes** (`base.css`): `.panel` (white floating block), `.btn` / `.btn.primary` / `.btn.sm` (pills), `.icon-btn` (36px round, `.on` = pressed), `.num` (tabular numbers), `[data-tip]` tooltips (right by default, `.tip-up` / `.tip-down`; `.tip-end` / `.tip-start` align the tip with the element's right / left edge). They are drawn by `utils/floatingTip.ts` (installed in `main.ts`) in one `position: fixed` layer under `body`, so `overflow: hidden` panels and scrolling strips can't clip them; if the asked side doesn't fit the window the tip flips to the opposite side and is clamped inside. Shown on mouse hover and keyboard focus, never on touch; hidden on pointer down, scroll, resize and Esc.
 - **Normal pages** (`page.css`): `div.page` grid → `.panel.page-head` (h1 + `.count`, `.head-end` actions) → `.panel.list-panel` (`.list-toolbar`, `.list-rows` with `.list-head` + `.list-row` grids whose columns each page defines, `.list-empty`, `.list-pager`). Filters apply as you type (300ms) — no 搜索 buttons. Row actions are icon buttons with `data-tip`. Forms use `.field` / `.field-label` + `Ui*` inputs and `.textarea`.
+- **List rules** (a cell must never paint into its neighbour):
+  - Every `.list-head` / `.list-row` cell has `min-width: 0` (grid items default to `min-width: auto` and refuse to shrink); text cells (`.cell-title`, `.cell-muted`, `.cell-faint`) are one line with an ellipsis, with the full text in `title`.
+  - Rows use `min-height`, never a fixed `height`, unless every cell is guaranteed one line (e.g. 题库's 58px rows, which auto-fit relies on).
+  - Don't give data from the backend (language names, titles, user names) a fixed-px column. Use table mode: `.list-rows.table` + a per-page column class on `.list-rows` (`grid-template-columns` there); `.list-head` / `.list-row` then use `subgrid`, so columns can be `max-content` / `fit-content(…)` and all rows still line up. When hiding a column at a breakpoint, also drop it from the column list, or later cells slide into the empty track.
+  - Lists show the short language name (`getLanguageShortText`: 「JavaScript (Node.js 24)」→「JavaScript」); the full name goes in the tooltip and detail views.
+  - Components inside the problem page's draggable panes respond to their own width with container queries (`container: name / inline-size` + `@container`), not `@media` — the pane width depends on the resizer and the companion column, not the window.
+  - Markdown (`MdViewer`): code blocks and tables scroll inside their own box and long inline text may break; don't add per-use overflow fixes.
+- **Page size:** the backend returns at most 20 rows a page, so options never exceed 20 (`utils/pageSize.ts`). Choices are personal display preferences in `localStorage["myoj:page-size:<list>"]`, not in the URL; after a change, `anchorPage` keeps the first row of the old page visible. 提交记录 default 20 (10 / 20), 题目管理 / 用户管理 default 10 (10 / 20), 做题页「我的提交」 fixed 10, 题库 see below.
 - **Code colors** (`code.css`): `--code-surface`, `--code-ink`, `--sx-keyword|type|string|number|comment|function|tag|deletion`. Code follows the theme (white in light mode). Monaco can't read CSS variables, so `monacoThemes.ts` repeats the same colors; change both together.
 - **Mascot:** 鸭鸭, a duck drawn like the Ollama icon: one stroke width, `currentColor` lines, fill `--mascot-fill` (defaults to `--panel`; set it to the background it sits on), small dot eyes. `CompanionAvatar` takes `mood` (static uses) or `pose` (the pet); body motion only runs with `lively`, so static icons just blink. Parts (head, tuft, wings, feet) rotate around their own boxes (`transform-box: fill-box`); add a pose in `duckPoses.ts`, not in the component.
 - **Theme toggle:** `useTheme` sets `data-theme` + `color-scheme` on `<html>`, `arco-theme="dark"` on `<body>`, persists `localStorage["myoj-theme"]`; `CodeEditor` switches the Monaco theme when it changes.
@@ -157,13 +166,23 @@ Monaco uses ResizeObserver internally; when the editor's container changes size 
 
 ### Layout
 
+`App.vue` renders nothing until the router's first navigation resolves (login check + the guest redirect), so the rail doesn't flash before the welcome page. Routes with `meta.layout: "bare"` (`/user/*`, `/welcome`) render without `AppLayout`; everything else goes inside it. `AppLayout`'s footer has 「关于」 (→ `/welcome`) next to the ICP number.
+
 `AppLayout` is a grid: 68px icon rail + main area (on screens ≤720px the rail becomes a bottom bar — `AppRail` must keep a single root element so `class="app-rail"` falls through). The main area scrolls, except for routes with `meta.fullHeight` (the problem page), which fill the viewport and scroll inside their panels. The router view is keyed by `fullPath`, except routes with `meta.queryState` (the problem list keeps its filters in the query string and must not remount on every filter change).
+
+### 介绍页 (WelcomeView, /welcome) and the sea
+
+Guests opening `/` with no query are redirected (replace) to `/welcome` by the access guard (`shouldShowWelcome` in `access/welcome.ts`); logged-in users and shared filter links (`/?tag=…`) go to 题库. So links meaning "题库" point to `/questions` (rail item, 回到题库 / 去题库 buttons); the rail logo and AuthShell's brand stay `/` (home). The page: full-window sea, one statement in the middle (links to 题库 / 题单 / 笔记, hovering 「鸭鸭」 makes the duck talk), 「开始做题」, corners with brand, theme toggle / 登录 / 题库 ↗, 「MyOJ · Online Judge」 + ICP, and the question count (`listQuestionVoByPage` total, works logged out).
+
+`components/brand/SeaScene.vue` (+ `seaScene.ts`) draws the sea behind `WelcomeView` and `AuthShell` (login / register, loaded async so the form shows first). Canvas 2D: one point per 2+ CSS px (at most ~1000 across), a moving heightfield marched front-to-back per column, Fresnel sky reflection, fog into the horizon glow, moon + stars + shooting star (dark) or sun glow + birds (light), and the duck as a back-lit silhouette floating in the reflection (DOM hover box with a bubble). Colors only from tokens (dark `--bg`→`--ink`, sky `--fill`; light `--ink`→`--panel`, sky `--line`); text over the sea gets a `--halo` text-shadow of the sky color. 24 fps, paused while the tab is hidden, a single still frame with reduced motion. The horizon is at 62% (`HORIZON`); WelcomeView's statement sits on it with `bottom: calc(38% + 64px)`, and the moon / sun is kept above the statement (`avoid` prop).
 
 ### 题库 (ProblemsView)
 
 Top row: title + count and 「继续上次」 (latest local draft via `getLatestQuestionDraft`) or 「随机一题」; progress ring + per-difficulty bars from `useMyProgress` (login prompt when logged out). Below: topic tabs (`GET /question/tags`), search (300ms debounce), difficulty segmented control (`difficulty` param), 「只看还没通过的」 (`unsolvedOnly`, logged in only), sort menu (`sortField` createTime / submitNum / acceptedNum, descend), one row per question linking to `/problem/:id`, pagination. All filters live in the query string (`tag`, `level`, `q`, `page`, `todo`, `sort`). Question IDs are snowflake IDs, so rows don't show them.
 
 Each loaded page is recorded with `setProblemListContext` (sessionStorage); the problem page's prev / next and list drawer follow that list and load the adjacent page with the same filters at page edges.
+
+Page size defaults to 自适应 (also 10 / 15 / 20): `.plist.fit` gets its height from the space left on screen (`flex: 1 1 0` + `contain: size`, so the rows can't push it taller), and rows = that height ÷ 58px, clamped to 6–20. It is measured before the first load (reserving the pager's height while the pager isn't shown yet) and again 200ms after a `ResizeObserver` change; only a changed count reloads. At ≤900px it falls back to 15 rows and normal scrolling.
 
 ### 做题页 (ProblemView, /problem/:id)
 
@@ -212,7 +231,8 @@ Save behavior lives in `useProblemEditor` (do not re-implement elsewhere):
 
 `CodeEditor.vue` exposes `format()` via `defineExpose` and calls the `onFormat` prop callback afterwards (ProblemView turns the format icon into a check for a moment):
 - **Shortcut:** Ctrl+Alt+L, registered via `editor.addCommand` — both button and shortcut go through the same `format()`
-- **Supported languages:** Monaco has built-in formatting providers only for `javascript`/`typescript` (the standalone build never sets the `editorHasDocumentFormattingProvider` context key, so `action.isSupported()` is unreliable — a `FORMATTABLE_LANGUAGES` whitelist is used instead). For other languages, a hint "暂不支持 xxx 格式化" fades in/out over the editor (2.2s, `<Transition>`), and `onFormat` is NOT called
+- **The action comes from `contrib/format/browser/formatActions`, imported in `monaco.ts`.** Monaco is assembled on demand, so an `editor.action.*` that the UI calls only exists if its module is imported there; a missing one fails silently (`getAction` returns null). `format()` shows 「格式化没有加载」 in that case instead of pretending it worked.
+- **Supported languages:** Monaco has built-in formatting providers only for `javascript`/`typescript` (the TypeScript worker registers a range formatter once a JS / TS model exists; the editor then turns on `editorHasDocumentFormattingProvider` by itself). The `FORMATTABLE_LANGUAGES` whitelist decides when to try; for other languages a hint "暂不支持 xxx 格式化" fades in/out over the editor (2.2s, `<Transition>`), and `onFormat` is NOT called. `onFormat` is called only after the action ran.
 - If you add formatting for other languages, update the whitelist or register a real `DocumentFormattingEditProvider`
 
 ### Code Submission & Polling
@@ -301,10 +321,11 @@ Backend contract: `docs/frontend/ai-companion.md` in the backend repo. `generate
 
 `src/access/accessEnum.ts` defines four roles: `NOT_LOGIN`, `USER`, `ADMIN`, `BAN`. The router guard (`src/access/index.ts`) runs `beforeEach`:
 1. If `store.state.user.initialized` is false, dispatches `user/getLoginUser` (auto-login)
-2. Checks `to.meta.access` against the user's role
-3. Redirects unauthenticated users to `/user/login?redirect=...`
-4. Redirects unauthorized users to `/noAuth`
-5. `BAN` role users are blocked like `NOT_LOGIN`
+2. Sends guests opening `/` (no query) to `/welcome` (`shouldShowWelcome`)
+3. Checks `to.meta.access` against the user's role
+4. Redirects unauthenticated users to `/user/login?redirect=...`
+5. Redirects unauthorized users to `/noAuth`
+6. `BAN` role users are blocked like `NOT_LOGIN`
 
 ### Route Lazy Loading
 

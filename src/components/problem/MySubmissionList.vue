@@ -31,11 +31,13 @@
         <span :class="['verdict', presentation(item).tone]">
           {{ presentation(item).label }}
         </span>
-        <span class="lang">{{
-          getLanguageText(item.language, languageOptions)
-        }}</span>
-        <span class="metric num">{{ item.judgeInfo?.time ?? "--" }} ms</span>
-        <span class="metric num">{{
+        <span
+          class="lang"
+          :title="getLanguageText(item.language, languageOptions)"
+          >{{ getLanguageShortText(item.language, languageOptions) }}</span
+        >
+        <span class="metric ms num">{{ item.judgeInfo?.time ?? "--" }} ms</span>
+        <span class="metric mem num">{{
           formatJudgeMemory(item.judgeInfo?.memory)
         }}</span>
         <time class="num">{{ formatSubmissionTime(item.createTime) }}</time>
@@ -63,6 +65,7 @@ import {
   getJudgeResultPresentation,
 } from "@/services/questionSubmit";
 import {
+  getLanguageShortText,
   getLanguageText,
   LanguageOption,
 } from "@/services/questionStarterCode";
@@ -108,7 +111,9 @@ const formatSubmissionTime = (value?: string) => {
 </script>
 
 <style scoped>
+/* 这块放在可以拖宽拖窄的题面面板里，按自己的宽度（容器查询）决定显示几列，不看窗口宽度 */
 .mine {
+  container: mine / inline-size;
   padding: 18px 12px 20px;
 }
 
@@ -145,7 +150,11 @@ h2 {
   text-align: center;
 }
 
+/* 列定义在 .rows 上，每一行用 subgrid 沿用：结果、数字、时间多宽给多宽，语言拿剩下的，放不下就省略 */
 .rows {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content max-content max-content;
+  column-gap: 10px;
   transition: opacity var(--motion-fast) ease;
 }
 
@@ -154,13 +163,13 @@ h2 {
 }
 
 .row {
-  width: 100%;
+  grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: minmax(64px, 1fr) minmax(60px, 0.9fr) 64px 72px 96px;
+  grid-template-columns: subgrid;
   align-items: center;
   gap: 10px;
-  height: 46px;
-  padding: 0 14px;
+  min-height: 46px;
+  padding: 6px 14px;
   border: none;
   border-radius: var(--radius-md);
   background: transparent;
@@ -182,6 +191,14 @@ h2 {
 
 .row:hover + .row {
   box-shadow: none;
+}
+
+/* 格子比内容窄时裁掉、末尾省略号，不画到隔壁格子里 */
+.row > * {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .verdict {
@@ -213,12 +230,23 @@ time {
   padding-top: 12px;
 }
 
-@media (max-width: 1280px) {
-  .row {
-    grid-template-columns: minmax(64px, 1fr) minmax(56px, 0.9fr) 64px 92px;
+/* 窄了先不显示内存，再窄连用时也不显示；藏掉的列要同时从列定义里减掉 */
+@container mine (max-width: 400px) {
+  .rows {
+    grid-template-columns: max-content minmax(0, 1fr) max-content max-content;
   }
 
-  .row .metric:nth-of-type(4) {
+  .mem {
+    display: none;
+  }
+}
+
+@container mine (max-width: 330px) {
+  .rows {
+    grid-template-columns: max-content minmax(0, 1fr) max-content;
+  }
+
+  .ms {
     display: none;
   }
 }

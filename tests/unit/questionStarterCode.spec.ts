@@ -1,5 +1,6 @@
 import {
   buildStarterCodeList,
+  getLanguageShortText,
   getLanguageText,
   normalizeLanguageOptions,
   normalizeStarterCodeList,
@@ -11,6 +12,13 @@ const languages = normalizeLanguageOptions([
   { text: "C++ 17", value: "cpp" },
 ]);
 
+const runtimeLanguages = normalizeLanguageOptions([
+  { text: "JavaScript (Node.js 24)", value: "javascript" },
+  { text: "C++ 17 (GCC 15)", value: "cpp" },
+  { text: "Python 3.14", value: "python" },
+  { text: "（实验）", value: "lab" },
+]);
+
 describe("question starter code adaptation", () => {
   it.each([
     ["java", "Java 25"],
@@ -18,6 +26,17 @@ describe("question starter code adaptation", () => {
     [undefined, "--"],
   ])("resolves language %p to %s", (language, expected) => {
     expect(getLanguageText(language, languages)).toBe(expected);
+  });
+
+  it.each([
+    ["javascript", "JavaScript"],
+    ["cpp", "C++ 17"],
+    ["python", "Python 3.14"],
+    ["lab", "（实验）"],
+    ["rust", "rust"],
+    [undefined, "--"],
+  ])("shortens language %p to %s for lists", (language, expected) => {
+    expect(getLanguageShortText(language, runtimeLanguages)).toBe(expected);
   });
 
   it("keeps display text separate from the backend language value", () => {

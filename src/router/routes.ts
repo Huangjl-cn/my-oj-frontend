@@ -18,6 +18,7 @@ const QuestionListsView = () => import("@/views/list/QuestionListsView.vue");
 const QuestionListView = () => import("@/views/list/QuestionListView.vue");
 const NotesView = () => import("@/views/note/NotesView.vue");
 const UserProfileView = () => import("@/views/user/UserProfileView.vue");
+const WelcomeView = () => import("@/views/welcome/WelcomeView.vue");
 
 export const routes: Array<RouteRecordRaw> = [
   {
@@ -36,8 +37,20 @@ export const routes: Array<RouteRecordRaw> = [
         component: UserRegisterView,
       },
     ],
+    // layout: "bare"：不套 AppLayout（没有左侧图标栏和页脚），页面自己铺满窗口
     meta: {
       hideInMenu: true,
+      layout: "bare",
+    },
+  },
+  {
+    // 介绍页：没登录的人打开首页时会被带到这里（见 access/welcome.ts）
+    path: "/welcome",
+    name: "介绍",
+    component: WelcomeView,
+    meta: {
+      hideInMenu: true,
+      layout: "bare",
     },
   },
   {

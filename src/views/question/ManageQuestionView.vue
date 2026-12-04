@@ -189,7 +189,10 @@
         :current="searchParams.current"
         :total="total"
         :page-size="searchParams.pageSize"
+        :size-options="pageSizeOptions"
+        :size-value="pageSizeValue"
         @change="onPageChange"
+        @size-change="onPageSizeChange"
       />
     </section>
 
@@ -238,6 +241,7 @@ import UiInput from "@/components/ui/UiInput.vue";
 import UiPagination from "@/components/ui/UiPagination.vue";
 import UiSegmented from "@/components/ui/UiSegmented.vue";
 import UserIdentity from "@/components/user/UserIdentity.vue";
+import { usePageSize } from "@/composables/usePageSize";
 import { usePendingReviews } from "@/composables/usePendingReviews";
 import { ApiId, toGeneratedApiId } from "@/services/apiId";
 import {
@@ -251,6 +255,7 @@ import {
 } from "@/services/questionReview";
 import { formatDateTime } from "@/utils/dateTime";
 import { getDifficulty, getTopicTags } from "@/utils/difficulty";
+import { anchorPage } from "@/utils/pageSize";
 import {
   Question,
   QuestionControllerService,
@@ -293,8 +298,15 @@ const REVIEW_FILTERS = [
 const reviewFilter = ref<string>(parseReviewFilter(route.query.review));
 const reviewStatusParam = (filter: string) =>
   filter === "all" ? undefined : REVIEW_STATUS_VALUES[filter as ReviewStatus];
+// 后台表格：默认一页 10 条，可以换成 20 条
+const {
+  options: pageSizeOptions,
+  value: pageSizeValue,
+  pageSize,
+  setPageSize,
+} = usePageSize("myoj:page-size:manage-questions", [10, 20], 10);
 const searchParams = ref({
-  pageSize: 10,
+  pageSize: pageSize.value,
   current: 1,
   title: "",
   reviewStatus: reviewStatusParam(reviewFilter.value),
@@ -393,6 +405,17 @@ watch(reviewFilter, (value) => {
 
 const onPageChange = (page: number) => {
   searchParams.value = { ...searchParams.value, current: page };
+};
+
+/** 换每页条数：翻到原来这一页第一条所在的那一页 */
+const onPageSizeChange = (value: string) => {
+  const previous = setPageSize(value);
+  if (previous == null) return;
+  searchParams.value = {
+    ...searchParams.value,
+    pageSize: pageSize.value,
+    current: anchorPage(searchParams.value.current, previous, pageSize.value),
+  };
 };
 
 const doDelete = (question: QuestionListRecord) => {
