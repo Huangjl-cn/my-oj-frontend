@@ -95,6 +95,28 @@ div.page {
   opacity: 0.55;
 }
 
+/* 表格模式（.list-rows.table）：列写在 .list-rows 上，由各页自己定义；表头和每一行用 subgrid
+   沿用同一组列。列宽因此可以按内容算（max-content / fit-content），所有行照样对齐。
+   隐藏某一列时，要同时把 .list-rows 上的列定义减掉一列 */
+.list-rows.table {
+  display: grid;
+  align-content: start;
+  column-gap: 12px;
+}
+
+.list-rows.table:has(> .list-empty) {
+  align-content: stretch;
+}
+
+.list-rows.table > * {
+  grid-column: 1 / -1;
+}
+
+.list-rows.table > .list-head,
+.list-rows.table > .list-row {
+  grid-template-columns: subgrid;
+}
+
 /* 列名：小号浅色，只在表格类列表里用 */
 .list-head {
   display: grid;
@@ -143,6 +165,13 @@ div.page {
   box-shadow: none;
 }
 
+/* 单元格约定：格子比内容窄时裁掉、末尾省略号，绝不画到隔壁格子里。
+   grid 的子项默认 min-width: auto（不肯比内容窄），要显式清零 */
+.list-head > *,
+.list-row > * {
+  min-width: 0;
+}
+
 /* 行下面展开的内容 */
 .row-extra {
   margin: 4px 0 10px;
@@ -160,20 +189,25 @@ div.page {
 }
 
 .cell-muted {
+  overflow: hidden;
   color: var(--muted);
   white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .cell-faint {
+  overflow: hidden;
   color: var(--faint);
   font-size: 12.5px;
   white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .cell-stat {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  overflow: hidden;
   color: var(--muted);
   font-size: 13px;
   white-space: nowrap;

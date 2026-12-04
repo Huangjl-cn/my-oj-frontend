@@ -201,6 +201,8 @@
       <div
         :class="[
           'list-rows',
+          'table',
+          listCols,
           {
             stale:
               loading &&
@@ -212,7 +214,7 @@
       >
         <!-- 按题目 -->
         <template v-if="viewContext === 'group'">
-          <div v-if="visibleGroups.length" class="list-head cols-group">
+          <div v-if="visibleGroups.length" class="list-head">
             <span>题目</span>
             <span>最近语言</span>
             <span>最快</span>
@@ -228,7 +230,6 @@
               :class="[
                 'list-row',
                 'clickable',
-                'cols-group',
                 { open: isGroupExpanded(group.questionId) },
               ]"
               @click="openQuestionDetail(group)"
@@ -249,9 +250,11 @@
                   >
                 </span>
               </span>
-              <span class="cell-muted">{{
-                getLanguageText(group.latestLanguage)
-              }}</span>
+              <span
+                class="cell-muted"
+                :title="getLanguageText(group.latestLanguage)"
+                >{{ getLanguageShort(group.latestLanguage) }}</span
+              >
               <span class="cell-stat num">
                 <AppIcon name="clock" :size="14" />
                 {{ formatTime(group.bestTime) }}
@@ -298,10 +301,7 @@
 
         <!-- 一条一条的提交 -->
         <template v-else>
-          <div
-            v-if="currentSubmissions.length"
-            :class="['list-head', submissionCols]"
-          >
+          <div v-if="currentSubmissions.length" class="list-head">
             <span>结果</span>
             <span v-if="viewContext === 'all'">题目</span>
             <span>提交者</span>
@@ -313,7 +313,7 @@
           <button
             v-for="submission in currentSubmissions"
             :key="String(submission.id)"
-            :class="['list-row', 'clickable', submissionCols]"
+            class="list-row clickable"
             type="button"
             @click="openSubmissionDetail(submission)"
           >
@@ -324,18 +324,23 @@
               ]"
               >{{ getSubmissionPresentation(submission).label }}</span
             >
-            <span v-if="viewContext === 'all'" class="cell-title">{{
-              getSubmissionTitle(submission)
-            }}</span>
+            <span
+              v-if="viewContext === 'all'"
+              class="cell-title"
+              :title="getSubmissionTitle(submission)"
+              >{{ getSubmissionTitle(submission) }}</span
+            >
             <UserIdentity
               :user="submitterOf(submission)"
               :user-id="submission.userId"
               :size="24"
               compact
             />
-            <span class="cell-muted">{{
-              getLanguageText(submission.language)
-            }}</span>
+            <span
+              class="cell-muted"
+              :title="getLanguageText(submission.language)"
+              >{{ getLanguageShort(submission.language) }}</span
+            >
             <span class="cell-stat num">{{
               formatTime(submission.judgeInfo?.time)
             }}</span>
@@ -382,7 +387,10 @@
         :current="currentPage"
         :total="total"
         :page-size="pageSize"
+        :size-options="pageSizeOptions"
+        :size-value="pageSizeValue"
         @change="onPageChange"
+        @size-change="onPageSizeChange"
       />
     </section>
   </div>
@@ -403,6 +411,7 @@ import UiPagination from "@/components/ui/UiPagination.vue";
 import UiSegmented from "@/components/ui/UiSegmented.vue";
 import UiSelect from "@/components/ui/UiSelect.vue";
 import UserIdentity from "@/components/user/UserIdentity.vue";
+import { usePageSize } from "@/composables/usePageSize";
 import { ApiId, parseRouteApiId, toGeneratedApiId } from "@/services/apiId";
 import {
   formatJudgeMemory,
@@ -412,12 +421,14 @@ import {
   listQuestionSubmissions,
 } from "@/services/questionSubmit";
 import {
+  getLanguageShortText,
   getLanguageText as resolveLanguageText,
   getSupportedLanguageOptions,
   LanguageOption,
 } from "@/services/questionStarterCode";
 import { formatDateTime, formatRelativeTime } from "@/utils/dateTime";
 import { getTopicTags } from "@/utils/difficulty";
+import { anchorPage } from "@/utils/pageSize";
 import {
   QuestionSubmitArchiveQueryRequest,
   QuestionSubmitGroupQueryRequest,
@@ -457,7 +468,13 @@ const rankError = ref("");
 const loading = ref(false);
 const errorMessage = ref("");
 const total = ref(0);
-const pageSize = 10;
+// 提交记录本来就是用来翻的：默认一页 20 条，可以换成 10 条
+const {
+  options: pageSizeOptions,
+  value: pageSizeValue,
+  pageSize,
+  setPageSize,
+} = usePageSize("myoj:page-size:submissions", [10, 20], 20);
 const allPage = ref(1);
 const groupPage = ref(1);
 const detailPage = ref(1);
@@ -502,9 +519,11 @@ const currentPage = computed(() => {
   if (viewContext.value === "detail") return detailPage.value;
   return allPage.value;
 });
-const submissionCols = computed(() =>
-  viewContext.value === "all" ? "cols-all" : "cols-detail"
-);
+/** 列定义写在 .list-rows 上（表格模式），三种列表各一套 */
+const listCols = computed(() => {
+  if (viewContext.value === "group") return "cols-group";
+  return viewContext.value === "all" ? "cols-all" : "cols-detail";
+});
 const currentSubmissions = computed(() =>
   viewContext.value === "detail"
     ? detailSubmissions.value
@@ -553,6 +572,10 @@ const buildSort = (field: SortField, group = false) => ({
 const getLanguageText = (value?: string) =>
   resolveLanguageText(value, languageOptions.value, value || "--");
 
+/** 列表里的短名字（去掉括号里的运行环境），全名放在悬停提示里 */
+const getLanguageShort = (value?: string) =>
+  getLanguageShortText(value, languageOptions.value, value || "--");
+
 const getSubmissionTitle = (submission: QuestionSubmitVO) =>
   submission.questionTitle ||
   submission.questionVO?.title ||
@@ -571,7 +594,7 @@ const loadAll = async () => {
     const questionId = parseIdInput(allFilters.questionQuery);
     const request: QuestionSubmitArchiveQueryRequest = {
       current: allPage.value,
-      pageSize,
+      pageSize: pageSize.value,
       questionId,
       ...buildUserQuery(allFilters.userQuery),
       language: allFilters.language || undefined,
@@ -614,7 +637,7 @@ const loadGroups = async () => {
   try {
     const request: QuestionSubmitGroupQueryRequest = {
       current: groupPage.value,
-      pageSize,
+      pageSize: pageSize.value,
       ...buildUserQuery(""),
       ...buildSort("latest", true),
     };
@@ -644,7 +667,7 @@ const loadDetail = async () => {
   try {
     const request: QuestionSubmitArchiveQueryRequest = {
       current: detailPage.value,
-      pageSize,
+      pageSize: pageSize.value,
       questionId: toGeneratedApiId(questionId),
       ...buildUserQuery(detailFilters.userQuery),
       language: detailFilters.language || undefined,
@@ -817,6 +840,13 @@ const onPageChange = (page: number) => {
   loadCurrentView();
 };
 
+/** 换每页条数：翻到原来这一页第一条所在的那一页 */
+const onPageSizeChange = (value: string) => {
+  const previous = setPageSize(value);
+  if (previous == null) return;
+  onPageChange(anchorPage(currentPage.value, previous, pageSize.value));
+};
+
 onMounted(async () => {
   const routeQuestionId = parseRouteApiId(route.query.questionId);
   if (routeQuestionId != null) {
@@ -841,16 +871,24 @@ onMounted(async () => {
   width: 132px;
 }
 
+/* 表格模式：列写在 .list-rows 上，每一行沿用。结果、数字、时间多宽给多宽，
+   语言最多 9em（再长就省略，全名在悬停提示里），剩下的按 2:1 给题目和提交者 */
 .cols-all {
-  grid-template-columns: 88px minmax(0, 1.2fr) minmax(0, 0.9fr) 80px 72px 80px 84px;
+  grid-template-columns:
+    max-content minmax(10em, 2fr) minmax(7em, 1fr) fit-content(9em)
+    max-content max-content max-content;
 }
 
 .cols-detail {
-  grid-template-columns: 88px minmax(0, 1fr) 90px 80px 90px 96px;
+  grid-template-columns:
+    max-content minmax(7em, 1fr) fit-content(9em) max-content max-content
+    max-content;
 }
 
 .cols-group {
-  grid-template-columns: minmax(0, 1fr) 90px 86px 96px 84px 72px;
+  grid-template-columns:
+    minmax(10em, 1fr) fit-content(9em) max-content max-content max-content
+    max-content;
 }
 
 .title-cell {
@@ -940,27 +978,35 @@ onMounted(async () => {
   font-weight: 700;
 }
 
+/* 藏掉的列要同时从列定义里减掉，不然后面的格子会挪进空出来的列 */
 @media (max-width: 1100px) {
   .cols-all {
-    grid-template-columns: 80px minmax(0, 1fr) minmax(0, 0.8fr) 72px 84px;
+    grid-template-columns:
+      max-content minmax(8em, 2fr) minmax(6em, 1fr) max-content
+      max-content;
   }
 
-  .cols-all > :nth-child(4),
-  .cols-all > :nth-child(6) {
+  .cols-all > .list-head > :nth-child(4),
+  .cols-all > .list-row > :nth-child(4),
+  .cols-all > .list-head > :nth-child(6),
+  .cols-all > .list-row > :nth-child(6) {
     display: none;
   }
 }
 
 @media (max-width: 720px) {
-  .cols-all,
-  .cols-detail,
-  .cols-group {
-    grid-template-columns: minmax(0, 1fr) auto;
+  .cols-all {
+    grid-template-columns: max-content minmax(0, 1fr);
   }
 
-  .cols-all > :not(:first-child):not(:nth-child(2)),
-  .cols-detail > :not(:first-child):not(:last-child),
-  .cols-group > :not(.title-cell):not(.row-actions) {
+  .cols-detail,
+  .cols-group {
+    grid-template-columns: minmax(0, 1fr) max-content;
+  }
+
+  .cols-all > .list-row > :nth-child(n + 3),
+  .cols-detail > .list-row > :not(:first-child):not(:last-child),
+  .cols-group > .list-row > :not(.title-cell):not(.row-actions) {
     display: none;
   }
 

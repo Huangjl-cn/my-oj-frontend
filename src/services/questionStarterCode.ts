@@ -55,6 +55,19 @@ export const getLanguageText = (
   language ||
   emptyText;
 
+/**
+ * 列表里用的短名字：去掉末尾括号里的运行环境。
+ * 「JavaScript (Node.js 24)」→「JavaScript」，「C++ 17 (GCC 15)」→「C++ 17」；全名放在悬停提示和详情里。
+ */
+export const shortLanguageText = (text: string) =>
+  text.replace(/\s*[(（][^()（）]*[)）]\s*$/, "").trim() || text;
+
+export const getLanguageShortText = (
+  language: string | undefined,
+  options: LanguageOption[],
+  emptyText = "--"
+) => shortLanguageText(getLanguageText(language, options, emptyText));
+
 export class StarterCodeServiceError extends Error {
   constructor(message: string, public readonly code?: number) {
     super(message);
