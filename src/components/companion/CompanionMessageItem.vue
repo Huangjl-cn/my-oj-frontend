@@ -339,8 +339,6 @@ const noteState = (index: number, proposal: NoteProposal): NoteCardState => {
 }
 
 .assistant-text :deep(.markdown-body pre) {
-  max-width: 100%;
-  overflow-x: auto !important;
   padding: 12px 14px !important;
   border-radius: 12px !important;
   font-size: 12.5px;
@@ -352,13 +350,9 @@ const noteState = (index: number, proposal: NoteProposal): NoteCardState => {
   font-size: 12.5px !important;
 }
 
-/* 表格：自己一块，超宽时这一块左右滑动 */
+/* 表格超宽时左右滑动由 MdViewer 统一处理，这里只改外观 */
 .assistant-text :deep(.markdown-body table) {
-  display: block;
-  width: max-content;
-  max-width: 100%;
   margin: 10px 0 12px !important;
-  overflow-x: auto;
   border: 1px solid var(--line) !important;
   border-radius: 12px;
   border-collapse: separate !important;

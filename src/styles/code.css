@@ -107,7 +107,9 @@
    ======================================== */
 
 .markdown-code-tabs {
+  max-width: 100%;
   margin: 16px 0;
+  overflow: hidden; /* 里面的代码块自己横向滚动，滚动条也裁在圆角里 */
   background: var(--code-surface);
   border-radius: 14px;
 }
