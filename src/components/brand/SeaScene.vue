@@ -233,9 +233,11 @@ onBeforeUnmount(() => {
   top: 0;
 }
 
+/* 每帧挪一下位置；单独一层，挪动时只合成、不重画整个窗口 */
 .sea-grain {
   position: absolute;
   inset: -80px;
+  will-change: transform;
 }
 
 .sea-duck {
