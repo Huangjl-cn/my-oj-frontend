@@ -629,11 +629,13 @@ const describeDetail = (detailTab: SubmissionTab) => {
   return time ? `${verdict} · ${time}` : verdict;
 };
 
+// 题解和公开提交只要题目 id，用地址栏里的（进页面就有）。不要用 questionId：
+// 它等题目详情回来才有，详情回来之前点这两个会什么都不做，题解一直空白
 const openPublicSubmissions = () => {
-  if (questionId.value == null) return;
+  if (routeId == null) return;
   const target = router.resolve({
     path: "/question_submit",
-    query: { questionId: String(questionId.value), mode: "group" },
+    query: { questionId: String(routeId), mode: "group" },
   });
   window.open(target.href, "_blank", "noopener,noreferrer");
 };
@@ -642,12 +644,12 @@ const openPublicSubmissions = () => {
 const solution = reactive({ text: "", loading: false, error: "" });
 
 const loadSolution = async () => {
-  if (questionId.value == null) return;
+  if (routeId == null) return;
   solution.loading = true;
   solution.error = "";
   try {
     const response = await QuestionControllerService.getQuestionSolution(
-      toGeneratedApiId(questionId.value)
+      toGeneratedApiId(routeId)
     );
     if (response.code === 0) {
       solution.text = response.data?.answer || "";
