@@ -112,7 +112,7 @@ onMounted(() => {
 }
 
 header {
-  height: 54px;
+  height: var(--bar-height);
   flex: none;
   display: flex;
   align-items: center;

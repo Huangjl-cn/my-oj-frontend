@@ -131,6 +131,8 @@ input {
   padding: 0 4px;
   border: none;
   outline: none;
+  /* 外框已经用 :focus-within 显示了焦点，里面的输入框不再画一圈（base.css 给所有 input 的 :focus-visible 加了阴影） */
+  box-shadow: none;
   background: transparent;
   color: var(--ink);
   font: inherit;

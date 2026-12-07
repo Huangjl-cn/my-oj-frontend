@@ -296,7 +296,7 @@ onMounted(load);
   grid-template-columns: repeat(12, minmax(0, 1fr));
   /* 页面比内容高时各行保持自己的高度，不被拉长 */
   align-content: start;
-  gap: 14px;
+  gap: var(--page-gap);
   padding-bottom: 20px;
   transition: opacity var(--motion-fast) ease;
 }
@@ -318,7 +318,7 @@ onMounted(load);
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-auto-rows: minmax(150px, 1fr);
-  gap: 14px;
+  gap: var(--page-gap);
 }
 
 /* 没有收藏卡（还没加载出来）时自建题单占满 */

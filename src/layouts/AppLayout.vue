@@ -93,8 +93,11 @@ const viewKey = (viewRoute: RouteLocationNormalizedLoaded) =>
   color: var(--muted);
 }
 
+/* 铺满一屏的页面：备案号这一行固定高度，面板底边才能和图标栏的头像对齐（tokens.css 的版式线） */
 .full-height .app-foot {
-  padding: 4px 0 6px;
+  height: var(--foot-height);
+  align-items: center;
+  padding: 0;
 }
 
 @media (max-width: 720px) {

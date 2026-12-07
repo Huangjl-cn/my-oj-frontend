@@ -9,18 +9,20 @@ div.page {
   display: grid;
   grid-template-rows: auto 1fr;
   align-content: start;
-  gap: 14px;
-  padding: 16px 20px 0 4px;
+  gap: var(--page-gap);
+  padding: var(--page-top) var(--page-right) 0 0;
   animation: page-enter var(--motion-standard) var(--ease-out);
 }
 
-/* === 标题面板：大标题 + 数量，右边放主要操作 === */
+/* === 标题面板：大标题 + 数量，右边放主要操作。每个页面一样高（--head-height），
+   有一行小字（.head-sub）也不变高 === */
 .page-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 14px 20px;
-  padding: 22px 22px 22px 26px;
+  min-height: var(--head-height);
+  padding: 10px 22px 10px 26px;
 }
 
 .page-head h1 {
@@ -43,9 +45,13 @@ div.page {
 }
 
 .page-head .head-sub {
-  margin: 6px 0 0;
+  margin: 2px 0 0;
+  overflow: hidden;
   color: var(--muted);
   font-size: 13.5px;
+  line-height: 1.5;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .page-head .head-end {
@@ -144,9 +150,11 @@ div.page {
   text-decoration: none;
 }
 
+/* 行之间的分隔线：和文字左右对齐、两头是直的（用 box-shadow 会顺着行的圆角往上翘） */
 .list-row + .list-row,
 .list-row + .row-extra + .list-row {
-  box-shadow: 0 -1px 0 var(--line);
+  background: linear-gradient(var(--line), var(--line)) center top /
+    calc(100% - 28px) 1px no-repeat;
 }
 
 .list-row.clickable {
@@ -157,12 +165,11 @@ div.page {
 .list-row.clickable:focus-visible,
 .list-row.open {
   background: var(--fill);
-  box-shadow: none;
 }
 
 .list-row.clickable:hover + .list-row,
 .list-row.open + .row-extra + .list-row {
-  box-shadow: none;
+  background: transparent;
 }
 
 /* 单元格约定：格子比内容窄时裁掉、末尾省略号，绝不画到隔壁格子里。

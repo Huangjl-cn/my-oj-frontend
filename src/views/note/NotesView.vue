@@ -218,7 +218,8 @@ const MdViewer = defineAsyncComponent(
 /** 卡片墙每列至少这么宽 */
 const MIN_COLUMN_WIDTH = 270;
 const MAX_COLUMNS = 4;
-const COLUMN_GAP = 14;
+/** 卡片之间的空隙，和 tokens.css 的 --page-gap 一样 */
+const COLUMN_GAP = 12;
 /** 筛选里列几个标签 */
 const TAG_FILTERS = 5;
 
@@ -412,30 +413,35 @@ onMounted(() => {
 .notes-wall-page {
   height: 100%;
   overflow-y: auto;
-  padding: 12px 12px 24px 0;
+  padding: var(--page-top) var(--page-right) 24px 0;
   animation: page-enter var(--motion-standard) var(--ease-out);
 }
 
+/* 和其他页面的标题面板一样高、一样的标题（page.css 的 .page-head） */
 .wall-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px 12px;
-  margin-bottom: 14px;
-  padding: 14px 18px 14px 22px;
+  min-height: var(--head-height);
+  margin-bottom: var(--page-gap);
+  padding: 10px 22px 10px 26px;
 }
 
 .wall-head h1 {
   margin: 0;
   color: var(--ink);
-  font-size: 24px;
+  font-size: 30px;
   font-weight: 800;
-  letter-spacing: -0.02em;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
 }
 
 .wall-head .count {
+  margin-right: 8px;
   color: var(--faint);
-  font-size: 13px;
+  font-size: 16px;
+  font-weight: 500;
 }
 
 .filters {
@@ -502,7 +508,7 @@ onMounted(() => {
   display: grid;
   grid-template-columns: repeat(var(--columns, 4), minmax(0, 1fr));
   align-items: start;
-  gap: 14px;
+  gap: var(--page-gap);
   transition: opacity var(--motion-fast) ease;
 }
 
@@ -512,7 +518,7 @@ onMounted(() => {
 
 .wall-column {
   display: grid;
-  gap: 14px;
+  gap: var(--page-gap);
 }
 
 .note-card {
@@ -674,8 +680,8 @@ onMounted(() => {
   height: 100%;
   display: grid;
   grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
-  gap: 14px;
-  padding: 12px 12px 6px 0;
+  gap: var(--page-gap);
+  padding: var(--page-top) var(--page-right) var(--page-bottom) 0;
   animation: page-enter var(--motion-standard) var(--ease-out);
 }
 
@@ -687,10 +693,12 @@ onMounted(() => {
   padding: 18px 12px 12px;
 }
 
+/* 和右边笔记标题那一行（40px）一样高，两边的标题在一条线上 */
 .list-head {
   display: flex;
   align-items: center;
   gap: 6px;
+  min-height: 40px;
   padding: 0 8px 0 2px;
 }
 

@@ -281,18 +281,26 @@ const confirmLogout = async () => {
 </script>
 
 <style scoped>
+/* 上下边距照着 tokens.css 的版式线算：鸭子和做题页的工具栏居中对齐（工具栏在面板 1px 的边框里面），
+   最下面的头像和做题页、笔记页面板的底边对齐 */
 .rail {
+  --logo-size: 44px;
+  /* 头像 32px，放在 42px 的按钮里，下面空 5px */
+  --avatar-inset: 5px;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  padding: 16px 0;
+  padding: calc(
+      var(--page-top) + 1px + (var(--bar-height) - var(--logo-size)) / 2
+    )
+    0 calc(var(--foot-height) + var(--page-bottom) - var(--avatar-inset));
   height: 100%;
 }
 
 .rail-logo {
-  width: 44px;
-  height: 44px;
+  width: var(--logo-size);
+  height: var(--logo-size);
   display: grid;
   place-items: center;
   margin-bottom: 16px;

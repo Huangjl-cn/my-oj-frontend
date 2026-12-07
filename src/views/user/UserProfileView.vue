@@ -280,7 +280,7 @@ const savePassword = async () => {
   display: grid;
   grid-template-columns: 320px minmax(0, 1fr);
   align-items: start;
-  gap: 14px;
+  gap: var(--page-gap);
 }
 
 /* 左边头像和进度：右边比较长，往下滚时左边留在原处 */
@@ -288,7 +288,7 @@ const savePassword = async () => {
   position: sticky;
   top: 16px;
   display: grid;
-  gap: 14px;
+  gap: var(--page-gap);
 }
 
 .identity {
@@ -385,7 +385,7 @@ const savePassword = async () => {
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
   align-items: start;
-  gap: 14px;
+  gap: var(--page-gap);
 }
 
 .profile-card {
