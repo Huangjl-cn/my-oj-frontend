@@ -26,8 +26,15 @@ describe("question lists", () => {
       // 通过数不会比题目数多
       solvedCount: 5,
       editable: true,
+      owner: null,
     });
     expect(normalizeListCard({ id: 1, type: "weird" })?.type).toBe("custom");
+  });
+
+  it("keeps the author of a list a friend shared", () => {
+    expect(
+      normalizeListCard({ id: 7, ownerId: 2, ownerName: "小明" })?.owner
+    ).toEqual({ id: "2", name: "小明", avatar: "" });
   });
 
   it("keeps the order of the questions in a list", () => {

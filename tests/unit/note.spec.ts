@@ -31,6 +31,8 @@ const note = (patch: Partial<Note> = {}): Note => ({
   version: 3,
   createTime: "2026-11-20T08:00:00.000+08:00",
   updateTime: "2026-11-27T09:30:00.000+08:00",
+  readOnly: false,
+  owner: null,
   ...patch,
 });
 
@@ -47,7 +49,20 @@ describe("notes", () => {
       version: 0,
       createTime: "",
       updateTime: "",
+      readOnly: false,
+      owner: null,
     });
+  });
+
+  it("marks a friend's note read-only with its author", () => {
+    const shared = normalizeNote({
+      id: 5,
+      readOnly: true,
+      ownerId: 2,
+      ownerName: "小明",
+    });
+    expect(shared?.readOnly).toBe(true);
+    expect(shared?.owner).toEqual({ id: "2", name: "小明", avatar: "" });
   });
 
   it("makes a plain snippet like the backend does", () => {

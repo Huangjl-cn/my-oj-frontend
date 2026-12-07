@@ -75,6 +75,10 @@
               {{ item.questionTitle }}
             </span>
             <span v-else class="chip">自由笔记</span>
+            <span v-if="item.owner" class="chip">
+              <AppIcon name="user" :size="12" />
+              {{ item.owner.name }}
+            </span>
             <span class="time">{{ relativeTime(item.updateTime) }}</span>
           </footer>
         </article>
@@ -146,6 +150,10 @@
               <AppIcon name="book" :size="12" />
               {{ item.questionTitle }}
             </span>
+            <span v-if="item.owner" class="item-question">
+              <AppIcon name="user" :size="12" />
+              {{ item.owner.name }}
+            </span>
             <span class="item-time">{{ relativeTime(item.updateTime) }}</span>
           </span>
         </button>
@@ -201,6 +209,7 @@ import {
   distributeColumns,
   loadNoteOverview,
   loadNotes,
+  loadSharedNotes,
   Note,
   NoteOverview,
   NoteSummary,
@@ -234,8 +243,10 @@ const error = ref("");
 const keyword = ref("");
 const creating = ref(false);
 const overview = ref<NoteOverview>({ total: 0, linked: 0, free: 0, tags: [] });
-/** all / linked / free / tag:标签 */
+/** all / linked / free / tag:标签 / shared（好友分享给我的） */
 const filter = ref("all");
+/** 好友分享给我的有几篇：有才显示这个筛选 */
+const sharedCount = ref(0);
 
 /** 选中的笔记记在 ?id= 里（路由按 query 保持页面，不会整页重来） */
 const selectedId = computed(() =>
@@ -251,6 +262,9 @@ const filterOptions = computed(() => [
     label: item.tag,
     count: item.count,
   })),
+  ...(sharedCount.value || filter.value === "shared"
+    ? [{ key: "shared", label: "好友分享", count: sharedCount.value }]
+    : []),
 ]);
 
 const select = (id: string) => {
@@ -271,6 +285,21 @@ const fetchPage = async (next: number) => {
   error.value = "";
   const scope = filter.value;
   try {
+    // 好友分享的一次取全（最多 200 篇），在这里按关键词筛
+    if (scope === "shared") {
+      const shared = await loadSharedNotes();
+      if (current !== generation) return;
+      sharedCount.value = shared.length;
+      const word = keyword.value.trim().toLowerCase();
+      items.value = word
+        ? shared.filter((item) =>
+            `${item.title} ${item.snippet}`.toLowerCase().includes(word)
+          )
+        : shared;
+      total.value = items.value.length;
+      page.value = 1;
+      return;
+    }
     const result = await loadNotes({
       page: next,
       keyword: keyword.value,
@@ -298,6 +327,11 @@ const loadOverview = async () => {
   } catch {
     // 只影响筛选上的数字
   }
+  try {
+    sharedCount.value = (await loadSharedNotes()).length;
+  } catch {
+    // 只影响「好友分享」这个筛选
+  }
 };
 
 // 搜索：停止输入 300ms 后再查；换筛选马上查
@@ -313,6 +347,7 @@ const create = async () => {
   try {
     const note = await createNote({});
     keyword.value = "";
+    if (filter.value === "shared") filter.value = "all";
     items.value = [
       toNoteSummary(note),
       ...items.value.filter((item) => item.id !== note.id),

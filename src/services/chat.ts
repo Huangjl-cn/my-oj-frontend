@@ -6,6 +6,7 @@ import {
   ConversationVO,
 } from "../../generated";
 import { ApiId, toGeneratedApiId } from "@/services/apiId";
+import { cardPreview, ChatCard, normalizeChatCard } from "@/services/chatCards";
 
 /**
  * 一对一聊天（后端 /chat/*，说明见后端仓库 docs/frontend/chat.md）：类型、整理后端数据、聊天窗口里的
@@ -37,8 +38,10 @@ export type ChatMessage = {
   id: string;
   conversationId: string;
   senderId: string;
-  type: "text" | "system";
+  /** card：分享的卡片，content 是附言 */
+  type: "text" | "system" | "card";
   content: string;
+  card: ChatCard | null;
   recalled: boolean;
   clientId: string;
   createTime: string;
@@ -94,12 +97,21 @@ export const normalizeChatUser = (raw?: ChatUserVO | null): ChatUser | null =>
         userRole: text(raw.userRole),
       };
 
+const messageType = (raw: ChatMessageVO): ChatMessage["type"] => {
+  if (raw.type === "system") return "system";
+  return raw.type === "card" ? "card" : "text";
+};
+
 export const normalizeMessage = (raw: ChatMessageVO): ChatMessage => ({
   id: text(raw.id),
   conversationId: text(raw.conversationId),
   senderId: text(raw.senderId),
-  type: raw.type === "system" ? "system" : "text",
+  type: messageType(raw),
   content: text(raw.content),
+  card:
+    raw.type === "card" && !raw.recalled
+      ? normalizeChatCard(raw.card, raw.cardType)
+      : null,
   recalled: Boolean(raw.recalled),
   clientId: text(raw.clientId),
   createTime: text(raw.createTime),
@@ -167,6 +179,8 @@ export const messagePreview = (
       ? "你撤回了一条消息"
       : "对方撤回了一条消息";
   }
+  if (message.type === "card")
+    return cardPreview(message.card, message.content);
   return message.content
     .replace(/```[\s\S]*?(```|$)/g, " [代码] ")
     .replace(/\s+/g, " ")
@@ -283,8 +297,8 @@ export const buildTimeline = (
       grouped:
         !breakGroup &&
         previous !== null &&
-        previous.type === "text" &&
-        message.type === "text" &&
+        previous.type !== "system" &&
+        message.type !== "system" &&
         !previous.recalled &&
         previous.senderId === message.senderId,
     });
@@ -303,7 +317,7 @@ export const firstUnreadId = (
     (message) =>
       message.id &&
       message.senderId !== myId &&
-      message.type === "text" &&
+      message.type !== "system" &&
       isAfter(message.id, lastReadId || "0")
   )?.id ?? "";
 
@@ -352,7 +366,7 @@ export const canRecall = (
   Boolean(message.id) &&
   !message.status &&
   !message.recalled &&
-  message.type === "text" &&
+  message.type !== "system" &&
   message.senderId === myId &&
   now - (Date.parse(message.createTime) || 0) < RECALL_WINDOW_MS;
 

@@ -20,6 +20,15 @@
     </button>
   </div>
   <form v-else class="composer" @submit.prevent="submit">
+    <button
+      class="icon-btn attach"
+      type="button"
+      data-tip="发题目、笔记、题单…"
+      aria-label="发题目、笔记、题单"
+      @click="emit('attach')"
+    >
+      <AppIcon name="plus" :size="18" />
+    </button>
     <textarea
       ref="input"
       v-model="text"
@@ -73,6 +82,7 @@ const emit = defineEmits<{
   (event: "send", text: string): void;
   (event: "add-friend"): void;
   (event: "unblock"): void;
+  (event: "attach"): void;
 }>();
 
 const chat = useChat();
@@ -152,7 +162,7 @@ defineExpose({ fill, focus });
   align-items: flex-end;
   gap: 8px;
   margin: 0 18px 18px;
-  padding: 8px 8px 8px 14px;
+  padding: 8px;
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   background: var(--panel);
@@ -192,8 +202,13 @@ defineExpose({ fill, focus });
   font-size: 12px;
 }
 
-.send {
+.send,
+.attach {
   flex: none;
+}
+
+.attach {
+  color: var(--muted);
 }
 
 .composer.locked {

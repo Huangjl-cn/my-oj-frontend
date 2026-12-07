@@ -99,6 +99,8 @@ export const ICONS = {
     '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/><path d="m16 10-2 2 2 2"/>',
   "panel-left-open":
     '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/><path d="m14 10 2 2-2 2"/>',
+  share:
+    '<path d="M12 3v12M7.5 7.5 12 3l4.5 4.5"/><path d="M5 12v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>',
 } as const;
 
 export type AppIconName = keyof typeof ICONS;

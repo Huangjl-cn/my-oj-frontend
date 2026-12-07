@@ -24,6 +24,16 @@
           />
           {{ conversation.requestSent ? "已申请" : "加好友" }}
         </button>
+        <button
+          :class="['icon-btn', { on: sharedOpen }]"
+          type="button"
+          data-tip="分享过的"
+          aria-label="分享过的"
+          :aria-pressed="sharedOpen"
+          @click="toggleShared"
+        >
+          <AppIcon name="files" :size="18" />
+        </button>
         <div ref="menuRoot" class="menu-wrap">
           <button
             :class="['icon-btn', { on: menuOpen }]"
@@ -123,6 +133,7 @@
       :my-avatar="myAvatar"
       :my-name="myName"
       @reedit="(text) => composer?.fill(text)"
+      @open-card="openCard"
     />
     <ChatComposer
       ref="composer"
@@ -130,6 +141,44 @@
       @send="send"
       @add-friend="addFriend"
       @unblock="unblock"
+      @attach="picking = true"
+    />
+
+    <!-- 右边：看笔记、提交、题解，或「分享过的」 -->
+    <Transition name="side">
+      <div v-if="viewing || sharedOpen" class="side">
+        <CardViewer
+          v-if="viewing"
+          :key="`${viewing.type}:${viewing.id}`"
+          :card="viewing"
+          :from-list="sharedOpen"
+          @close="viewing = null"
+        />
+        <SharedPanel
+          v-else
+          :conversation="conversation"
+          :me="me"
+          @close="sharedOpen = false"
+          @open-card="openCard"
+        />
+      </div>
+    </Transition>
+
+    <CardPicker
+      v-model:visible="picking"
+      :state="conversation.state"
+      :me="me"
+      :sending="sharingCard"
+      @pick="sendPicked"
+    />
+    <ConfirmDialog
+      :visible="spoiler !== null"
+      title="看题解"
+      message="看了就知道答案了"
+      icon="bulb"
+      confirm-text="看"
+      @update:visible="(value) => !value && (spoiler = null)"
+      @confirm="showSpoiler"
     />
 
     <ConfirmDialog
@@ -163,9 +212,13 @@
 <script setup lang="ts">
 import message from "@arco-design/web-vue/es/message";
 import { computed, defineEmits, defineProps, PropType, ref } from "vue";
+import { useRouter } from "vue-router";
 
+import CardPicker from "@/components/chat/CardPicker.vue";
+import CardViewer from "@/components/chat/CardViewer.vue";
 import ChatComposer from "@/components/chat/ChatComposer.vue";
 import ChatMessages from "@/components/chat/ChatMessages.vue";
+import SharedPanel from "@/components/chat/SharedPanel.vue";
 import ConfirmDialog from "@/components/common/ConfirmDialog.vue";
 import AppIcon from "@/components/ui/AppIcon.vue";
 import UiInput from "@/components/ui/UiInput.vue";
@@ -174,6 +227,13 @@ import { useChat } from "@/composables/useChat";
 import { useDismissable } from "@/composables/useDismissable";
 import { useFriends } from "@/composables/useFriends";
 import { Conversation, conversationName } from "@/services/chat";
+import {
+  CardType,
+  cardRefusal,
+  ChatCard,
+  findCardLink,
+} from "@/services/chatCards";
+import { shareTo } from "@/services/share";
 
 const props = defineProps({
   conversation: { type: Object as PropType<Conversation>, required: true },
@@ -216,7 +276,85 @@ const canAddFriend = computed(
 
 const refresh = () => chat.refreshConversation(props.conversation.id);
 
-const send = (text: string) => void chat.send(props.conversation.id, text);
+// ===== 发卡片：「+」挑的，或者一条只有一个站内链接的消息 =====
+
+const router = useRouter();
+const picking = ref(false);
+const sharingCard = ref(false);
+
+/** 发一张卡片给对方；成功返回 true，失败时提示原因 */
+const sendCard = async (
+  type: CardType,
+  id: string | null,
+  caption = "",
+  quiet = false
+) => {
+  if (!peerId.value) return false;
+  sharingCard.value = true;
+  try {
+    const [result] = await shareTo({
+      type,
+      id,
+      userIds: [peerId.value],
+      message: caption,
+    });
+    if (result?.success && result.message) {
+      chat.receive(result.message);
+      return true;
+    }
+    if (!quiet) message.error(result?.error || "发送失败");
+  } catch (error) {
+    if (!quiet) {
+      message.error(error instanceof Error ? error.message : "发送失败");
+    }
+  } finally {
+    sharingCard.value = false;
+  }
+  return false;
+};
+
+const sendPicked = async (value: { type: CardType; id: string | null }) => {
+  if (await sendCard(value.type, value.id)) picking.value = false;
+};
+
+const send = async (text: string) => {
+  const link = findCardLink(text, window.location.origin);
+  // 发不成卡片（别人的笔记、对方还不能收……）就照常发文字，不丢这条消息
+  if (
+    link &&
+    !cardRefusal(link.type, props.conversation.state) &&
+    (await sendCard(link.type, link.id, link.caption, true))
+  ) {
+    return;
+  }
+  void chat.send(props.conversation.id, text);
+};
+
+// ===== 点开卡片：题目、题单去原来的页面；笔记、提交、题解在右边看 =====
+
+const viewing = ref<ChatCard | null>(null);
+const sharedOpen = ref(false);
+const spoiler = ref<ChatCard | null>(null);
+
+const toggleShared = () => {
+  viewing.value = null;
+  sharedOpen.value = !sharedOpen.value;
+};
+
+const openCard = (card: ChatCard) => {
+  if (!card.available) return;
+  if (card.type === "question") void router.push(`/problem/${card.id}`);
+  else if (card.type === "list") void router.push(`/lists/${card.id}`);
+  else if (card.type === "solution") spoiler.value = card;
+  else if (card.type === "note" || card.type === "submission") {
+    viewing.value = card;
+  }
+};
+
+const showSpoiler = () => {
+  viewing.value = spoiler.value;
+  spoiler.value = null;
+};
 
 const adding = ref(false);
 const addFriend = async () => {
@@ -315,10 +453,43 @@ const confirm = async () => {
 
 <style scoped>
 .chat-panel {
+  position: relative;
   height: 100%;
   min-height: 0;
   display: flex;
   flex-direction: column;
+}
+
+/* 盖在聊天右边，宽的屏幕上留出左边的聊天 */
+.side {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+  width: min(520px, 100%);
+  border-left: 1px solid var(--line);
+  background: var(--panel);
+  box-shadow: var(--shadow-float);
+}
+
+.side-enter-active,
+.side-leave-active {
+  transition: transform var(--motion-standard) var(--ease-drawer),
+    opacity var(--motion-standard) ease;
+}
+
+.side-enter-from,
+.side-leave-to {
+  transform: translateX(24px);
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .side-enter-active,
+  .side-leave-active {
+    transition: none;
+  }
 }
 
 /* 和左边列表的标题行一样：面板内 18px 开始、40px 高 */

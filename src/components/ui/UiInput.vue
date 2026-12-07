@@ -9,6 +9,7 @@
       :disabled="disabled"
       :readonly="readonly"
       :autocomplete="autocomplete"
+      :maxlength="maxlength"
       :aria-label="ariaLabel || placeholder"
       @input="onInput"
       @keydown.enter="emit('enter')"
@@ -40,6 +41,7 @@ defineProps({
   disabled: { type: Boolean, default: false },
   readonly: { type: Boolean, default: false },
   autocomplete: { type: String, default: undefined },
+  maxlength: { type: Number, default: undefined },
   ariaLabel: { type: String, default: undefined },
 });
 

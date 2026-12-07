@@ -3,6 +3,7 @@
 /* tslint:disable */
 /* eslint-disable */
 import type { BaseResponseBoolean } from '../models/BaseResponseBoolean';
+import type { BaseResponseListNoteSummaryVO } from '../models/BaseResponseListNoteSummaryVO';
 import type { BaseResponseNoteOverviewVO } from '../models/BaseResponseNoteOverviewVO';
 import type { BaseResponseNoteVO } from '../models/BaseResponseNoteVO';
 import type { BaseResponsePageNoteSummaryVO } from '../models/BaseResponsePageNoteSummaryVO';
@@ -78,6 +79,17 @@ requestBody: NoteAddRequest,
             url: '/note/add',
             body: requestBody,
             mediaType: 'application/json',
+        });
+    }
+
+    /**
+     * @returns BaseResponseListNoteSummaryVO OK
+     * @throws ApiError
+     */
+    public static listSharedNotes(): CancelablePromise<BaseResponseListNoteSummaryVO> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/note/shared',
         });
     }
 

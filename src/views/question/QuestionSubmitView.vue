@@ -95,6 +95,16 @@
             formatDateTime(selectedSubmission.createTime)
           }}</time>
         </span>
+        <button
+          v-if="loggedIn && isFinished(selectedSubmission)"
+          class="icon-btn share tip-down tip-end"
+          type="button"
+          data-tip="发给好友"
+          aria-label="发给好友"
+          @click="shareSubmission(selectedSubmission)"
+        >
+          <AppIcon name="share" :size="17" />
+        </button>
       </header>
       <div class="metrics">
         <div>
@@ -429,6 +439,7 @@ import UiSegmented from "@/components/ui/UiSegmented.vue";
 import UiSelect from "@/components/ui/UiSelect.vue";
 import UserIdentity from "@/components/user/UserIdentity.vue";
 import { usePageSize } from "@/composables/usePageSize";
+import { openShare } from "@/composables/useShare";
 import { ApiId, parseRouteApiId, toGeneratedApiId } from "@/services/apiId";
 import {
   formatJudgeMemory,
@@ -597,6 +608,19 @@ const getSubmissionTitle = (submission: QuestionSubmitVO) =>
   submission.questionTitle ||
   submission.questionVO?.title ||
   `题目 #${submission.questionId ?? "--"}`;
+
+/** 判完了（通过、没通过、判题失败）才能分享 */
+const isFinished = (submission: QuestionSubmitVO) =>
+  submission.status === 2 || submission.status === 3;
+
+const shareSubmission = (submission: QuestionSubmitVO) => {
+  if (submission.id == null) return;
+  openShare({
+    type: "submission",
+    id: String(submission.id),
+    title: getSubmissionTitle(submission),
+  });
+};
 
 const getSubmissionPresentation = (submission: QuestionSubmitVO) =>
   getJudgeResultPresentation(submission);
@@ -942,8 +966,15 @@ onMounted(async () => {
 }
 
 .detail-head {
+  position: relative;
   display: grid;
   gap: 8px;
+}
+
+.detail-head .share {
+  position: absolute;
+  top: -4px;
+  right: -8px;
 }
 
 .verdict-text.big {

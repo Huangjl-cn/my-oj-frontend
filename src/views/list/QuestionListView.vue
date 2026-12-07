@@ -16,21 +16,47 @@
             >{{ detail.questions.length }} 题</span
           >
         </h1>
-        <p
-          v-if="detail?.list.description"
-          class="head-sub"
-          :title="detail.list.description"
-        >
-          {{ detail.list.description }}
-        </p>
-        <p v-else-if="detail?.list.type === 'official'" class="head-sub">
-          官方题单
+        <p v-if="subtitle" class="head-sub" :title="subtitle">
+          {{ subtitle }}
         </p>
       </div>
       <div v-if="detail" class="head-end">
         <span class="progress-text num"
           >已通过 {{ solvedCount }} / {{ detail.questions.length }}</span
         >
+        <button
+          v-if="!mine"
+          class="btn sm"
+          type="button"
+          :disabled="copying"
+          @click="copy"
+        >
+          <AppIcon name="copy" :size="15" />
+          复制
+        </button>
+        <ShareMenu
+          v-if="mine"
+          type="list"
+          :id="detail.list.id"
+          :title="detail.list.title"
+          tip-class="tip-down"
+        />
+        <button
+          v-else-if="detail.list.type === 'official'"
+          class="icon-btn tip-down"
+          type="button"
+          data-tip="发给好友"
+          aria-label="发给好友"
+          @click="
+            openShare({
+              type: 'list',
+              id: detail.list.id,
+              title: detail.list.title,
+            })
+          "
+        >
+          <AppIcon name="share" :size="17" />
+        </button>
         <template
           v-if="detail.list.editable && detail.list.type !== 'favorite'"
         >
@@ -168,15 +194,18 @@ import message from "@arco-design/web-vue/es/message";
 import { computed, defineProps, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 
+import ShareMenu from "@/components/chat/ShareMenu.vue";
 import ConfirmDialog from "@/components/common/ConfirmDialog.vue";
 import DifficultyLabel from "@/components/problem/DifficultyLabel.vue";
 import ProblemStatusIcon from "@/components/problem/ProblemStatusIcon.vue";
 import ListFormDialog from "@/components/questionList/ListFormDialog.vue";
 import AppIcon from "@/components/ui/AppIcon.vue";
 import { useMyProgress } from "@/composables/useMyProgress";
+import { openShare } from "@/composables/useShare";
 import { setListContext } from "@/services/problemNavigation";
 import { formatAcceptanceRate } from "@/services/questionProgress";
 import {
+  copyList,
   deleteList,
   ListForm,
   loadListDetail,
@@ -203,6 +232,40 @@ const formOpen = ref(false);
 const deleteOpen = ref(false);
 const saving = ref(false);
 const saveError = ref("");
+
+/** 自己的（收藏、自建）：可以分享、看分享给了谁；别人的（官方、好友分享的）可以复制 */
+const mine = computed(
+  () =>
+    detail.value != null &&
+    detail.value.list.owner == null &&
+    detail.value.list.type !== "official"
+);
+
+const subtitle = computed(() => {
+  const list = detail.value?.list;
+  if (!list) return "";
+  const from = list.owner
+    ? `${list.owner.name} 分享`
+    : list.type === "official"
+    ? "官方题单"
+    : "";
+  return [from, list.description].filter(Boolean).join(" · ");
+});
+
+const copying = ref(false);
+const copy = async () => {
+  if (!detail.value) return;
+  copying.value = true;
+  try {
+    const id = await copyList(detail.value.list.id);
+    message.success("已复制到我的题单");
+    void router.push(`/lists/${id}`);
+  } catch (cause) {
+    message.error(cause instanceof Error ? cause.message : "复制失败");
+  } finally {
+    copying.value = false;
+  }
+};
 
 const solvedCount = computed(
   () =>

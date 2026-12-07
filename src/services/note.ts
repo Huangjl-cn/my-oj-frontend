@@ -19,7 +19,13 @@ export type Note = {
   version: number;
   createTime: string;
   updateTime: string;
+  /** 好友分享给我的：只读，带作者 */
+  readOnly: boolean;
+  owner: NoteOwner | null;
 };
+
+/** 别人的笔记（好友分享给我的）的作者 */
+export type NoteOwner = { id: string; name: string; avatar: string };
 
 export type NoteSummary = {
   id: string;
@@ -31,6 +37,7 @@ export type NoteSummary = {
   questionTitle: string | null;
   questionTags: string[];
   updateTime: string;
+  owner: NoteOwner | null;
 };
 
 /** 保存时版本号对不上：笔记在别处（另一个标签页、鸭鸭）改过了 */
@@ -52,6 +59,19 @@ const unwrap = <T>(response: Response<T>, fallback: string): T => {
   return response.data as T;
 };
 
+const ownerOf = (vo: {
+  ownerId?: number;
+  ownerName?: string;
+  ownerAvatar?: string;
+}): NoteOwner | null =>
+  vo.ownerId == null
+    ? null
+    : {
+        id: String(vo.ownerId),
+        name: vo.ownerName || "未设置昵称",
+        avatar: vo.ownerAvatar ?? "",
+      };
+
 export const normalizeNote = (vo?: NoteVO | null): Note | null => {
   if (!vo || vo.id == null) return null;
   return {
@@ -64,6 +84,8 @@ export const normalizeNote = (vo?: NoteVO | null): Note | null => {
     version: typeof vo.version === "number" ? vo.version : 0,
     createTime: vo.createTime ?? "",
     updateTime: vo.updateTime ?? "",
+    readOnly: vo.readOnly === true,
+    owner: ownerOf(vo),
   };
 };
 
@@ -80,6 +102,7 @@ export const normalizeNoteSummary = (
     questionTitle: vo.questionTitle ?? null,
     questionTags: vo.questionTags ?? [],
     updateTime: vo.updateTime ?? "",
+    owner: ownerOf(vo),
   };
 };
 
@@ -121,6 +144,17 @@ export const loadNotes = async (options: {
     total: Number(data?.total ?? 0),
   };
 };
+
+/** 好友分享给我的笔记（作者还是好友的），新分享的在前 */
+export const loadSharedNotes = async () =>
+  (
+    unwrap(
+      await NoteControllerService.listSharedNotes(),
+      "好友分享的笔记没加载出来"
+    ) ?? []
+  )
+    .map(normalizeNoteSummary)
+    .filter((item): item is NoteSummary => item !== null);
 
 export const loadNote = async (id: ApiId) =>
   requireNote(
@@ -287,6 +321,7 @@ export const toNoteSummary = (note: Note): NoteSummary => ({
   questionTitle: note.questionTitle,
   questionTags: note.questionTags,
   updateTime: note.updateTime,
+  owner: note.owner,
 });
 
 // region 导出到 Obsidian

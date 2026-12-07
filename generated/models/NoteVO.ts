@@ -25,4 +25,8 @@ export type NoteVO = {
     version?: number;
     createTime?: string;
     updateTime?: string;
+    readOnly?: boolean;
+    ownerId?: number;
+    ownerName?: string;
+    ownerAvatar?: string;
 };

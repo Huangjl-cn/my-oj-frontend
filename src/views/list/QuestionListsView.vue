@@ -153,6 +153,42 @@
           新建时打开「官方题单」，所有人都能看到
         </p>
       </template>
+
+      <template v-if="shared.length">
+        <h2 class="section-label">
+          好友分享 <span class="num">{{ shared.length }}</span>
+        </h2>
+        <router-link
+          v-for="card in shared"
+          :key="card.id"
+          class="panel card official"
+          :to="`/lists/${card.id}`"
+        >
+          <span class="badge owner" :title="card.owner?.name">{{
+            card.owner?.name ?? "好友"
+          }}</span>
+          <span class="card-title">{{ card.title }}</span>
+          <span v-if="card.description" class="card-desc">{{
+            card.description
+          }}</span>
+          <span class="card-progress">
+            <span class="bar" aria-hidden="true">
+              <i
+                :style="{
+                  width: barWidth(card.solvedCount, card.questionCount),
+                }"
+              />
+            </span>
+            <span class="num">
+              {{
+                card.questionCount
+                  ? `${card.solvedCount} / ${card.questionCount}`
+                  : "还没有题"
+              }}
+            </span>
+          </span>
+        </router-link>
+      </template>
     </div>
 
     <ListFormDialog
@@ -186,6 +222,7 @@ import {
   loadListDetail,
   loadMyLists,
   loadOfficialLists,
+  loadSharedLists,
   QuestionListCard,
   QuestionListDetail,
 } from "@/services/questionList";
@@ -204,6 +241,8 @@ const { statusOf, load: loadProgress } = useMyProgress();
 
 const mine = ref<QuestionListCard[]>([]);
 const official = ref<QuestionListCard[]>([]);
+/** 好友分享给我的（只读） */
+const shared = ref<QuestionListCard[]>([]);
 const favoriteDetail = ref<QuestionListDetail | null>(null);
 const loading = ref(false);
 const error = ref("");
@@ -240,9 +279,11 @@ const load = async () => {
   error.value = "";
   void loadProgress();
   try {
-    [mine.value, official.value] = await Promise.all([
+    [mine.value, official.value, shared.value] = await Promise.all([
       loadMyLists(),
       loadOfficialLists(),
+      // 好友分享的没加载出来不影响其他题单
+      loadSharedLists().catch(() => []),
     ]);
     const card = favorite.value;
     favoriteDetail.value =
@@ -517,6 +558,16 @@ a.card:focus-visible {
   color: var(--tint-blue);
   font-size: 12px;
   line-height: 22px;
+}
+
+/* 好友分享的：角标是作者的名字，太长就省略 */
+.badge.owner {
+  max-width: 100%;
+  overflow: hidden;
+  background: var(--fill);
+  color: var(--muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .card-title {
