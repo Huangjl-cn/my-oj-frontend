@@ -54,8 +54,12 @@
     </div>
 
     <footer class="author">
-      <!-- 登录后点出题人弹出用户卡片（加好友、发消息） -->
-      <UserCardPopover v-if="authorId && loggedIn" :user-id="authorId">
+      <!-- 登录后点出题人弹出用户卡片（加好友、发消息、主页停在「出的题」） -->
+      <UserCardPopover
+        v-if="authorId && loggedIn"
+        :user-id="authorId"
+        home-tab="questions"
+      >
         <UserAvatar
           :avatar="question.userVO?.userAvatar"
           :name="question.userVO?.userName || '出题人'"

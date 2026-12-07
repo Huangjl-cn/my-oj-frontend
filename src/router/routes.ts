@@ -20,6 +20,8 @@ const QuestionListView = () => import("@/views/list/QuestionListView.vue");
 const NotesView = () => import("@/views/note/NotesView.vue");
 const MessagesView = () => import("@/views/message/MessagesView.vue");
 const UserProfileView = () => import("@/views/user/UserProfileView.vue");
+const UserHomeView = () => import("@/views/user/UserHomeView.vue");
+const ReportManageView = () => import("@/views/chat/ReportManageView.vue");
 const WelcomeView = () => import("@/views/welcome/WelcomeView.vue");
 
 export const routes: Array<RouteRecordRaw> = [
@@ -183,6 +185,27 @@ export const routes: Array<RouteRecordRaw> = [
     component: ImageManageView,
     meta: {
       access: ACCESS_ENUM.ADMIN,
+    },
+  },
+  {
+    path: "/manage/report",
+    name: "举报处理",
+    component: ReportManageView,
+    meta: {
+      access: ACCESS_ENUM.ADMIN,
+      // 看哪一栏在 ?status= 里
+      queryState: true,
+    },
+  },
+  {
+    // 个人主页：资料、做题记录、出的题、和我比（?tab= 是打开哪一栏）
+    path: "/u/:id",
+    name: "个人主页",
+    component: UserHomeView,
+    meta: {
+      access: ACCESS_ENUM.USER,
+      hideInMenu: true,
+      queryState: true,
     },
   },
   {

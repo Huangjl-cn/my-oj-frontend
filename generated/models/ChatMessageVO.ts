@@ -4,6 +4,7 @@
 /* eslint-disable */
 
 import type { ChatCardVO } from './ChatCardVO';
+import type { ChatReactionVO } from './ChatReactionVO';
 
 /**
  * 聊天消息
@@ -22,7 +23,7 @@ export type ChatMessageVO = {
      */
     senderId?: number;
     /**
-     * text 文字 / system 系统提示 / card 卡片
+     * text 文字 / system 系统提示 / card 卡片 / sticker OJ 表情（content 是表情的标识）
      */
     type?: string;
     /**
@@ -42,6 +43,14 @@ export type ChatMessageVO = {
      * 已撤回
      */
     recalled?: boolean;
+    /**
+     * 管理员因举报删掉的（同时 recalled 为 true）
+     */
+    removed?: boolean;
+    /**
+     * 表情回应，先回应的在前；撤回的消息没有
+     */
+    reactions?: Array<ChatReactionVO>;
     /**
      * 发送时页面生成的 id
      */

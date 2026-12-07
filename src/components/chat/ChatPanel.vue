@@ -1,15 +1,23 @@
 <template>
   <div class="chat-panel">
     <header class="chat-head">
-      <UserAvatar
-        :avatar="conversation.peer?.userAvatar"
-        :name="name"
-        :size="32"
-      />
-      <div class="who">
+      <UserCardPopover
+        v-if="conversation.peer"
+        class="who"
+        :user-id="conversation.peer.id"
+      >
+        <UserAvatar
+          :avatar="conversation.peer.userAvatar"
+          :name="name"
+          :size="32"
+        />
         <strong :title="name">{{ name }}</strong>
-        <span v-if="stateLabel" class="state-tag">{{ stateLabel }}</span>
+      </UserCardPopover>
+      <div v-else class="who">
+        <UserAvatar :name="name" :size="32" />
+        <strong :title="name">{{ name }}</strong>
       </div>
+      <span v-if="stateLabel" class="state-tag">{{ stateLabel }}</span>
       <div class="head-end">
         <button
           v-if="canAddFriend"
@@ -46,6 +54,16 @@
             <AppIcon name="more" :size="18" />
           </button>
           <div v-if="menuOpen" class="menu" role="menu">
+            <router-link
+              v-if="peerId"
+              class="menu-item"
+              :to="`/u/${peerId}`"
+              role="menuitem"
+              @click="menuOpen = false"
+            >
+              <AppIcon name="user" :size="16" />
+              主页
+            </router-link>
             <button
               class="menu-item"
               type="button"
@@ -106,6 +124,16 @@
               拉黑
             </button>
             <button
+              v-if="peerId"
+              class="menu-item danger"
+              type="button"
+              role="menuitem"
+              @click="choose(reportPeer)"
+            >
+              <AppIcon name="flag" :size="16" />
+              举报
+            </button>
+            <button
               class="menu-item danger"
               type="button"
               role="menuitem"
@@ -142,6 +170,7 @@
       @add-friend="addFriend"
       @unblock="unblock"
       @attach="picking = true"
+      @sticker="(key) => chat.sendSticker(conversation.id, key)"
     />
 
     <!-- 右边：看笔记、提交、题解，或「分享过的」 -->
@@ -219,6 +248,7 @@ import CardViewer from "@/components/chat/CardViewer.vue";
 import ChatComposer from "@/components/chat/ChatComposer.vue";
 import ChatMessages from "@/components/chat/ChatMessages.vue";
 import SharedPanel from "@/components/chat/SharedPanel.vue";
+import UserCardPopover from "@/components/chat/UserCardPopover.vue";
 import ConfirmDialog from "@/components/common/ConfirmDialog.vue";
 import AppIcon from "@/components/ui/AppIcon.vue";
 import UiInput from "@/components/ui/UiInput.vue";
@@ -226,6 +256,7 @@ import UserAvatar from "@/components/user/UserAvatar.vue";
 import { useChat } from "@/composables/useChat";
 import { useDismissable } from "@/composables/useDismissable";
 import { useFriends } from "@/composables/useFriends";
+import { openReport } from "@/composables/useReport";
 import { Conversation, conversationName } from "@/services/chat";
 import {
   CardType,
@@ -387,6 +418,13 @@ const togglePin = () =>
 const toggleMute = () =>
   chat.setMuted(props.conversation.id, !props.conversation.muted);
 
+/** 举报他的昵称、头像、简介（举报某条消息在消息上） */
+const reportPeer = () => {
+  if (peerId.value) {
+    openReport({ kind: "user", userId: peerId.value, name: name.value });
+  }
+};
+
 const unblock = async () => {
   if (peerId.value && (await friends.unblock(peerId.value))) await refresh();
 };
@@ -505,7 +543,7 @@ const confirm = async () => {
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
 
 .who strong {
@@ -558,6 +596,7 @@ const confirm = async () => {
 
 .menu-item {
   display: flex;
+  text-decoration: none;
   align-items: center;
   gap: 10px;
   padding: 8px 10px;

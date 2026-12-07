@@ -12,8 +12,13 @@
     </div>
     <p v-if="card.userProfile" class="bio">{{ card.userProfile }}</p>
 
-    <div v-if="!card.self" class="actions">
-      <template v-if="card.blocked">
+    <div class="actions">
+      <button class="btn sm" type="button" @click="home">
+        <AppIcon name="user" :size="15" />
+        主页
+      </button>
+      <template v-if="card.self" />
+      <template v-else-if="card.blocked">
         <span class="note">已拉黑</span>
         <button class="btn sm" type="button" :disabled="busy" @click="unblock">
           移出黑名单
@@ -70,6 +75,8 @@ import { UserCard } from "@/services/friend";
  */
 const props = defineProps({
   card: { type: Object as PropType<UserCard>, required: true },
+  /** 打开主页时停在哪一栏（看出题人时是「出的题」） */
+  homeTab: { type: String, default: "" },
 });
 
 const emit = defineEmits<{
@@ -94,6 +101,14 @@ const run = async (action: () => Promise<unknown>) => {
 const add = () => run(() => friends.addFriend(props.card.id));
 const accept = () => run(() => friends.answer(props.card.requestId, true));
 const unblock = () => run(() => friends.unblock(props.card.id));
+
+const home = () => {
+  emit("navigate");
+  void router.push({
+    path: `/u/${props.card.id}`,
+    query: props.homeTab ? { tab: props.homeTab } : {},
+  });
+};
 
 const chat = () => {
   emit("navigate");

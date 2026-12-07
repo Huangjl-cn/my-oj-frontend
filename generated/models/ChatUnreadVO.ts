@@ -23,4 +23,12 @@ export type ChatUnreadVO = {
      * 待处理的好友申请个数
      */
     friendRequests?: number;
+    /**
+     * 我被禁止私信到什么时候；没禁为空
+     */
+    mutedUntil?: string;
+    /**
+     * 我被多人举报、还没处理完：暂时不能给陌生人发消息和加好友
+     */
+    paused?: boolean;
 };

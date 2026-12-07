@@ -36,6 +36,8 @@ const message = (
   content: `第 ${id} 条`,
   card: null,
   recalled: false,
+  removed: false,
+  reactions: [],
   clientId: id ? `c-${id}` : `c-pending-${minute}`,
   createTime: new Date(2026, 11, 7, 10, minute).toISOString(),
   ...extra,
@@ -76,13 +78,27 @@ describe("ids", () => {
 describe("badge", () => {
   it("counts messages and friend requests", () => {
     expect(
-      unreadBadge({ messages: 3, quiet: true, strangers: 1, friendRequests: 2 })
+      unreadBadge({
+        messages: 3,
+        quiet: true,
+        strangers: 1,
+        friendRequests: 2,
+        mutedUntil: "",
+        paused: false,
+      })
     ).toEqual({ count: 5, dot: false });
   });
 
   it("shows only a dot for muted chats and strangers", () => {
     expect(
-      unreadBadge({ messages: 0, quiet: true, strangers: 1, friendRequests: 0 })
+      unreadBadge({
+        messages: 0,
+        quiet: true,
+        strangers: 1,
+        friendRequests: 0,
+        mutedUntil: "",
+        paused: false,
+      })
     ).toEqual({ count: 0, dot: true });
   });
 

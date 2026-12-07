@@ -19,7 +19,29 @@
       移出黑名单
     </button>
   </div>
-  <form v-else class="composer" @submit.prevent="submit">
+  <form v-else ref="form" class="composer" @submit.prevent="submit">
+    <Transition name="picker">
+      <EmojiPicker
+        v-if="pickerOpen"
+        class="emoji-panel"
+        :user-id="chat.me.value"
+        stickers
+        :sticker-refusal="stickerRefusal"
+        @pick="insert"
+        @sticker="sendSticker"
+        @close="closePicker"
+      />
+    </Transition>
+    <button
+      :class="['icon-btn', 'attach', { on: pickerOpen }]"
+      type="button"
+      data-tip="表情"
+      aria-label="表情"
+      :aria-expanded="pickerOpen"
+      @click="pickerOpen = !pickerOpen"
+    >
+      <AppIcon name="smile" :size="18" />
+    </button>
     <button
       class="icon-btn attach"
       type="button"
@@ -68,9 +90,12 @@ import {
   watch,
 } from "vue";
 
+import EmojiPicker from "@/components/chat/EmojiPicker.vue";
 import AppIcon from "@/components/ui/AppIcon.vue";
 import { useChat } from "@/composables/useChat";
+import { useDismissable } from "@/composables/useDismissable";
 import { composerLock, Conversation } from "@/services/chat";
+import { cardRefusal } from "@/services/chatCards";
 
 const MAX_LENGTH = 2000;
 
@@ -83,13 +108,51 @@ const emit = defineEmits<{
   (event: "add-friend"): void;
   (event: "unblock"): void;
   (event: "attach"): void;
+  (event: "sticker", key: string): void;
 }>();
 
 const chat = useChat();
 const input = ref<HTMLTextAreaElement | null>(null);
 const text = ref(chat.draftOf(props.conversation.id));
 
-const lock = computed(() => composerLock(props.conversation));
+const lock = computed(() =>
+  composerLock(props.conversation, chat.restriction.value)
+);
+
+// ===== 表情面板：点了插到光标处，面板不关；OJ 表情直接发 =====
+
+const form = ref<HTMLFormElement | null>(null);
+const pickerOpen = ref(false);
+useDismissable(form, pickerOpen);
+
+const closePicker = () => {
+  pickerOpen.value = false;
+  input.value?.focus();
+};
+
+/** OJ 表情和公开卡片一个规则：要聊起来，或者是回复 */
+const stickerRefusal = computed(() =>
+  cardRefusal("question", props.conversation.state)
+);
+
+const insert = (emoji: string) => {
+  const el = input.value;
+  const start = el?.selectionStart ?? text.value.length;
+  const end = el?.selectionEnd ?? text.value.length;
+  if (text.value.length - (end - start) + emoji.length > MAX_LENGTH) return;
+  text.value = text.value.slice(0, start) + emoji + text.value.slice(end);
+  void nextTick(() => {
+    const caret = start + emoji.length;
+    el?.setSelectionRange(caret, caret);
+    resize();
+  });
+};
+
+const sendSticker = (key: string) => {
+  pickerOpen.value = false;
+  emit("sticker", key);
+  input.value?.focus();
+};
 
 const placeholder = computed(() => {
   switch (props.conversation.state) {
@@ -158,6 +221,7 @@ defineExpose({ fill, focus });
 
 <style scoped>
 .composer {
+  position: relative;
   display: flex;
   align-items: flex-end;
   gap: 8px;
@@ -209,6 +273,38 @@ defineExpose({ fill, focus });
 
 .attach {
   color: var(--muted);
+}
+
+.attach.on {
+  background: var(--fill);
+  color: var(--ink);
+}
+
+/* 表情面板贴在输入框上面，左边对齐 */
+.emoji-panel {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  z-index: 20;
+}
+
+.picker-enter-active,
+.picker-leave-active {
+  transition: opacity var(--motion-fast) ease,
+    transform var(--motion-standard) var(--ease-out);
+}
+
+.picker-enter-from,
+.picker-leave-to {
+  opacity: 0;
+  transform: translateY(6px) scale(0.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .picker-enter-active,
+  .picker-leave-active {
+    transition: none;
+  }
 }
 
 .composer.locked {

@@ -8,8 +8,10 @@ import type { BaseResponseListUserRoleVO } from '../models/BaseResponseListUserR
 import type { BaseResponseLoginUserVO } from '../models/BaseResponseLoginUserVO';
 import type { BaseResponseLong } from '../models/BaseResponseLong';
 import type { BaseResponsePageAdminUserVO } from '../models/BaseResponsePageAdminUserVO';
+import type { BaseResponsePageCompareQuestionVO } from '../models/BaseResponsePageCompareQuestionVO';
 import type { BaseResponsePageUserVO } from '../models/BaseResponsePageUserVO';
 import type { BaseResponseUserCardVO } from '../models/BaseResponseUserCardVO';
+import type { BaseResponseUserHomeVO } from '../models/BaseResponseUserHomeVO';
 import type { BaseResponseUserVO } from '../models/BaseResponseUserVO';
 import type { DeleteRequest } from '../models/DeleteRequest';
 import type { UserAddRequest } from '../models/UserAddRequest';
@@ -189,6 +191,49 @@ requestBody: UserAddRequest,
         return __request(OpenAPI, {
             method: 'GET',
             url: '/user/supported-roles',
+        });
+    }
+
+    /**
+     * @param id 
+     * @returns BaseResponseUserHomeVO OK
+     * @throws ApiError
+     */
+    public static getUserHome(
+id: number,
+): CancelablePromise<BaseResponseUserHomeVO> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/user/home',
+            query: {
+                'id': id,
+            },
+        });
+    }
+
+    /**
+     * @param id 
+     * @param kind 
+     * @param current 
+     * @param pageSize 
+     * @returns BaseResponsePageCompareQuestionVO OK
+     * @throws ApiError
+     */
+    public static compareUserSolved(
+id: number,
+kind: string,
+current: number = 1,
+pageSize: number = 20,
+): CancelablePromise<BaseResponsePageCompareQuestionVO> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/user/home/compare',
+            query: {
+                'id': id,
+                'kind': kind,
+                'current': current,
+                'pageSize': pageSize,
+            },
         });
     }
 

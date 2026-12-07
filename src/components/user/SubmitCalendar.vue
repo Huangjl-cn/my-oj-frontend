@@ -77,13 +77,15 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineProps, onMounted } from "vue";
+import { computed, defineProps, onMounted, PropType } from "vue";
 
 import { useSubmitCalendar } from "@/composables/useSubmitCalendar";
 import { formatAcceptanceRate } from "@/services/questionProgress";
 import {
   buildCalendarWeeks,
   CalendarCell,
+  CalendarDay,
+  computeStreaks,
   monthLabels,
 } from "@/utils/submitCalendar";
 
@@ -94,14 +96,37 @@ const props = defineProps({
   showStats: { type: Boolean, default: true },
   /** 格子按宽度铺满（不限制最大宽度），高度跟着面板拉伸，footer 贴底 */
   fill: { type: Boolean, default: false },
+  /** 别人的日历（个人主页）：给了就画它，不取自己的 */
+  external: {
+    type: Array as PropType<CalendarDay[] | null>,
+    default: null,
+  },
 });
 
 const weekCount = computed(() =>
   Math.max(8, Math.min(53, Math.round(props.weeks)))
 );
 
-const { days, totals, loading, failed, streaks, load } = useSubmitCalendar();
+const mine = useSubmitCalendar();
 const today = new Date();
+const days = computed(() => props.external ?? mine.days.value);
+const totals = computed(() =>
+  props.external
+    ? props.external.reduce(
+        (sum, day) => ({
+          submits: sum.submits + (day.submitCount ?? 0),
+          accepted: sum.accepted + (day.acceptedCount ?? 0),
+        }),
+        { submits: 0, accepted: 0 }
+      )
+    : mine.totals.value
+);
+const loading = computed(() => !props.external && mine.loading.value);
+const failed = computed(() => !props.external && mine.failed.value);
+const streaks = computed(() =>
+  props.external ? computeStreaks(props.external, today) : mine.streaks.value
+);
+const load = (force?: boolean) => mine.load(force);
 
 // 一列一周（不能叫 weeks，会和同名的 prop 撞上）
 const columns = computed(() =>
@@ -130,7 +155,9 @@ const describe = (cell: CalendarCell) => {
 };
 
 // 进个人中心时总是取最新的
-onMounted(() => load(true));
+onMounted(() => {
+  if (!props.external) void load(true);
+});
 </script>
 
 <style scoped>
