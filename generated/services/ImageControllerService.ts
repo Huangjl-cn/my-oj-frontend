@@ -7,7 +7,10 @@ import type { BaseResponseImageOverviewVO } from '../models/BaseResponseImageOve
 import type { BaseResponseImageUploadVO } from '../models/BaseResponseImageUploadVO';
 import type { BaseResponseImageUsageVO } from '../models/BaseResponseImageUsageVO';
 import type { BaseResponseListImageCleanupRunVO } from '../models/BaseResponseListImageCleanupRunVO';
+import type { BaseResponseListUserImageLimitVO } from '../models/BaseResponseListUserImageLimitVO';
+import type { DeleteRequest } from '../models/DeleteRequest';
 import type { ImageDeleteRequest } from '../models/ImageDeleteRequest';
+import type { UserImageLimitRequest } from '../models/UserImageLimitRequest';
 
 import type { CancelablePromise } from '../core/CancelablePromise';
 import { OpenAPI } from '../core/OpenAPI';
@@ -66,6 +69,38 @@ requestBody: ImageDeleteRequest,
     }
 
     /**
+     * @param requestBody 
+     * @returns BaseResponseBoolean OK
+     * @throws ApiError
+     */
+    public static updateUserLimit(
+requestBody: UserImageLimitRequest,
+): CancelablePromise<BaseResponseBoolean> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/image/admin/limit/update',
+            body: requestBody,
+            mediaType: 'application/json',
+        });
+    }
+
+    /**
+     * @param requestBody 
+     * @returns BaseResponseBoolean OK
+     * @throws ApiError
+     */
+    public static deleteUserLimit(
+requestBody: DeleteRequest,
+): CancelablePromise<BaseResponseBoolean> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/image/admin/limit/delete',
+            body: requestBody,
+            mediaType: 'application/json',
+        });
+    }
+
+    /**
      * @returns BaseResponseImageUsageVO OK
      * @throws ApiError
      */
@@ -95,6 +130,17 @@ requestBody: ImageDeleteRequest,
         return __request(OpenAPI, {
             method: 'GET',
             url: '/image/admin/cleanup/list',
+        });
+    }
+
+    /**
+     * @returns BaseResponseListUserImageLimitVO OK
+     * @throws ApiError
+     */
+    public static listUserLimits(): CancelablePromise<BaseResponseListUserImageLimitVO> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/image/admin/limit/list',
         });
     }
 

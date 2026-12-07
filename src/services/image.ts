@@ -7,6 +7,8 @@ import type {
   ImageLimits,
   ImageOverviewVO,
   ImageUsageVO,
+  UserImageLimitRequest,
+  UserImageLimitVO,
 } from "../../generated";
 
 /**
@@ -305,20 +307,90 @@ export const saveImageLimits = async (
     "保存失败"
   );
 
-/** 清理记录的状态文字和色调 */
-export const describeCleanupStatus = (
+/**
+ * 清理记录的结果：文字、色调，以及悬停时看的原因（没有就是空）。
+ * 原因是系统写的（删不掉的原因、一次最多删 500 张、服务重启），不是谁填的备注
+ */
+export const describeCleanupRun = (
   run: ImageCleanupRunVO
-): { label: string; tone: "ok" | "warn" | "bad" | "busy" } => {
+): { label: string; tone: "ok" | "warn" | "bad" | "busy"; detail: string } => {
+  const left = run.moreLeft ? "剩下的下次删" : "";
   switch (run.status) {
     case "running":
-      return { label: "进行中", tone: "busy" };
+      return { label: "进行中", tone: "busy", detail: "" };
     case "failed":
-      return { label: "失败", tone: "bad" };
+      return { label: "失败", tone: "bad", detail: run.message || "" };
     case "interrupted":
-      return { label: "中断", tone: "warn" };
+      return { label: "中断", tone: "warn", detail: "服务重启时中断" };
     default:
-      return run.failedCount
-        ? { label: "部分失败", tone: "warn" }
-        : { label: "完成", tone: "ok" };
+      if (run.failedCount) {
+        const reason = run.message || `${run.failedCount} 张没删掉`;
+        return {
+          label: "部分失败",
+          tone: "warn",
+          detail: [reason, left].filter(Boolean).join("；"),
+        };
+      }
+      if (run.moreLeft) return { label: "未删完", tone: "ok", detail: left };
+      return { label: "完成", tone: "ok", detail: "" };
   }
+};
+
+// ===== 上传限额：表单里用 MB，接口里是字节 =====
+
+const MB = 1024 * 1024;
+
+/** 限额表单；单独限额里空着的项是 undefined（用默认限额） */
+export interface LimitForm {
+  maxMb?: number;
+  gifMaxMb?: number;
+  dailyCount?: number;
+  quotaMb?: number;
+}
+
+const toMb = (bytes: number | undefined | null, digits: number) => {
+  if (bytes == null) return undefined;
+  const scale = 10 ** digits;
+  return Math.round((bytes / MB) * scale) / scale;
+};
+
+const toBytes = (mb: number | undefined) =>
+  mb == null ? undefined : Math.round(mb * MB);
+
+/** 单张上限保留一位小数（0.5MB），空间取整（MB） */
+export const limitsToForm = (
+  limits: ImageLimits | UserImageLimitVO | null | undefined
+): LimitForm => ({
+  maxMb: toMb(limits?.maxBytes, 1),
+  gifMaxMb: toMb(limits?.gifMaxBytes, 1),
+  dailyCount: limits?.dailyCount ?? undefined,
+  quotaMb: toMb(limits?.quotaBytes, 0),
+});
+
+export const formToLimits = (form: LimitForm): ImageLimits => ({
+  maxBytes: toBytes(form.maxMb),
+  gifMaxBytes: toBytes(form.gifMaxMb),
+  dailyCount: form.dailyCount,
+  quotaBytes: toBytes(form.quotaMb),
+});
+
+// ===== 单独限额 =====
+
+export const loadUserLimits = async (): Promise<UserImageLimitVO[]> =>
+  unwrap(await ImageControllerService.listUserLimits(), "单独限额没加载出来");
+
+/** 为空的项用默认限额，全部为空等于恢复默认 */
+export const saveUserLimit = async (
+  request: UserImageLimitRequest
+): Promise<void> => {
+  unwrap(await ImageControllerService.updateUserLimit(request), "保存失败");
+};
+
+export const removeUserLimit = async (
+  userId: UserImageLimitVO["userId"]
+): Promise<void> => {
+  unwrap(
+    await ImageControllerService.deleteUserLimit({ id: userId }),
+    "没能恢复默认"
+  );
 };
