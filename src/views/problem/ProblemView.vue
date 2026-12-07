@@ -166,9 +166,29 @@
             <template v-if="isLoggedIn && questionId != null" #actions>
               <FavoriteButton :question-id="questionId" />
               <AddToListMenu :question-id="questionId" />
+              <button
+                v-if="shareable"
+                class="icon-btn tip-down"
+                type="button"
+                data-tip="发给好友"
+                aria-label="发给好友"
+                @click="shareQuestion('question')"
+              >
+                <AppIcon name="share" :size="18" />
+              </button>
             </template>
           </ProblemStatement>
           <div v-else-if="tab === 'solution'" class="solution">
+            <div v-if="solution.text && shareable" class="solution-bar">
+              <button
+                class="btn sm"
+                type="button"
+                @click="shareQuestion('solution')"
+              >
+                <AppIcon name="share" :size="15" />
+                发给好友
+              </button>
+            </div>
             <MdViewer v-if="solution.text" :value="solution.text" />
             <p v-else class="hint">
               {{ solution.loading ? "正在加载题解…" : solution.error }}
@@ -195,6 +215,8 @@
             v-else-if="activeDetailTab"
             :tab="activeDetailTab"
             :language-options="editor.languageOptions"
+            :shareable="shareable"
+            :question-title="question.title || ''"
           />
         </template>
         <div v-else-if="loadError" class="missing">
@@ -431,6 +453,7 @@ import { useProblemLayout } from "@/composables/problem/useProblemLayout";
 import { useCompanion } from "@/composables/useCompanion";
 import { useFavorites } from "@/composables/useFavorites";
 import { useMyProgress } from "@/composables/useMyProgress";
+import { openShare } from "@/composables/useShare";
 import { ApiId, parseRouteApiId, toGeneratedApiId } from "@/services/apiId";
 import {
   getNeighbors,
@@ -438,6 +461,7 @@ import {
   loadNeighborAcrossPage,
 } from "@/services/problemNavigation";
 import { getQuestionProgressState } from "@/services/questionProgress";
+import { reviewStatusOf } from "@/services/questionReview";
 import {
   getJudgeResultPresentation,
   isJudging,
@@ -484,6 +508,22 @@ const favorites = useFavorites();
 const routeId = parseRouteApiId(route.params.id);
 const question = ref<QuestionVO | null>(null);
 const questionId = computed<ApiId | null>(() => question.value?.id ?? null);
+
+// 审核通过的题才能发给好友（没通过的别人看不到）
+const shareable = computed(
+  () =>
+    isLoggedIn.value &&
+    question.value != null &&
+    reviewStatusOf(question.value.reviewStatus) === "approved"
+);
+const shareQuestion = (type: "question" | "solution") => {
+  if (!question.value || questionId.value == null) return;
+  openShare({
+    type,
+    id: String(questionId.value),
+    title: question.value.title || "题目",
+  });
+};
 const loadError = ref("");
 const tab = ref<Tab>("question");
 const drawerOpen = ref(false);
@@ -1163,6 +1203,12 @@ onBeforeUnmount(() => {
 
 .solution {
   padding: 22px 26px 30px;
+}
+
+.solution-bar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
 }
 
 .hint {

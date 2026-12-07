@@ -24,4 +24,10 @@ export type QuestionListVO = {
      */
     editable?: boolean;
     updateTime?: string;
+    /**
+     * 作者（好友分享给我的题单才有）
+     */
+    ownerId?: number;
+    ownerName?: string;
+    ownerAvatar?: string;
 };

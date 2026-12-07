@@ -11,6 +11,16 @@
           getLanguageText(tab.detail.language, languageOptions)
         }}</span>
         <time class="num">{{ formatDateTime(tab.detail.createTime) }}</time>
+        <button
+          v-if="shareable && finished"
+          class="icon-btn share tip-down tip-end"
+          type="button"
+          data-tip="发给好友"
+          aria-label="发给好友"
+          @click="share"
+        >
+          <AppIcon name="share" :size="17" />
+        </button>
       </header>
 
       <div class="metrics">
@@ -65,8 +75,10 @@
 import { computed, defineAsyncComponent, defineProps, PropType } from "vue";
 
 import FailedCaseDownload from "@/components/question/FailedCaseDownload.vue";
+import AppIcon from "@/components/ui/AppIcon.vue";
 import SubmissionRankRings from "@/components/question/SubmissionRankRings.vue";
 import { SubmissionTab } from "@/composables/problem/useMySubmissions";
+import { openShare } from "@/composables/useShare";
 import {
   formatJudgeMemory,
   getJudgeResultPresentation,
@@ -88,7 +100,21 @@ const props = defineProps({
     type: Array as PropType<LanguageOption[]>,
     default: () => [],
   },
+  /** 显示「发给好友」（判完的才有） */
+  shareable: { type: Boolean, default: false },
+  /** 分享卡片上的题目名 */
+  questionTitle: { type: String, default: "" },
 });
+
+const finished = computed(
+  () => props.tab.detail?.status === 2 || props.tab.detail?.status === 3
+);
+const share = () =>
+  openShare({
+    type: "submission",
+    id: String(props.tab.id),
+    title: props.questionTitle || "提交",
+  });
 
 const presentation = computed(() =>
   getJudgeResultPresentation(props.tab.detail ?? undefined)
@@ -118,6 +144,11 @@ header {
   display: flex;
   align-items: baseline;
   gap: 12px;
+}
+
+header .share {
+  align-self: center;
+  margin: -6px -8px -6px auto;
 }
 
 .verdict {

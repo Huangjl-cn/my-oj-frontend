@@ -18,4 +18,7 @@ export type NoteSummaryVO = {
     questionTitle?: string;
     questionTags?: Array<string>;
     updateTime?: string;
+    ownerId?: number;
+    ownerName?: string;
+    ownerAvatar?: string;
 };

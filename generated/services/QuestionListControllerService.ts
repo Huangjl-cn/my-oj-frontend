@@ -10,6 +10,7 @@ import type { BaseResponseQuestionListDetailVO } from '../models/BaseResponseQue
 import type { DeleteRequest } from '../models/DeleteRequest';
 import type { QuestionFavoriteRequest } from '../models/QuestionFavoriteRequest';
 import type { QuestionListAddRequest } from '../models/QuestionListAddRequest';
+import type { QuestionListCopyRequest } from '../models/QuestionListCopyRequest';
 import type { QuestionListItemRequest } from '../models/QuestionListItemRequest';
 import type { QuestionListSortRequest } from '../models/QuestionListSortRequest';
 import type { QuestionListUpdateRequest } from '../models/QuestionListUpdateRequest';
@@ -121,6 +122,22 @@ requestBody: DeleteRequest,
      * @returns BaseResponseLong OK
      * @throws ApiError
      */
+    public static copyQuestionList(
+requestBody: QuestionListCopyRequest,
+): CancelablePromise<BaseResponseLong> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/question_list/copy',
+            body: requestBody,
+            mediaType: 'application/json',
+        });
+    }
+
+    /**
+     * @param requestBody 
+     * @returns BaseResponseLong OK
+     * @throws ApiError
+     */
     public static addQuestionList(
 requestBody: QuestionListAddRequest,
 ): CancelablePromise<BaseResponseLong> {
@@ -129,6 +146,17 @@ requestBody: QuestionListAddRequest,
             url: '/question_list/add',
             body: requestBody,
             mediaType: 'application/json',
+        });
+    }
+
+    /**
+     * @returns BaseResponseListQuestionListVO OK
+     * @throws ApiError
+     */
+    public static listSharedQuestionLists(): CancelablePromise<BaseResponseListQuestionListVO> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/question_list/shared',
         });
     }
 

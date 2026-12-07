@@ -54,7 +54,7 @@
         <div
           v-for="friend in friends"
           :key="friend.userId"
-          :class="['row', 'friend', { menu: menuFor === friend.userId }]"
+          :class="['row', 'friend', { 'menu-open': menuFor === friend.userId }]"
           role="button"
           tabindex="0"
           @click="emit('chat', friend.userId)"
@@ -326,7 +326,7 @@ h3 {
 
 .row.friend:hover,
 .row.friend:focus-visible,
-.row.friend.menu {
+.row.friend.menu-open {
   background: var(--fill);
 }
 
@@ -374,7 +374,7 @@ h3 {
 
 .row.friend:hover .actions,
 .row.friend:focus-within .actions,
-.row.friend.menu .actions {
+.row.friend.menu-open .actions {
   opacity: 1;
 }
 

@@ -4,6 +4,7 @@
     <template v-if="ready">
       <router-view v-if="route.meta.layout === 'bare'" />
       <AppLayout v-else />
+      <ShareDialog v-if="loggedInId" />
     </template>
   </div>
 </template>
@@ -15,9 +16,11 @@ import { useStore } from "vuex";
 
 import ACCESS_ENUM from "@/access/accessEnum";
 import checkAccess from "@/access/checkAccess";
+import ShareDialog from "@/components/chat/ShareDialog.vue";
 import { initChat, resetChat, useChat } from "@/composables/useChat";
 import { resetFriends } from "@/composables/useFriends";
 import { start, stop } from "@/composables/useRealtime";
+import { closeShare } from "@/composables/useShare";
 import { useTheme } from "@/composables/useTheme";
 import AppLayout from "@/layouts/AppLayout.vue";
 import { setTitleCount } from "@/utils/titleBadge";
@@ -49,6 +52,7 @@ watch(
       stop();
       resetChat();
       resetFriends();
+      closeShare();
     }
   },
   { immediate: true }

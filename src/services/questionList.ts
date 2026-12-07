@@ -19,6 +19,8 @@ export type QuestionListCard = {
   solvedCount: number;
   /** 当前用户能不能改（加题、删题、排序、改名） */
   editable: boolean;
+  /** 作者（好友分享给我的才有） */
+  owner: { id: string; name: string; avatar: string } | null;
 };
 
 export type QuestionListEntry = {
@@ -61,6 +63,14 @@ export const normalizeListCard = (
     questionCount: count(vo.questionCount),
     solvedCount: Math.min(count(vo.solvedCount), count(vo.questionCount)),
     editable: vo.editable === true,
+    owner:
+      vo.ownerId == null
+        ? null
+        : {
+            id: String(vo.ownerId),
+            name: vo.ownerName || "未设置昵称",
+            avatar: vo.ownerAvatar ?? "",
+          },
   };
 };
 
@@ -101,6 +111,26 @@ export const loadOfficialLists = async () =>
     unwrap(
       await QuestionListControllerService.listOfficialQuestionLists(),
       "官方题单没加载出来"
+    )
+  );
+
+/** 好友分享给我的题单（只读），新分享的在前 */
+export const loadSharedLists = async () =>
+  normalizeCards(
+    unwrap(
+      await QuestionListControllerService.listSharedQuestionLists(),
+      "好友分享的题单没加载出来"
+    )
+  );
+
+/** 复制成我的题单，返回新题单的 id */
+export const copyList = async (id: ApiId) =>
+  String(
+    unwrap(
+      await QuestionListControllerService.copyQuestionList({
+        id: toGeneratedApiId(id),
+      }),
+      "复制失败"
     )
   );
 

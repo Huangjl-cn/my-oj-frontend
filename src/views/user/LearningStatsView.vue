@@ -6,6 +6,10 @@
         <p class="head-sub">只有你能看到</p>
       </div>
       <div class="head-end">
+        <button class="btn sm" type="button" @click="shareStats">
+          <AppIcon name="share" :size="15" />
+          分享战绩
+        </button>
         <button
           class="icon-btn tip-down tip-end"
           type="button"
@@ -330,6 +334,7 @@ import AppIcon from "@/components/ui/AppIcon.vue";
 import DifficultyBars from "@/components/user/DifficultyBars.vue";
 import SubmitCalendar from "@/components/user/SubmitCalendar.vue";
 import { useMyProgress } from "@/composables/useMyProgress";
+import { openShare } from "@/composables/useShare";
 import { useSubmitCalendar } from "@/composables/useSubmitCalendar";
 import {
   barWidth,
@@ -451,6 +456,10 @@ onBeforeUnmount(() => {
   window.removeEventListener("resize", onResize);
   if (resizeFrame) cancelAnimationFrame(resizeFrame);
 });
+
+/** 战绩发给好友：数字由后端按现在算好存下来 */
+const shareStats = () =>
+  openShare({ type: "stats", id: null, title: "我的做题战绩" });
 </script>
 
 <style scoped>

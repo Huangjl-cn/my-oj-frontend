@@ -34,6 +34,7 @@ const message = (
   senderId,
   type: "text",
   content: `第 ${id} 条`,
+  card: null,
   recalled: false,
   clientId: id ? `c-${id}` : `c-pending-${minute}`,
   createTime: new Date(2026, 11, 7, 10, minute).toISOString(),

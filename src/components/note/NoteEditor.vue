@@ -8,7 +8,16 @@
       <p>加载中…</p>
     </div>
     <template v-else>
-      <header class="editor-head">
+      <header v-if="readOnly" class="editor-head">
+        <h2 class="title-input readonly-title" :title="editor.title.value">
+          {{ editor.title.value || "未命名笔记" }}
+        </h2>
+        <div class="head-actions">
+          <span class="read-only">只读</span>
+          <ObsidianExport :note="exportNote" />
+        </div>
+      </header>
+      <header v-else class="editor-head">
         <input
           class="title-input"
           :value="editor.title.value"
@@ -30,6 +39,11 @@
             重试
           </button>
           <ObsidianExport :note="exportNote" />
+          <ShareMenu
+            type="note"
+            :id="editor.note.value.id"
+            :title="editor.title.value || '未命名笔记'"
+          />
           <button
             class="icon-btn tip-down tip-end"
             type="button"
@@ -52,6 +66,14 @@
           {{ editor.note.value.questionTitle ?? "题目已删除" }}
         </router-link>
         <span v-else class="free">自由笔记</span>
+        <span v-if="editor.note.value.owner" class="owner">
+          <UserAvatar
+            :avatar="editor.note.value.owner.avatar"
+            :name="editor.note.value.owner.name"
+            :size="18"
+          />
+          {{ editor.note.value.owner.name }} 分享
+        </span>
         <span v-if="editor.note.value.updateTime" class="updated">
           {{ formatDateTime(editor.note.value.updateTime) }} 更新
         </span>
@@ -77,7 +99,10 @@
         </span>
       </div>
 
-      <div class="editor-body">
+      <div v-if="readOnly" class="editor-body reader">
+        <MdViewer :value="editor.content.value" />
+      </div>
+      <div v-else class="editor-body">
         <MdEditor
           :value="editor.content.value"
           :mode="mode"
@@ -115,8 +140,10 @@ import {
 } from "vue";
 
 import ConfirmDialog from "@/components/common/ConfirmDialog.vue";
+import ShareMenu from "@/components/chat/ShareMenu.vue";
 import ObsidianExport from "@/components/note/ObsidianExport.vue";
 import AppIcon from "@/components/ui/AppIcon.vue";
+import UserAvatar from "@/components/user/UserAvatar.vue";
 import { useNoteEditor } from "@/composables/useNoteEditor";
 import { lastNoteChange } from "@/composables/useNoteSync";
 import { loadNote, Note, removeNote } from "@/services/note";
@@ -124,6 +151,9 @@ import { formatDateTime } from "@/utils/dateTime";
 
 const MdEditor = defineAsyncComponent(
   () => import("@/components/editor/MdEditor.vue")
+);
+const MdViewer = defineAsyncComponent(
+  () => import("@/components/editor/MdViewer.vue")
 );
 
 /** 一篇笔记的编辑区：自动保存、冲突处理、导出、删除。外面换 noteId 就换一篇（先把没存的存掉） */
@@ -140,6 +170,8 @@ const emit = defineEmits<{
 
 const editor = useNoteEditor();
 const loadError = ref("");
+/** 好友分享给我的：只能看 */
+const readOnly = computed(() => editor.note.value?.readOnly === true);
 const deleteOpen = ref(false);
 
 const stateText = computed(() => {
@@ -374,6 +406,30 @@ defineExpose({ flush: () => editor.flush() });
   line-height: 24px;
 }
 
+.owner {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* 别人的笔记：标题不能改，一行放不下就省略 */
+.readonly-title {
+  margin: 0;
+  overflow: hidden;
+  line-height: 40px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.read-only {
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  background: var(--fill);
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 24px;
+}
+
 .conflict {
   display: flex;
   flex-wrap: wrap;
@@ -408,5 +464,10 @@ defineExpose({ flush: () => editor.flush() });
 .editor-body :deep(.bytemd) {
   height: 100% !important;
   min-height: 320px;
+}
+
+.editor-body.reader {
+  display: block;
+  overflow-y: auto;
 }
 </style>

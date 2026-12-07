@@ -11,6 +11,8 @@ const note = (patch: Partial<Note> = {}): Note => ({
   version: 1,
   createTime: "",
   updateTime: "",
+  readOnly: false,
+  owner: null,
   ...patch,
 });
 

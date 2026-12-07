@@ -280,6 +280,7 @@ const send = async (id: string, content: string) => {
     senderId: me.value,
     type: "text",
     content,
+    card: null,
     recalled: false,
     clientId: newClientId(),
     createTime: new Date().toISOString(),
@@ -305,6 +306,13 @@ const deliver = async (id: string, pending: ChatMessage) => {
   }
 };
 
+/** 别处发出去的消息（分享的卡片）：先放进会话，不等推送 */
+const receive = (sent: ChatMessage) => {
+  const thread = threadOf(sent.conversationId);
+  thread.items = mergeMessages(thread.items, [sent]);
+  applyMessage(sent);
+};
+
 const retry = async (id: string, clientId: string) => {
   const thread = threadOf(id);
   const failed = thread.items.find((item) => item.clientId === clientId);
@@ -327,7 +335,9 @@ const applyRecall = (conversationId: string, messageId: string) => {
   const thread = threads.get(conversationId);
   if (thread) {
     thread.items = thread.items.map((item) =>
-      item.id === messageId ? { ...item, recalled: true, content: "" } : item
+      item.id === messageId
+        ? { ...item, recalled: true, content: "", card: null }
+        : item
     );
   }
   const conversation = conversationOf(conversationId);
@@ -336,6 +346,7 @@ const applyRecall = (conversationId: string, messageId: string) => {
       ...conversation.lastMessage,
       recalled: true,
       content: "",
+      card: null,
     };
   }
 };
@@ -343,7 +354,8 @@ const applyRecall = (conversationId: string, messageId: string) => {
 const recall = async (conversationId: string, target: ChatMessage) => {
   try {
     await recallChatMessage(target.id);
-    recalledTexts.set(target.id, target.content);
+    // 文字才能「重新编辑」；卡片撤回了就没了
+    if (target.type === "text") recalledTexts.set(target.id, target.content);
     applyRecall(conversationId, target.id);
   } catch (error) {
     toastError(error, "撤回失败");
@@ -494,6 +506,7 @@ export function useChat() {
     loadOlder,
     catchUp,
     send,
+    receive,
     retry,
     discard,
     recall,

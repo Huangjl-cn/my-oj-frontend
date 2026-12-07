@@ -136,6 +136,33 @@ requestBody: DeleteRequest,
     }
 
     /**
+     * 分享过的：会话里没撤回的卡片，新的在前；type 为空是全部，beforeId 往前翻
+     * @param conversationId 
+     * @param type 
+     * @param beforeId 
+     * @param limit 
+     * @returns BaseResponseListChatMessageVO OK
+     * @throws ApiError
+     */
+    public static listChatShared(
+conversationId: number,
+type?: string,
+beforeId?: number,
+limit?: number,
+): CancelablePromise<BaseResponseListChatMessageVO> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/chat/shared',
+            query: {
+                'conversationId': conversationId,
+                'type': type,
+                'beforeId': beforeId,
+                'limit': limit,
+            },
+        });
+    }
+
+    /**
      * 消息：afterId 取它之后的（补拉），否则取 beforeId 之前的（往上翻），都按时间正序
      * @param conversationId 
      * @param beforeId 

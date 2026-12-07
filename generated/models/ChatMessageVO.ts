@@ -3,6 +3,8 @@
 /* tslint:disable */
 /* eslint-disable */
 
+import type { ChatCardVO } from './ChatCardVO';
+
 /**
  * 聊天消息
  */
@@ -20,13 +22,22 @@ export type ChatMessageVO = {
      */
     senderId?: number;
     /**
-     * text 文字 / system 系统提示
+     * text 文字 / system 系统提示 / card 卡片
      */
     type?: string;
     /**
-     * 正文；撤回后为空
+     * 正文；卡片消息是附言（可以为空）；撤回后为空
      */
     content?: string;
+    /**
+     * 卡片类型（卡片消息才有）：question / solution / submission / note / list / stats
+     */
+    cardType?: string;
+    /**
+     * 卡片指向的对象 id
+     */
+    cardId?: number;
+    card?: ChatCardVO;
     /**
      * 已撤回
      */

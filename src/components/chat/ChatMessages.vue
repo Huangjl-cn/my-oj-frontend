@@ -55,7 +55,18 @@
           />
           <span v-else class="avatar-space" />
           <div class="bubble-line">
-            <div class="bubble">
+            <div v-if="row.message.card" class="card-stack">
+              <ChatCard
+                :card="row.message.card"
+                :from-me="row.mine"
+                :sender-name="peerName"
+                @open="(card) => emit('open-card', card)"
+              />
+              <div v-if="row.message.content" class="bubble">
+                <MessageContent :content="row.message.content" />
+              </div>
+            </div>
+            <div v-else class="bubble">
               <MessageContent :content="row.message.content" />
             </div>
             <span
@@ -123,6 +134,7 @@ import {
   watch,
 } from "vue";
 
+import ChatCard from "@/components/chat/cards/ChatCard.vue";
 import MessageContent from "@/components/chat/MessageContent.vue";
 import AppIcon from "@/components/ui/AppIcon.vue";
 import UserAvatar from "@/components/user/UserAvatar.vue";
@@ -131,8 +143,10 @@ import {
   buildTimeline,
   canRecall,
   Conversation,
+  conversationName,
   firstUnreadId,
 } from "@/services/chat";
+import type { ChatCard as Card } from "@/services/chatCards";
 
 const props = defineProps({
   conversation: { type: Object as PropType<Conversation>, required: true },
@@ -143,7 +157,10 @@ const props = defineProps({
 
 const emit = defineEmits<{
   (event: "reedit", text: string): void;
+  (event: "open-card", card: Card): void;
 }>();
+
+const peerName = computed(() => conversationName(props.conversation));
 
 const chat = useChat();
 const { recalledTexts, retry, discard, recall } = chat;
@@ -354,6 +371,18 @@ watch(
 .message-row.mine .bubble {
   background: var(--primary);
   color: var(--on-primary);
+}
+
+/* 卡片在上，附言跟在下面，靠自己这边对齐 */
+.card-stack {
+  min-width: 0;
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
+
+.message-row.mine .card-stack {
+  justify-items: end;
 }
 
 .state {
