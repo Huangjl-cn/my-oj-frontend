@@ -8,4 +8,5 @@ export type UserUpdateMyRequest = {
     userAvatar?: string;
     userProfile?: string;
     messagePermission?: string;
+    showSolved?: boolean;
 };

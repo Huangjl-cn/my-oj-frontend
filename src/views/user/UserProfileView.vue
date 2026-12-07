@@ -18,6 +18,14 @@
             <AppIcon name="clock" :size="14" />
             {{ formatDateTime(loginUser.createTime).slice(0, 10) }} 加入
           </p>
+          <router-link
+            v-if="loginUser.id"
+            class="btn sm home-link"
+            :to="`/u/${loginUser.id}`"
+          >
+            <AppIcon name="user" :size="15" />
+            我的主页
+          </router-link>
         </section>
 
         <section class="panel progress">
@@ -96,7 +104,7 @@
         </section>
 
         <section class="panel form-panel">
-          <h2>消息</h2>
+          <h2>消息和主页</h2>
           <p class="form-hint">陌生人在你回复前只能发一条</p>
           <MessageSettings />
         </section>
@@ -348,6 +356,11 @@ const savePassword = async () => {
   margin: 14px 0 0;
   color: var(--faint);
   font-size: 12.5px;
+}
+
+.home-link {
+  margin-top: 14px;
+  text-decoration: none;
 }
 
 .progress {

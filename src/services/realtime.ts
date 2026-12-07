@@ -7,6 +7,7 @@ export const REALTIME_EVENTS = [
   "denied",
   "message",
   "recall",
+  "reaction",
   "read",
   "conversation",
   "friend",

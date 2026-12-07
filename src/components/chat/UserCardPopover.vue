@@ -22,6 +22,7 @@
         <UserCard
           v-if="card"
           :card="card"
+          :home-tab="homeTab"
           @changed="load"
           @navigate="open = false"
         />
@@ -38,11 +39,13 @@ import UserCard from "@/components/chat/UserCard.vue";
 import { fetchUserCard, UserCard as Card } from "@/services/friend";
 
 /**
- * 点头像、名字弹出用户卡片（加好友、发消息）。卡片放在 body 下，面板的 overflow 挡不住；
- * 点外面、按 Esc、页面滚动时关掉
+ * 点头像、名字弹出用户卡片（主页、加好友、发消息）。卡片放在 body 下，面板的 overflow 挡不住；
+ * 点外面、按 Esc、按钮被滚走时关掉
  */
 const props = defineProps({
   userId: { type: String, required: true },
+  /** 卡片上「主页」打开哪一栏 */
+  homeTab: { type: String, default: "" },
 });
 
 const WIDTH = 300;
@@ -91,8 +94,11 @@ const onPointerDown = (event: PointerEvent) => {
 const onKeydown = (event: KeyboardEvent) => {
   if (event.key === "Escape") open.value = false;
 };
+/** 只有按钮跟着滚走了才关：滚的是整页，或者是包着按钮的那块（聊天列表滚动不影响顶栏的卡片） */
 const onScroll = (event: Event) => {
-  if (popover.value?.contains(event.target as Node)) return;
+  const target = event.target as Node | null;
+  if (!target || popover.value?.contains(target)) return;
+  if (trigger.value && !target.contains(trigger.value)) return;
   open.value = false;
 };
 

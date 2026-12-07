@@ -16,6 +16,10 @@ export type ChatSendRequest = {
      */
     content?: string;
     /**
+     * OJ 表情的标识（ChatStickers）；有值时发表情，content 不用填
+     */
+    sticker?: string;
+    /**
      * 页面生成的 id（最长 64）：发送重试时不重复保存
      */
     clientId?: string;

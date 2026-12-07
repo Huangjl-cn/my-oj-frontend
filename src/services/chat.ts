@@ -1,12 +1,14 @@
 import {
   ChatControllerService,
   ChatMessageVO,
+  ChatReactionVO,
   ChatUnreadVO,
   ChatUserVO,
   ConversationVO,
 } from "../../generated";
 import { ApiId, toGeneratedApiId } from "@/services/apiId";
 import { cardPreview, ChatCard, normalizeChatCard } from "@/services/chatCards";
+import { stickerPreview } from "@/services/stickers";
 
 /**
  * 一对一聊天（后端 /chat/*，说明见后端仓库 docs/frontend/chat.md）：类型、整理后端数据、聊天窗口里的
@@ -34,15 +36,21 @@ export type ConversationState =
   | "blocked"
   | "gone";
 
+export type ChatReaction = { userId: string; emoji: string };
+
 export type ChatMessage = {
   id: string;
   conversationId: string;
   senderId: string;
-  /** card：分享的卡片，content 是附言 */
-  type: "text" | "system" | "card";
+  /** card：分享的卡片，content 是附言；sticker：OJ 表情，content 是表情的 key */
+  type: "text" | "system" | "card" | "sticker";
   content: string;
   card: ChatCard | null;
   recalled: boolean;
+  /** 管理员因举报删掉的（recalled 也是 true） */
+  removed: boolean;
+  /** 表情回应，先回应的在前 */
+  reactions: ChatReaction[];
   clientId: string;
   createTime: string;
   /** 只在页面上：还没发出去 / 发送失败 */
@@ -71,6 +79,10 @@ export type ChatUnread = {
   quiet: boolean;
   strangers: number;
   friendRequests: number;
+  /** 我被禁止私信到什么时候；没禁为空 */
+  mutedUntil: string;
+  /** 我被多人举报、还没处理完：不能给陌生人发消息 */
+  paused: boolean;
 };
 
 const STATES: ConversationState[] = [
@@ -97,10 +109,17 @@ export const normalizeChatUser = (raw?: ChatUserVO | null): ChatUser | null =>
         userRole: text(raw.userRole),
       };
 
-const messageType = (raw: ChatMessageVO): ChatMessage["type"] => {
-  if (raw.type === "system") return "system";
-  return raw.type === "card" ? "card" : "text";
-};
+const MESSAGE_TYPES: ChatMessage["type"][] = ["system", "card", "sticker"];
+
+const messageType = (raw: ChatMessageVO): ChatMessage["type"] =>
+  MESSAGE_TYPES.find((type) => type === raw.type) ?? "text";
+
+export const normalizeReactions = (
+  raw?: ChatReactionVO[] | null
+): ChatReaction[] =>
+  (raw ?? [])
+    .filter((item) => item?.userId !== undefined && item?.emoji)
+    .map((item) => ({ userId: text(item.userId), emoji: text(item.emoji) }));
 
 export const normalizeMessage = (raw: ChatMessageVO): ChatMessage => ({
   id: text(raw.id),
@@ -113,6 +132,8 @@ export const normalizeMessage = (raw: ChatMessageVO): ChatMessage => ({
       ? normalizeChatCard(raw.card, raw.cardType)
       : null,
   recalled: Boolean(raw.recalled),
+  removed: Boolean(raw.removed),
+  reactions: raw.recalled ? [] : normalizeReactions(raw.reactions),
   clientId: text(raw.clientId),
   createTime: text(raw.createTime),
 });
@@ -142,6 +163,8 @@ export const normalizeUnread = (raw?: ChatUnreadVO | null): ChatUnread => ({
   quiet: Boolean(raw?.quiet),
   strangers: Math.max(0, Number(raw?.strangers) || 0),
   friendRequests: Math.max(0, Number(raw?.friendRequests) || 0),
+  mutedUntil: text(raw?.mutedUntil),
+  paused: Boolean(raw?.paused),
 });
 
 // ===== id：雪花 id 是字符串，先比长度再比字典序 =====
@@ -174,6 +197,7 @@ export const messagePreview = (
   myId: string
 ): string => {
   if (!message) return "";
+  if (message.removed) return "一条消息因违规被删除";
   if (message.recalled) {
     return message.senderId === myId
       ? "你撤回了一条消息"
@@ -181,6 +205,7 @@ export const messagePreview = (
   }
   if (message.type === "card")
     return cardPreview(message.card, message.content);
+  if (message.type === "sticker") return stickerPreview(message.content);
   return message.content
     .replace(/```[\s\S]*?(```|$)/g, " [代码] ")
     .replace(/\s+/g, " ")
@@ -196,8 +221,30 @@ export const sortConversations = (list: Conversation[]) =>
     return tb - ta || compareIds(b.id, a.id);
   });
 
-/** 输入框为什么不能用（能发时为空） */
-export const composerLock = (conversation: Conversation): string => {
+const formatUntil = (value: string) => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const pad = (part: number) => String(part).padStart(2, "0");
+  return `${date.getMonth() + 1}月${date.getDate()}日 ${pad(
+    date.getHours()
+  )}:${pad(date.getMinutes())}`;
+};
+
+/** 输入框为什么不能用（能发时为空）；restriction 是我因为被举报受的限制 */
+export const composerLock = (
+  conversation: Conversation,
+  restriction: Pick<ChatUnread, "mutedUntil" | "paused"> = {
+    mutedUntil: "",
+    paused: false,
+  }
+): string => {
+  if (restriction.mutedUntil && Date.parse(restriction.mutedUntil) > Date.now())
+    return `你被禁止私信到 ${formatUntil(restriction.mutedUntil)}`;
+  if (
+    restriction.paused &&
+    !["friend", "blocked", "gone"].includes(conversation.state)
+  )
+    return "你被多人举报，暂时不能给陌生人发消息";
   switch (conversation.state) {
     case "waiting":
       return "对方回复前只能发一条";
@@ -354,6 +401,53 @@ export const mergeMessages = (
     if (b.id) return 1;
     return (Date.parse(a.createTime) || 0) - (Date.parse(b.createTime) || 0);
   });
+};
+
+// ===== 表情回应 =====
+
+/** 好友和已经聊起来的陌生人才能回应 */
+export const canReact = (conversation: Conversation) =>
+  conversation.state === "friend" || conversation.state === "open";
+
+export type ReactionGroup = {
+  emoji: string;
+  count: number;
+  /** 里面有我的 */
+  mine: boolean;
+  userIds: string[];
+};
+
+/** 同一个表情并成一个，按第一次出现的顺序 */
+export const groupReactions = (
+  reactions: ChatReaction[],
+  myId: string
+): ReactionGroup[] => {
+  const groups = new Map<string, ReactionGroup>();
+  for (const reaction of reactions) {
+    const group = groups.get(reaction.emoji) ?? {
+      emoji: reaction.emoji,
+      count: 0,
+      mine: false,
+      userIds: [],
+    };
+    group.count += 1;
+    group.mine ||= reaction.userId === myId;
+    group.userIds.push(reaction.userId);
+    groups.set(reaction.emoji, group);
+  }
+  return [...groups.values()];
+};
+
+/** 我点了一个表情之后的回应：点自己已经选的是取消，否则换成它（每人只留一个） */
+export const toggleReaction = (
+  reactions: ChatReaction[],
+  myId: string,
+  emoji: string
+): { reactions: ChatReaction[]; emoji: string | null } => {
+  const mine = reactions.find((reaction) => reaction.userId === myId);
+  const others = reactions.filter((reaction) => reaction.userId !== myId);
+  if (mine?.emoji === emoji) return { reactions: others, emoji: null };
+  return { reactions: [...others, { userId: myId, emoji }], emoji };
 };
 
 export const RECALL_WINDOW_MS = 2 * 60_000;
@@ -526,19 +620,34 @@ export const fetchMessages = async (
     ) ?? []
   ).map(normalizeMessage);
 
+/** 发文字；sticker 有值时发 OJ 表情（content 不用） */
 export const postMessage = async (
   conversationId: ApiId,
   content: string,
-  clientId: string
+  clientId: string,
+  sticker?: string
 ) =>
   normalizeMessage(
     unwrap(
       await ChatControllerService.sendChatMessage({
         conversationId: id(conversationId),
-        content,
+        content: sticker ? undefined : content,
+        sticker,
         clientId,
       }),
       "发送失败"
+    )
+  );
+
+/** 回应一条消息，emoji 为空是取消；返回这条消息现在全部的回应 */
+export const reactToMessage = async (messageId: ApiId, emoji: string | null) =>
+  normalizeReactions(
+    unwrap(
+      await ChatControllerService.reactChatMessage({
+        messageId: id(messageId),
+        emoji: emoji ?? undefined,
+      }),
+      "回应失败"
     )
   );
 

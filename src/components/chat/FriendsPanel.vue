@@ -99,6 +99,14 @@
                 <AppIcon name="more" :size="17" />
               </button>
               <div v-if="menuFor === friend.userId" class="menu" role="menu">
+                <router-link
+                  class="menu-item"
+                  :to="`/u/${friend.userId}`"
+                  role="menuitem"
+                >
+                  <AppIcon name="user" :size="16" />
+                  主页
+                </router-link>
                 <button
                   class="menu-item"
                   type="button"
@@ -398,6 +406,7 @@ h3 {
 
 .menu-item {
   display: flex;
+  text-decoration: none;
   align-items: center;
   gap: 10px;
   padding: 8px 10px;

@@ -167,6 +167,7 @@ import { RailMenuItem } from "@/components/layout/railMenu";
 import AppIcon from "@/components/ui/AppIcon.vue";
 import UserAvatar from "@/components/user/UserAvatar.vue";
 import { useChat } from "@/composables/useChat";
+import { usePendingReports } from "@/composables/usePendingReports";
 import { usePendingReviews } from "@/composables/usePendingReviews";
 import { useSubmitCalendar } from "@/composables/useSubmitCalendar";
 import { useTheme } from "@/composables/useTheme";
@@ -250,13 +251,18 @@ const authorItems: RailMenuItem[] = [
   { label: "我的题目", icon: "files", to: "/my/question" },
 ];
 
-// 管理员：「题目管理」上显示待审核的题数，有待审核的直接打开待审核列表
+// 管理员：「题目管理」上显示待审核的题数，有待审核的直接打开待审核列表；「举报处理」上是待处理的举报数
 const { count: pendingReviews, refresh: refreshPendingReviews } =
   usePendingReviews();
+const { count: pendingReports, refresh: refreshPendingReports } =
+  usePendingReports();
 watch(
   isAdmin,
   (admin) => {
-    if (admin) void refreshPendingReviews();
+    if (admin) {
+      void refreshPendingReviews();
+      void refreshPendingReports();
+    }
   },
   { immediate: true }
 );
@@ -272,10 +278,17 @@ const adminItems = computed<RailMenuItem[]>(() => [
   },
   { label: "用户管理", icon: "users", to: "/manage/user" },
   { label: "图片管理", icon: "image", to: "/manage/image" },
+  {
+    label: "举报处理",
+    icon: "flag",
+    to: "/manage/report",
+    badge: pendingReports.value,
+  },
 ]);
 
-const accountItems: RailMenuItem[] = [
-  { label: "个人中心", icon: "user", to: "/profile" },
+const accountItems = computed<RailMenuItem[]>(() => [
+  { label: "我的主页", icon: "user", to: `/u/${loginUser.value?.id ?? ""}` },
+  { label: "个人中心", icon: "settings", to: "/profile" },
   {
     label: "退出登录",
     icon: "log-out",
@@ -284,7 +297,7 @@ const accountItems: RailMenuItem[] = [
       showLogoutDialog.value = true;
     },
   },
-];
+]);
 
 const confirmLogout = async () => {
   const response = await UserControllerService.userLogout();

@@ -5,6 +5,7 @@ import { onRealtime } from "@/composables/useRealtime";
 import {
   ChatError,
   ChatMessage,
+  ChatReaction,
   ChatUnread,
   Conversation,
   fetchConversation,
@@ -18,15 +19,18 @@ import {
   newClientId,
   normalizeMessage,
   openConversationWith,
+  normalizeReactions,
   postMessage,
+  reactToMessage,
   recallChatMessage,
   removeConversation,
   saveDraft,
   sortConversations,
+  toggleReaction,
   unreadBadge,
   updateConversationSetting,
 } from "@/services/chat";
-import type { ChatMessageVO } from "../../generated";
+import type { ChatMessageVO, ChatReactionVO } from "../../generated";
 
 /**
  * 聊天的数据（整个页面一份）：侧栏的未读、会话列表、每个会话加载过的消息。
@@ -48,6 +52,8 @@ const emptyUnread = (): ChatUnread => ({
   quiet: false,
   strangers: 0,
   friendRequests: 0,
+  mutedUntil: "",
+  paused: false,
 });
 
 const unread = ref<ChatUnread>(emptyUnread());
@@ -272,20 +278,36 @@ const applyMessage = (incoming: ChatMessage) => {
   notePeerActivity(conversation);
 };
 
+const pendingMessage = (
+  id: string,
+  type: "text" | "sticker",
+  content: string
+): ChatMessage => ({
+  id: "",
+  conversationId: id,
+  senderId: me.value,
+  type,
+  content,
+  card: null,
+  recalled: false,
+  removed: false,
+  reactions: [],
+  clientId: newClientId(),
+  createTime: new Date().toISOString(),
+  status: "sending",
+});
+
 const send = async (id: string, content: string) => {
   const thread = threadOf(id);
-  const pending: ChatMessage = {
-    id: "",
-    conversationId: id,
-    senderId: me.value,
-    type: "text",
-    content,
-    card: null,
-    recalled: false,
-    clientId: newClientId(),
-    createTime: new Date().toISOString(),
-    status: "sending",
-  };
+  const pending = pendingMessage(id, "text", content);
+  thread.items = mergeMessages(thread.items, [pending]);
+  await deliver(id, pending);
+};
+
+/** 发 OJ 表情 */
+const sendSticker = async (id: string, key: string) => {
+  const thread = threadOf(id);
+  const pending = pendingMessage(id, "sticker", key);
   thread.items = mergeMessages(thread.items, [pending]);
   await deliver(id, pending);
 };
@@ -293,7 +315,12 @@ const send = async (id: string, content: string) => {
 const deliver = async (id: string, pending: ChatMessage) => {
   const thread = threadOf(id);
   try {
-    const sent = await postMessage(id, pending.content, pending.clientId);
+    const sent = await postMessage(
+      id,
+      pending.content,
+      pending.clientId,
+      pending.type === "sticker" ? pending.content : undefined
+    );
     thread.items = mergeMessages(thread.items, [sent]);
     applyMessage(sent);
   } catch (error) {
@@ -331,23 +358,60 @@ const discard = (id: string, clientId: string) => {
   );
 };
 
-const applyRecall = (conversationId: string, messageId: string) => {
+/** 撤回，或者管理员因举报删掉（removed） */
+const applyRecall = (
+  conversationId: string,
+  messageId: string,
+  removed = false
+) => {
+  const gone = (item: ChatMessage): ChatMessage => ({
+    ...item,
+    recalled: true,
+    removed: removed || item.removed,
+    content: "",
+    card: null,
+    reactions: [],
+  });
   const thread = threads.get(conversationId);
   if (thread) {
     thread.items = thread.items.map((item) =>
-      item.id === messageId
-        ? { ...item, recalled: true, content: "", card: null }
-        : item
+      item.id === messageId ? gone(item) : item
     );
   }
   const conversation = conversationOf(conversationId);
   if (conversation?.lastMessage?.id === messageId) {
-    conversation.lastMessage = {
-      ...conversation.lastMessage,
-      recalled: true,
-      content: "",
-      card: null,
-    };
+    conversation.lastMessage = gone(conversation.lastMessage);
+  }
+};
+
+const applyReactions = (
+  conversationId: string,
+  messageId: string,
+  reactions: ChatReaction[]
+) => {
+  const thread = threads.get(conversationId);
+  if (!thread) return;
+  thread.items = thread.items.map((item) =>
+    item.id === messageId && !item.recalled ? { ...item, reactions } : item
+  );
+};
+
+/** 点一个表情回应：先在页面上改（每人一个，点自己的是取消），失败就改回去 */
+const react = async (
+  conversationId: string,
+  target: ChatMessage,
+  emoji: string
+) => {
+  if (!target.id) return;
+  const before = target.reactions;
+  const next = toggleReaction(before, me.value, emoji);
+  applyReactions(conversationId, target.id, next.reactions);
+  try {
+    const saved = await reactToMessage(target.id, next.emoji);
+    applyReactions(conversationId, target.id, saved);
+  } catch (error) {
+    applyReactions(conversationId, target.id, before);
+    toastError(error, "回应失败");
   }
 };
 
@@ -420,12 +484,23 @@ const subscribe = () => {
       if (incoming.conversationId === activeId.value) markRead(activeId.value);
     }),
     onRealtime("recall", (data) => {
-      const { conversationId, messageId } = (data ?? {}) as Record<
+      const { conversationId, messageId, removed } = (data ?? {}) as Record<
         string,
         unknown
       >;
-      applyRecall(String(conversationId), String(messageId));
+      applyRecall(String(conversationId), String(messageId), removed === true);
       refreshUnread();
+    }),
+    onRealtime("reaction", (data) => {
+      const { conversationId, messageId, reactions } = (data ?? {}) as Record<
+        string,
+        unknown
+      >;
+      applyReactions(
+        String(conversationId),
+        String(messageId),
+        normalizeReactions(reactions as ChatReactionVO[])
+      );
     }),
     onRealtime("read", (data) => {
       const { conversationId, lastReadId } = (data ?? {}) as Record<
@@ -480,6 +555,11 @@ export function resetChat() {
 }
 
 const badge = computed(() => unreadBadge(unread.value));
+/** 我因为被举报受的限制（输入框按它锁） */
+const restriction = computed(() => ({
+  mutedUntil: unread.value.mutedUntil,
+  paused: unread.value.paused,
+}));
 const sorted = computed(() => sortConversations(conversations.value));
 
 export function useChat() {
@@ -487,6 +567,7 @@ export function useChat() {
     me,
     unread,
     badge,
+    restriction,
     conversations: sorted,
     conversationsLoaded,
     conversationsLoading,
@@ -506,6 +587,8 @@ export function useChat() {
     loadOlder,
     catchUp,
     send,
+    sendSticker,
+    react,
     receive,
     retry,
     discard,

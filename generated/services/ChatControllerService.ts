@@ -7,9 +7,11 @@ import type { BaseResponseChatMessageVO } from '../models/BaseResponseChatMessag
 import type { BaseResponseChatUnreadVO } from '../models/BaseResponseChatUnreadVO';
 import type { BaseResponseConversationVO } from '../models/BaseResponseConversationVO';
 import type { BaseResponseListChatMessageVO } from '../models/BaseResponseListChatMessageVO';
+import type { BaseResponseListChatReactionVO } from '../models/BaseResponseListChatReactionVO';
 import type { BaseResponseListConversationVO } from '../models/BaseResponseListConversationVO';
 import type { ChatConversationUpdateRequest } from '../models/ChatConversationUpdateRequest';
 import type { ChatOpenRequest } from '../models/ChatOpenRequest';
+import type { ChatReactRequest } from '../models/ChatReactRequest';
 import type { ChatReadRequest } from '../models/ChatReadRequest';
 import type { ChatRecallRequest } from '../models/ChatRecallRequest';
 import type { ChatSendRequest } from '../models/ChatSendRequest';
@@ -39,7 +41,7 @@ requestBody: ChatReadRequest,
     }
 
     /**
-     * 发消息
+     * 发消息：文字，或者 OJ 表情（sticker）
      * @param requestBody 
      * @returns BaseResponseChatMessageVO OK
      * @throws ApiError
@@ -67,6 +69,23 @@ requestBody: ChatRecallRequest,
         return __request(OpenAPI, {
             method: 'POST',
             url: '/chat/message/recall',
+            body: requestBody,
+            mediaType: 'application/json',
+        });
+    }
+
+    /**
+     * 表情回应：每人对一条消息只留一个，换一个就替换，emoji 为空是取消；返回这条消息现在全部的回应
+     * @param requestBody 
+     * @returns BaseResponseListChatReactionVO OK
+     * @throws ApiError
+     */
+    public static reactChatMessage(
+requestBody: ChatReactRequest,
+): CancelablePromise<BaseResponseListChatReactionVO> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/chat/message/react',
             body: requestBody,
             mediaType: 'application/json',
         });

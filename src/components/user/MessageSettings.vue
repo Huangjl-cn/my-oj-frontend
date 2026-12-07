@@ -9,6 +9,15 @@
         @update:model-value="save"
       />
     </div>
+    <div class="field inline">
+      <span class="field-label">主页显示做题记录</span>
+      <UiSwitch
+        :model-value="showSolved"
+        label="主页显示做题记录"
+        :disabled="saving"
+        @update:model-value="saveShowSolved"
+      />
+    </div>
     <div class="field">
       <span class="field-label">黑名单</span>
       <div v-if="blocked.length" class="blocked">
@@ -35,12 +44,13 @@ import { computed, onMounted, ref } from "vue";
 import { useStore } from "vuex";
 
 import UiSegmented from "@/components/ui/UiSegmented.vue";
+import UiSwitch from "@/components/ui/UiSwitch.vue";
 import UserAvatar from "@/components/user/UserAvatar.vue";
 import { useFriends } from "@/composables/useFriends";
 import { UserControllerService } from "../../../generated";
 
 /**
- * 个人中心「消息」：谁能给我发消息（所有人 / 只有好友），黑名单
+ * 个人中心「消息和主页」：谁能给我发消息（所有人 / 只有好友），主页显示不显示做题记录，黑名单
  */
 const OPTIONS = [
   { value: "all", label: "所有人" },
@@ -58,13 +68,18 @@ const permission = computed(() =>
     : "all"
 );
 
-const save = async (value: string) => {
-  if (saving.value || value === permission.value) return;
+/** 没设过（老账号）也是显示 */
+const showSolved = computed(
+  () => store.state.user.loginUser?.showSolved !== false
+);
+
+const update = async (change: {
+  messagePermission?: string;
+  showSolved?: boolean;
+}) => {
   saving.value = true;
   try {
-    const response = await UserControllerService.updateMyUser({
-      messagePermission: value,
-    });
+    const response = await UserControllerService.updateMyUser(change);
     if (response.code !== 0) throw new Error(response.message || "保存失败");
     await store.dispatch("user/getLoginUser");
     message.success("已保存");
@@ -73,6 +88,16 @@ const save = async (value: string) => {
   } finally {
     saving.value = false;
   }
+};
+
+const save = (value: string) => {
+  if (saving.value || value === permission.value) return;
+  void update({ messagePermission: value });
+};
+
+const saveShowSolved = (value: boolean) => {
+  if (saving.value) return;
+  void update({ showSolved: value });
 };
 
 const unblock = (userId: string) => friends.unblock(userId);
@@ -84,6 +109,14 @@ onMounted(() => void friends.loadBlocked());
 .message-settings {
   display: grid;
   gap: 16px;
+}
+
+/* 开关和名字在一行 */
+.field.inline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .blocked {
