@@ -179,18 +179,20 @@ h2 {
   cursor: pointer;
 }
 
+/* 分隔线和文字左右对齐、两头是直的 */
 .row + .row {
-  box-shadow: 0 -1px 0 var(--line);
+  background: linear-gradient(var(--line), var(--line)) center top /
+    calc(100% - 28px) 1px no-repeat;
 }
 
 .row:hover,
 .row:focus-visible {
   background: var(--fill);
-  box-shadow: none;
 }
 
-.row:hover + .row {
-  box-shadow: none;
+.row:hover + .row,
+.row:focus-visible + .row {
+  background: transparent;
 }
 
 /* 格子比内容窄时裁掉、末尾省略号，不画到隔壁格子里 */

@@ -1,10 +1,7 @@
 <template>
   <div class="page">
     <section class="panel page-head">
-      <h1>
-        图片管理
-        <span v-if="overview" class="count num">{{ overview.totalCount }}</span>
-      </h1>
+      <h1>图片管理</h1>
       <div class="head-end">
         <button
           class="icon-btn tip-down tip-end"
@@ -12,7 +9,7 @@
           data-tip="刷新"
           aria-label="刷新"
           :disabled="loading"
-          @click="refresh"
+          @click="refreshAll"
         >
           <AppIcon :name="loading ? 'spinner' : 'refresh'" :size="16" />
         </button>
@@ -38,66 +35,76 @@
               删除没人用、上传超过 {{ overview?.graceDays ?? 7 }} 天的图
             </p>
           </div>
-          <button
-            class="btn sm"
-            type="button"
-            :disabled="running || starting"
-            @click="askCleanup"
-          >
-            <AppIcon
-              :name="running ? 'spinner' : 'play'"
-              :size="14"
-              :class="{ spin: running }"
-            />
-            {{ running ? "清理中" : "立即清理" }}
-          </button>
+          <div class="section-end">
+            <span v-if="overview" class="next-run num">
+              {{
+                overview.cleanupEnabled
+                  ? `下次 ${formatDateTime(overview.nextRunTime)}`
+                  : "自动清理已关闭"
+              }}
+            </span>
+            <button
+              class="btn sm"
+              type="button"
+              :disabled="running || starting"
+              @click="askCleanup"
+            >
+              <AppIcon
+                :name="running ? 'spinner' : 'play'"
+                :size="14"
+                :class="{ spin: running }"
+              />
+              {{ running ? "清理中" : "立即清理" }}
+            </button>
+          </div>
         </header>
-        <p v-if="overview" class="next-run">
-          <template v-if="overview.cleanupEnabled">
-            下次
-            <b class="num">{{ formatDateTime(overview.nextRunTime) }}</b>
-            · 待删 <b class="num">{{ overview.pendingCount }}</b> 张 ·
-            {{ formatBytes(overview.pendingBytes ?? 0) }}
-          </template>
-          <template v-else>自动清理已关闭</template>
-        </p>
 
-        <div class="list-rows table runs-cols">
+        <div class="list-rows table compact runs-cols">
           <div v-if="runs.length" class="list-head">
             <span>时间</span>
             <span>方式</span>
             <span>结果</span>
-            <span>删了</span>
-            <span>腾出</span>
-            <span>备注</span>
+            <span class="end">删除</span>
+            <span class="end">释放</span>
           </div>
-          <div v-for="run in runs" :key="String(run.id)" class="list-row">
+          <div v-for="run in pagedRuns" :key="String(run.id)" class="list-row">
             <time class="cell-muted num" :title="durationOf(run)">
               {{ formatDateTime(run.startTime) }}
             </time>
             <span class="cell-muted" :title="triggerOf(run)">
               {{ triggerOf(run) }}
             </span>
-            <span :class="['run-status', describeCleanupStatus(run).tone]">
-              {{ describeCleanupStatus(run).label }}
+            <span
+              :class="[
+                'run-status',
+                describeCleanupRun(run).tone,
+                { 'has-detail': describeCleanupRun(run).detail },
+              ]"
+              :data-tip="describeCleanupRun(run).detail || undefined"
+            >
+              {{ describeCleanupRun(run).label }}
             </span>
-            <span class="cell-stat num">{{ run.deletedCount ?? 0 }}</span>
-            <span class="cell-stat num">
+            <span class="cell-stat num end">{{ run.deletedCount ?? 0 }}</span>
+            <span class="cell-stat num end">
               {{ formatBytes(run.freedBytes ?? 0) }}
-            </span>
-            <span class="cell-faint" :title="noteOf(run)">
-              {{ noteOf(run) }}
             </span>
           </div>
           <div v-if="!runs.length && !loading" class="list-empty">
             <p>暂无记录</p>
           </div>
         </div>
+        <UiPagination
+          class="runs-pager"
+          :current="runPage"
+          :total="runs.length"
+          :page-size="RUN_PAGE_SIZE"
+          @change="runPage = $event"
+        />
       </section>
 
-      <!-- ===== 上传限额 ===== -->
+      <!-- ===== 默认限额 ===== -->
       <section class="panel form-panel limits">
-        <h2>上传限额</h2>
+        <h2>默认限额</h2>
         <p class="form-hint">管理员不受限</p>
         <div class="limit-fields">
           <label class="field">
@@ -162,27 +169,122 @@
       <section class="panel form-panel delete">
         <h2>删除图片</h2>
         <p class="form-hint">立即删除，不等清理</p>
-        <div class="delete-row">
-          <UiInput
-            v-model="deleteUrl"
-            icon="search"
-            placeholder="图片地址"
-            clearable
-            aria-label="要删除的图片地址"
-          />
-          <button
-            class="btn sm delete-btn"
-            type="button"
-            :disabled="!deleteUrl.trim() || deleting"
-            @click="deleteOpen = true"
+        <label class="field">
+          <span class="field-label">图片地址</span>
+          <div class="delete-row">
+            <UiInput
+              v-model="deleteUrl"
+              icon="search"
+              placeholder="/img/… 或完整地址"
+              clearable
+              aria-label="要删除的图片地址"
+            />
+            <button
+              class="btn sm delete-btn"
+              type="button"
+              :disabled="!deleteUrl.trim() || deleting"
+              @click="deleteOpen = true"
+            >
+              <AppIcon name="trash" :size="14" />
+              删除
+            </button>
+          </div>
+        </label>
+      </section>
+
+      <!-- ===== 单独限额 ===== -->
+      <section class="panel form-panel user-limits">
+        <header class="section-head">
+          <div>
+            <h2>单独限额</h2>
+            <p class="form-hint">没填的项用默认限额</p>
+          </div>
+          <div class="section-end">
+            <button class="btn sm" type="button" @click="openLimit(null)">
+              <AppIcon name="plus" :size="14" />
+              添加
+            </button>
+          </div>
+        </header>
+
+        <div class="list-rows table compact user-limit-cols">
+          <div v-if="userLimits.length" class="list-head">
+            <span>用户</span>
+            <span class="end">单张图片</span>
+            <span class="end">单张 GIF</span>
+            <span class="end">每天</span>
+            <span class="end">空间</span>
+            <span class="end">已用</span>
+            <span></span>
+          </div>
+          <div
+            v-for="item in userLimits"
+            :key="String(item.userId)"
+            class="list-row"
           >
-            <AppIcon name="trash" :size="14" />
-            删除
-          </button>
+            <span class="user-cell">
+              <UserAvatar
+                :avatar="item.userAvatar"
+                :name="item.userName"
+                :size="26"
+              />
+              <span class="cell-title" :title="item.userName">
+                {{ item.userName || "未设置昵称" }}
+              </span>
+              <span class="cell-faint" :title="item.userAccount">
+                @{{ item.userAccount }}
+              </span>
+            </span>
+            <span
+              v-for="cell in limitCells(item)"
+              :key="cell.key"
+              :class="[
+                'cell-stat',
+                'num',
+                'end',
+                cell.custom ? 'custom' : 'is-default',
+              ]"
+            >
+              {{ cell.text }}
+            </span>
+            <span class="cell-stat num end">
+              {{ formatBytes(item.usedBytes ?? 0) }}
+            </span>
+            <span class="row-actions">
+              <button
+                class="icon-btn tip-down"
+                type="button"
+                data-tip="修改"
+                aria-label="修改单独限额"
+                @click="openLimit(item)"
+              >
+                <AppIcon name="edit" :size="16" />
+              </button>
+              <button
+                class="icon-btn danger tip-down tip-end"
+                type="button"
+                data-tip="恢复默认"
+                aria-label="恢复默认限额"
+                @click="askReset(item)"
+              >
+                <AppIcon name="undo" :size="16" />
+              </button>
+            </span>
+          </div>
+          <div v-if="!userLimits.length && !loading" class="list-empty">
+            <p>没有单独设的人</p>
+          </div>
         </div>
       </section>
     </div>
 
+    <UserLimitDialog
+      v-model:visible="limitDialog.visible"
+      :limit="limitDialog.limit"
+      :defaults="savedLimits"
+      :existing="userLimits"
+      @saved="onLimitSaved"
+    />
     <ConfirmDialog
       v-model:visible="cleanupOpen"
       title="立即清理"
@@ -199,6 +301,14 @@
       tone="danger"
       @confirm="deleteImage"
     />
+    <ConfirmDialog
+      v-model:visible="reset.visible"
+      title="恢复默认限额"
+      :message="`${reset.name} 的单独限额会删掉`"
+      confirm-text="恢复默认"
+      tone="danger"
+      @confirm="resetLimit"
+    />
   </div>
 </template>
 
@@ -207,17 +317,24 @@ import message from "@arco-design/web-vue/es/message";
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 
 import ConfirmDialog from "@/components/common/ConfirmDialog.vue";
+import UserLimitDialog from "@/components/image/UserLimitDialog.vue";
 import AppIcon from "@/components/ui/AppIcon.vue";
 import UiInput from "@/components/ui/UiInput.vue";
 import UiNumberInput from "@/components/ui/UiNumberInput.vue";
+import UiPagination from "@/components/ui/UiPagination.vue";
+import UserAvatar from "@/components/user/UserAvatar.vue";
 import {
   HARD_MAX_BYTES,
   deleteImageByAdmin,
-  describeCleanupStatus,
+  describeCleanupRun,
+  formToLimits,
   formatBytes,
+  limitsToForm,
   loadCleanupRuns,
   loadImageLimits,
   loadImageOverview,
+  loadUserLimits,
+  removeUserLimit,
   runCleanupNow,
   saveImageLimits,
 } from "@/services/image";
@@ -226,16 +343,19 @@ import type {
   ImageCleanupRunVO,
   ImageLimits,
   ImageOverviewVO,
+  UserImageLimitVO,
 } from "../../../generated";
 
 /**
- * 图片管理（管理员）：用量、每天的清理（下次什么时候、会删几张、历次记录、立即清理）、
- * 普通用户的上传限额、按地址删除一张图
+ * 图片管理（管理员）：用量、每天的清理（下次什么时候、历次记录、立即清理）、
+ * 普通用户的默认限额和给某个人单独设的限额、按地址删除一张图
  */
 const MB = 1024 * 1024;
 const HARD_MAX_MB = HARD_MAX_BYTES / MB;
 /** 立即清理后多久刷新一次结果 */
 const POLL_MS = 2000;
+/** 清理记录每页几条（接口给最近 30 次） */
+const RUN_PAGE_SIZE = 10;
 
 const overview = ref<ImageOverviewVO | null>(null);
 const runs = ref<ImageCleanupRunVO[]>([]);
@@ -263,11 +383,11 @@ const triggerOf = (run: ImageCleanupRunVO) =>
     ? `手动${run.operatorName ? ` · ${run.operatorName}` : ""}`
     : "定时";
 
-const noteOf = (run: ImageCleanupRunVO) => {
-  if (run.status === "interrupted") return "服务重启中断";
-  const parts = [run.message, run.moreLeft ? "未删完" : ""];
-  return parts.filter(Boolean).join("；");
-};
+const runPage = ref(1);
+const pagedRuns = computed(() => {
+  const start = (runPage.value - 1) * RUN_PAGE_SIZE;
+  return runs.value.slice(start, start + RUN_PAGE_SIZE);
+});
 
 const durationOf = (run: ImageCleanupRunVO) => {
   if (!run.startTime || !run.endTime) return "";
@@ -286,6 +406,9 @@ const refresh = async () => {
     ]);
     overview.value = nextOverview;
     runs.value = nextRuns;
+    // 记录变少（比如过了 180 天被删）时别停在空页上
+    const pages = Math.max(1, Math.ceil(nextRuns.length / RUN_PAGE_SIZE));
+    runPage.value = Math.min(runPage.value, pages);
   } catch (error) {
     message.error(error instanceof Error ? error.message : "没加载出来");
   } finally {
@@ -322,6 +445,7 @@ const runNow = async () => {
   try {
     await runCleanupNow();
     message.success("已开始清理");
+    runPage.value = 1;
     await refresh();
     pollWhileRunning();
   } catch (error) {
@@ -331,7 +455,7 @@ const runNow = async () => {
   }
 };
 
-// ===== 上传限额：表单里用 MB，存的是字节 =====
+// ===== 默认限额：表单里用 MB，存的是字节 =====
 const limitForm = reactive({
   maxMb: 2,
   gifMaxMb: 3,
@@ -342,18 +466,14 @@ const savedLimits = ref<ImageLimits | null>(null);
 const savingLimits = ref(false);
 
 const toForm = (limits: ImageLimits) => {
-  limitForm.maxMb = Math.round(((limits.maxBytes ?? 0) / MB) * 10) / 10;
-  limitForm.gifMaxMb = Math.round(((limits.gifMaxBytes ?? 0) / MB) * 10) / 10;
-  limitForm.dailyCount = limits.dailyCount ?? 0;
-  limitForm.quotaMb = Math.round((limits.quotaBytes ?? 0) / MB);
+  const form = limitsToForm(limits);
+  limitForm.maxMb = form.maxMb ?? 0;
+  limitForm.gifMaxMb = form.gifMaxMb ?? 0;
+  limitForm.dailyCount = form.dailyCount ?? 0;
+  limitForm.quotaMb = form.quotaMb ?? 0;
 };
 
-const fromForm = (): ImageLimits => ({
-  maxBytes: Math.round(limitForm.maxMb * MB),
-  gifMaxBytes: Math.round(limitForm.gifMaxMb * MB),
-  dailyCount: limitForm.dailyCount,
-  quotaBytes: Math.round(limitForm.quotaMb * MB),
-});
+const fromForm = (): ImageLimits => formToLimits(limitForm);
 
 const limitsDirty = computed(() => {
   const saved = savedLimits.value;
@@ -389,6 +509,82 @@ const saveLimits = async () => {
   }
 };
 
+// ===== 单独限额 =====
+const userLimits = ref<UserImageLimitVO[]>([]);
+const limitDialog = reactive<{
+  visible: boolean;
+  limit: UserImageLimitVO | null;
+}>({ visible: false, limit: null });
+
+const loadUserLimitList = async () => {
+  try {
+    userLimits.value = await loadUserLimits();
+  } catch (error) {
+    message.error(error instanceof Error ? error.message : "没加载出来");
+  }
+};
+
+/** 单独设的项照常显示，用默认的显示「默认」 */
+const limitCells = (item: UserImageLimitVO) => {
+  const bytes = (value?: number) =>
+    value == null ? "默认" : formatBytes(value);
+  return [
+    { key: "max", text: bytes(item.maxBytes), custom: item.maxBytes != null },
+    {
+      key: "gif",
+      text: bytes(item.gifMaxBytes),
+      custom: item.gifMaxBytes != null,
+    },
+    {
+      key: "daily",
+      text: item.dailyCount == null ? "默认" : `${item.dailyCount} 张`,
+      custom: item.dailyCount != null,
+    },
+    {
+      key: "quota",
+      text: bytes(item.quotaBytes),
+      custom: item.quotaBytes != null,
+    },
+  ];
+};
+
+const openLimit = (item: UserImageLimitVO | null) => {
+  limitDialog.limit = item;
+  limitDialog.visible = true;
+};
+
+const onLimitSaved = async () => {
+  message.success("已保存");
+  await loadUserLimitList();
+};
+
+// 恢复默认会删掉这个人单独设的值，先确认
+const reset = reactive<{
+  visible: boolean;
+  userId: UserImageLimitVO["userId"];
+  name: string;
+}>({ visible: false, userId: undefined, name: "" });
+
+const askReset = (item: UserImageLimitVO) => {
+  reset.userId = item.userId;
+  reset.name = item.userName || `@${item.userAccount ?? ""}`;
+  reset.visible = true;
+};
+
+const resetLimit = async () => {
+  reset.visible = false;
+  try {
+    await removeUserLimit(reset.userId);
+    message.success("已恢复默认");
+    await loadUserLimitList();
+  } catch (error) {
+    message.error(error instanceof Error ? error.message : "没能恢复默认");
+  }
+};
+
+const refreshAll = () =>
+  Promise.all([refresh(), loadUserLimitList()]).then(() => undefined);
+
 // ===== 删除一张图 =====
 const deleteUrl = ref("");
 const deleteOpen = ref(false);
@@ -410,7 +606,7 @@ const deleteImage = async () => {
 };
 
 onMounted(async () => {
-  await Promise.all([refresh(), loadLimits()]);
+  await Promise.all([refresh(), loadLimits(), loadUserLimitList()]);
   if (running.value) pollWhileRunning();
 });
 
@@ -421,13 +617,14 @@ onBeforeUnmount(() => clearTimeout(pollTimer));
 .image-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  gap: var(--page-gap);
   align-content: start;
   padding-bottom: 20px;
 }
 
 .stats,
-.cleanup {
+.cleanup,
+.user-limits {
   grid-column: 1 / -1;
 }
 
@@ -472,10 +669,10 @@ onBeforeUnmount(() => clearTimeout(pollTimer));
   font-size: 13px;
 }
 
-/* ===== 清理 ===== */
+/* ===== 面板标题：左边标题和说明，右边操作（和标题块上下居中） ===== */
 .section-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
 }
@@ -493,21 +690,45 @@ onBeforeUnmount(() => clearTimeout(pollTimer));
   font-size: 13.5px;
 }
 
-.next-run {
-  margin: 14px 0 6px;
-  color: var(--body);
-  font-size: 13.5px;
+.section-end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
 }
 
-.next-run b {
-  color: var(--ink);
-  font-weight: 600;
+.next-run {
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+/* ===== 面板里的表格：文字和面板标题左对齐（行的悬停底色往外多出 14px） ===== */
+.form-panel > .list-rows {
+  margin: 14px -14px 0;
+  padding: 0;
+}
+
+.compact > .list-row {
+  min-height: 44px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+.list-head > .end,
+.list-row > .end {
+  justify-self: end;
+  text-align: right;
 }
 
 .runs-cols {
   grid-template-columns:
-    max-content minmax(5em, max-content) max-content 4em 5em
-    minmax(0, 1fr);
+    minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.7fr)
+    minmax(0, 0.7fr);
+}
+
+.runs-pager {
+  margin-top: 8px;
 }
 
 .run-status {
@@ -525,6 +746,14 @@ onBeforeUnmount(() => clearTimeout(pollTimer));
   height: 7px;
   border-radius: 50%;
   background: currentColor;
+}
+
+/* 有原因的（删不掉、没删完、中断）：虚线下划线，悬停看原因 */
+.run-status.has-detail {
+  justify-self: start;
+  text-decoration: underline dotted var(--line-strong);
+  text-underline-offset: 4px;
+  cursor: help;
 }
 
 .run-status.ok::before {
@@ -553,7 +782,7 @@ onBeforeUnmount(() => clearTimeout(pollTimer));
   }
 }
 
-/* ===== 上传限额 ===== */
+/* ===== 默认限额 ===== */
 .limit-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -567,7 +796,7 @@ onBeforeUnmount(() => clearTimeout(pollTimer));
   margin-top: 20px;
 }
 
-/* ===== 删除一张图 ===== */
+/* ===== 删除一张图：标签和输入框跟左边限额的第一排在一条线上 ===== */
 .delete-row {
   display: flex;
   gap: 10px;
@@ -579,8 +808,46 @@ onBeforeUnmount(() => clearTimeout(pollTimer));
   min-width: 0;
 }
 
+/* 和旁边的输入框一样高 */
+.delete-btn {
+  height: 40px;
+}
+
 .delete-btn:not(:disabled) {
   color: var(--danger);
+}
+
+/* ===== 单独限额 ===== */
+.user-limit-cols {
+  grid-template-columns:
+    minmax(0, 2fr) repeat(5, minmax(0, 1fr))
+    max-content;
+}
+
+.user-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.user-cell .cell-title {
+  flex: 0 1 auto;
+  font-size: 14px;
+}
+
+.user-cell .cell-faint {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* 单独设的值加深，用默认的显示浅色「默认」 */
+.cell-stat.custom {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.cell-stat.is-default {
+  color: var(--faint);
 }
 
 @media (max-width: 1080px) {
@@ -598,12 +865,30 @@ onBeforeUnmount(() => clearTimeout(pollTimer));
     border-left: none;
   }
 
-  .runs-cols {
-    grid-template-columns: max-content minmax(0, 1fr) max-content 4em;
+  .next-run {
+    display: none;
   }
 
-  .runs-cols .list-head > :nth-child(n + 5),
-  .runs-cols .list-row > :nth-child(n + 5) {
+  /* 窄屏：清理记录不显示「释放」，单独限额不显示「单张 GIF」「已用」 */
+  .runs-cols {
+    grid-template-columns:
+      minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr)
+      minmax(0, 0.7fr);
+  }
+
+  .runs-cols .list-head > :nth-child(5),
+  .runs-cols .list-row > :nth-child(5) {
+    display: none;
+  }
+
+  .user-limit-cols {
+    grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)) max-content;
+  }
+
+  .user-limit-cols .list-head > :nth-child(3),
+  .user-limit-cols .list-row > :nth-child(3),
+  .user-limit-cols .list-head > :nth-child(6),
+  .user-limit-cols .list-row > :nth-child(6) {
     display: none;
   }
 }

@@ -16,7 +16,11 @@
             >{{ detail.questions.length }} 题</span
           >
         </h1>
-        <p v-if="detail?.list.description" class="head-sub">
+        <p
+          v-if="detail?.list.description"
+          class="head-sub"
+          :title="detail.list.description"
+        >
           {{ detail.list.description }}
         </p>
         <p v-else-if="detail?.list.type === 'official'" class="head-sub">
@@ -351,17 +355,18 @@ onMounted(() => {
   border-radius: var(--radius-md);
 }
 
+/* 分隔线和文字左右对齐、两头是直的 */
 .row + .row {
-  box-shadow: 0 -1px 0 var(--line);
+  background: linear-gradient(var(--line), var(--line)) center top /
+    calc(100% - 24px) 1px no-repeat;
 }
 
 .row:hover {
   background: var(--fill);
-  box-shadow: none;
 }
 
 .row:hover + .row {
-  box-shadow: none;
+  background: transparent;
 }
 
 .index {

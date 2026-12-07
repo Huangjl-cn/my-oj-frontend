@@ -890,7 +890,7 @@ onBeforeUnmount(() => {
   height: 100%;
   display: grid;
   grid-template-columns: minmax(300px, 0.72fr) 12px minmax(380px, 1fr);
-  padding: 12px 12px 6px 0;
+  padding: var(--page-top) var(--page-right) var(--page-bottom) 0;
   animation: page-enter var(--motion-standard) var(--ease-out);
 }
 
@@ -908,7 +908,7 @@ onBeforeUnmount(() => {
 }
 
 .pane-head {
-  height: 54px;
+  height: var(--bar-height);
   flex: none;
   display: flex;
   align-items: center;

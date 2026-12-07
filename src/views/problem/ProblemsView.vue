@@ -722,8 +722,8 @@ div.problems-page {
   flex: 1 0 auto;
   display: grid;
   grid-template-rows: auto 1fr;
-  gap: 14px;
-  padding: 16px 20px 0 4px;
+  gap: var(--page-gap);
+  padding: var(--page-top) var(--page-right) 0 0;
   animation: page-enter var(--motion-standard) var(--ease-out);
 }
 
@@ -731,7 +731,7 @@ div.problems-page {
 .top-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
-  gap: 14px;
+  gap: var(--page-gap);
 }
 
 .lead {
@@ -748,15 +748,15 @@ div.problems-page {
   gap: 12px;
   margin: 0;
   color: var(--ink);
-  font-size: 34px;
+  font-size: 30px;
   font-weight: 800;
-  line-height: 1.1;
+  line-height: 1.15;
   letter-spacing: -0.025em;
 }
 
 .lead h1 span {
   color: var(--faint);
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 500;
   letter-spacing: 0;
 }
@@ -1108,19 +1108,20 @@ div.problems-page {
   grid-template-columns: 28px minmax(0, 1fr) 210px 86px 92px 72px 30px;
 }
 
+/* 分隔线和文字左右对齐、两头是直的 */
 .prow + .prow {
-  box-shadow: 0 -1px 0 var(--line);
+  background: linear-gradient(var(--line), var(--line)) center top /
+    calc(100% - 28px) 1px no-repeat;
 }
 
 .prow:hover,
 .prow:focus-visible {
   background: var(--fill);
-  box-shadow: none;
 }
 
 .prow:hover + .prow,
 .prow:focus-visible + .prow {
-  box-shadow: none;
+  background: transparent;
 }
 
 .title {

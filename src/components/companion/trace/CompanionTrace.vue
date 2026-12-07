@@ -305,7 +305,7 @@ onBeforeUnmount(() => document.removeEventListener("keydown", onKeydown));
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 54px;
+  height: var(--bar-height);
   padding: 0 10px 0 12px;
   border-bottom: 1px solid var(--line);
 }

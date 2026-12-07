@@ -37,6 +37,7 @@ export type { BaseResponseListQuestionStarterCodeVO } from './models/BaseRespons
 export type { BaseResponseListQuestionTagVO } from './models/BaseResponseListQuestionTagVO';
 export type { BaseResponseListSupportedJudgeTypeVO } from './models/BaseResponseListSupportedJudgeTypeVO';
 export type { BaseResponseListSupportedLanguageVO } from './models/BaseResponseListSupportedLanguageVO';
+export type { BaseResponseListUserImageLimitVO } from './models/BaseResponseListUserImageLimitVO';
 export type { BaseResponseListUserRoleVO } from './models/BaseResponseListUserRoleVO';
 export type { BaseResponseLoginUserVO } from './models/BaseResponseLoginUserVO';
 export type { BaseResponseLong } from './models/BaseResponseLong';
@@ -185,6 +186,8 @@ export type { TraceTool } from './models/TraceTool';
 export type { TraceToolCall } from './models/TraceToolCall';
 export type { TraceToolParam } from './models/TraceToolParam';
 export type { UserAddRequest } from './models/UserAddRequest';
+export type { UserImageLimitRequest } from './models/UserImageLimitRequest';
+export type { UserImageLimitVO } from './models/UserImageLimitVO';
 export type { UserLoginRequest } from './models/UserLoginRequest';
 export type { UserPasswordUpdateRequest } from './models/UserPasswordUpdateRequest';
 export type { UserQueryRequest } from './models/UserQueryRequest';

@@ -3,11 +3,13 @@ import type { Mock } from "vitest";
 import { ImageControllerService } from "../../generated";
 import {
   altFromFileName,
-  describeCleanupStatus,
+  describeCleanupRun,
   describeImageUsage,
   findExternalImages,
   fitImageSize,
   formatBytes,
+  formToLimits,
+  limitsToForm,
   prepareImage,
   renameForType,
   uploadAvatar,
@@ -100,17 +102,66 @@ describe("usage and cleanup wording", () => {
     expect(describeImageUsage(null)).toBeNull();
   });
 
-  it("labels cleanup runs", () => {
-    expect(describeCleanupStatus({ status: "done", failedCount: 0 })).toEqual({
+  it("labels cleanup runs and keeps the reason for the tooltip", () => {
+    expect(describeCleanupRun({ status: "done", failedCount: 0 })).toEqual({
       label: "完成",
       tone: "ok",
+      detail: "",
+    });
+    expect(describeCleanupRun({ status: "done", moreLeft: true })).toEqual({
+      label: "未删完",
+      tone: "ok",
+      detail: "剩下的下次删",
     });
     expect(
-      describeCleanupStatus({ status: "done", failedCount: 2 }).label
-    ).toBe("部分失败");
-    expect(describeCleanupStatus({ status: "failed" }).tone).toBe("bad");
-    expect(describeCleanupStatus({ status: "interrupted" }).label).toBe("中断");
-    expect(describeCleanupStatus({ status: "running" }).tone).toBe("busy");
+      describeCleanupRun({ status: "done", failedCount: 2, moreLeft: true })
+    ).toEqual({
+      label: "部分失败",
+      tone: "warn",
+      detail: "2 张没删掉；剩下的下次删",
+    });
+    expect(
+      describeCleanupRun({ status: "failed", message: "OSS 连不上" })
+    ).toEqual({ label: "失败", tone: "bad", detail: "OSS 连不上" });
+    expect(describeCleanupRun({ status: "interrupted" }).label).toBe("中断");
+    expect(describeCleanupRun({ status: "running" }).tone).toBe("busy");
+  });
+
+  it("turns limits into MB for the form and back", () => {
+    const form = limitsToForm({
+      maxBytes: 2.5 * MB,
+      gifMaxBytes: 3 * MB,
+      dailyCount: 0,
+      quotaBytes: 200 * MB,
+    });
+    expect(form).toEqual({
+      maxMb: 2.5,
+      gifMaxMb: 3,
+      dailyCount: 0,
+      quotaMb: 200,
+    });
+    expect(formToLimits(form)).toEqual({
+      maxBytes: 2.5 * MB,
+      gifMaxBytes: 3 * MB,
+      dailyCount: 0,
+      quotaBytes: 200 * MB,
+    });
+  });
+
+  it("leaves items of a personal limit empty when they follow the default", () => {
+    expect(limitsToForm({ userId: 1, dailyCount: 5 })).toEqual({
+      maxMb: undefined,
+      gifMaxMb: undefined,
+      dailyCount: 5,
+      quotaMb: undefined,
+    });
+    expect(formToLimits({ quotaMb: 1024 })).toEqual({
+      maxBytes: undefined,
+      gifMaxBytes: undefined,
+      dailyCount: undefined,
+      quotaBytes: 1024 * MB,
+    });
+    expect(limitsToForm(null).maxMb).toBeUndefined();
   });
 });
 

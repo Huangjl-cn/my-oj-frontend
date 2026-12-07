@@ -80,6 +80,19 @@
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
+  /* === 版式：每个页面共用的几条线，左边图标栏也照着排 ===
+     顶线：第一块面板的上边；底线：铺满一屏的页面（做题、笔记）面板的底边，
+     图标栏最下面的头像也落在这条线上 */
+  --page-top: 12px;
+  --page-right: 12px;
+  --page-gap: 12px;
+  --page-bottom: 6px;
+  --foot-height: 28px;
+  /* 做题页的工具栏高度；图标栏的鸭子和它居中对齐 */
+  --bar-height: 54px;
+  /* 普通页面的标题面板高度 */
+  --head-height: 80px;
+
   color-scheme: light;
 }
 

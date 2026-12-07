@@ -39,7 +39,8 @@ import { defineEmits, defineProps, ref, watch } from "vue";
 
 /**
  * 数字输入：输入过程中允许 "-"、"1." 这样的半成品，能解析成数字时才往外更新，
- * 失焦时把文字整理成当前的值。
+ * 失焦时把文字整理成当前的值。optional 时可以清空：清空发 clear（值由外面设成 undefined），
+ * 不会在失焦时被填回数字
  */
 const props = defineProps({
   modelValue: { type: Number, default: undefined },
@@ -51,11 +52,13 @@ const props = defineProps({
   stepper: { type: Boolean, default: false },
   placeholder: { type: String, default: "" },
   disabled: { type: Boolean, default: false },
+  optional: { type: Boolean, default: false },
   ariaLabel: { type: String, default: undefined },
 });
 
 const emit = defineEmits<{
   (event: "update:modelValue", value: number): void;
+  (event: "clear"): void;
 }>();
 
 const format = (value?: number) => (value == null ? "" : String(value));
@@ -84,11 +87,20 @@ const parse = (value: string) => {
 
 const onInput = (event: Event) => {
   text.value = (event.target as HTMLInputElement).value;
+  if (props.optional && !text.value.trim()) {
+    emit("clear");
+    return;
+  }
   const number = parse(text.value);
   if (number != null) emit("update:modelValue", clamp(number));
 };
 
 const normalize = () => {
+  if (props.optional && !text.value.trim()) {
+    text.value = "";
+    if (props.modelValue != null) emit("clear");
+    return;
+  }
   const number = parse(text.value);
   const next = clamp(number ?? props.modelValue ?? props.min ?? 0);
   if (next !== props.modelValue) emit("update:modelValue", next);
@@ -135,6 +147,8 @@ input {
   padding: 0;
   border: none;
   outline: none;
+  /* 外框已经用 :focus-within 显示了焦点，里面的输入框不再画一圈（base.css 给所有 input 的 :focus-visible 加了阴影） */
+  box-shadow: none;
   background: transparent;
   color: var(--ink);
   font: inherit;

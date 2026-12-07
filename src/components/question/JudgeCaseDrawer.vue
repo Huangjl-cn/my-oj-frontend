@@ -443,8 +443,17 @@ onBeforeUnmount(() => {
   width: min(600px, 100vw);
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: hidden;
+  border-radius: var(--radius-lg) 0 0 var(--radius-lg);
   background: var(--panel);
   box-shadow: var(--shadow-float);
+}
+
+/* 窄屏时抽屉占满整个宽度，没有左边可圆 */
+@media (max-width: 600px) {
+  .case-drawer {
+    border-radius: 0;
+  }
 }
 
 .drawer-head {
