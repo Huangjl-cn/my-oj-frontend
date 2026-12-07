@@ -1,7 +1,14 @@
 <template>
   <div
     ref="ideRef"
-    :class="['ide', { 'with-companion': companionOpen }]"
+    :class="[
+      'ide',
+      {
+        'with-companion': companionOpen,
+        'statement-collapsed': showCollapsed,
+        animating: animatingColumns,
+      },
+    ]"
     :style="gridStyle"
   >
     <!-- ===== 左：题面、题解、提交记录 ===== -->
@@ -91,6 +98,21 @@
             @click="goNeighbor('next')"
           >
             <AppIcon name="chevron-right" :size="18" />
+          </button>
+          <button
+            class="icon-btn tip-down tip-end collapse-btn"
+            type="button"
+            :data-tip="statementCollapsed ? '展开题目' : '收起题目'"
+            :aria-label="statementCollapsed ? '展开题目' : '收起题目'"
+            :aria-expanded="!statementCollapsed"
+            @click="statementCollapsed = !statementCollapsed"
+          >
+            <AppIcon
+              :name="
+                statementCollapsed ? 'panel-left-open' : 'panel-left-close'
+              "
+              :size="18"
+            />
           </button>
         </div>
       </div>
@@ -192,6 +214,20 @@
         @close="drawerOpen = false"
       />
     </section>
+
+    <!-- 收起后的竖条（窄屏上下排时不用它，题面只留顶栏） -->
+    <StatementRail
+      v-if="showCollapsed"
+      :title="question?.title || ''"
+      :current="railTab"
+      :detail-count="submissions.tabs.length"
+      :show-notes="isLoggedIn"
+      :can-prev="neighbors.canPrev && !navigating"
+      :can-next="neighbors.canNext && !navigating"
+      @expand="expandStatement"
+      @prev="goNeighbor('prev')"
+      @next="goNeighbor('next')"
+    />
 
     <PaneResizer
       label="调整题面宽度"
@@ -375,6 +411,7 @@ import SelectionAskBox from "@/components/companion/SelectionAskBox.vue";
 import MySubmissionList from "@/components/problem/MySubmissionList.vue";
 import PaneResizer from "@/components/problem/PaneResizer.vue";
 import ProblemListDrawer from "@/components/problem/ProblemListDrawer.vue";
+import StatementRail from "@/components/problem/StatementRail.vue";
 import ProblemStatement from "@/components/problem/ProblemStatement.vue";
 import ProblemNotes from "@/components/note/ProblemNotes.vue";
 import AddToListMenu from "@/components/questionList/AddToListMenu.vue";
@@ -540,12 +577,57 @@ watch(companionOpen, (open) => {
   if (!open) traceOpen.value = false;
 });
 
+// 题面收起：写题时不用一直看题。只在这道题里记着（刷新后还收着），换一道题自动展开
+const collapsedKey = `myoj:statement-collapsed:${routeId ?? ""}`;
+const readCollapsed = () => {
+  try {
+    return sessionStorage.getItem(collapsedKey) === "1";
+  } catch {
+    return false;
+  }
+};
+const statementCollapsed = ref(readCollapsed());
+watch(statementCollapsed, (collapsed) => {
+  try {
+    if (collapsed) sessionStorage.setItem(collapsedKey, "1");
+    else sessionStorage.removeItem(collapsedKey);
+  } catch {
+    // 记不住也没关系
+  }
+  if (collapsed) drawerOpen.value = false;
+});
+
 // 三块面板的宽度：拖中间的竖条调整，记在本机
 const ideRef = ref<HTMLElement | null>(null);
-const { gridStyle, statementHandle, companionHandle } = useProblemLayout(
-  ideRef,
-  companionOpen
+const { gridStyle, statementHandle, companionHandle, resizing, showCollapsed } =
+  useProblemLayout(ideRef, companionOpen, statementCollapsed);
+
+// 点按钮收起、展开时列宽有个过渡；拖动时跟手，不过渡
+const animatingColumns = ref(false);
+let animatingTimer: number | undefined;
+watch(statementCollapsed, () => {
+  if (resizing.value) return;
+  animatingColumns.value = true;
+  window.clearTimeout(animatingTimer);
+  animatingTimer = window.setTimeout(
+    () => (animatingColumns.value = false),
+    320
+  );
+});
+
+/** 竖条上高亮的是收起前看的标签（提交详情算「我的提交」） */
+const railTab = computed(() =>
+  tab.value === "question" || tab.value === "solution" || tab.value === "notes"
+    ? tab.value
+    : "mine"
 );
+
+const expandStatement = (target?: string) => {
+  statementCollapsed.value = false;
+  if (target === "solution") openSolution();
+  else if (target === "mine") openMine();
+  else if (target === "notes" || target === "question") tab.value = target;
+};
 
 const editorSelection = ref<EditorSelection | null>(null);
 const selectionAskRef = ref<{ expand: () => void } | null>(null);
@@ -880,6 +962,7 @@ onBeforeUnmount(() => {
   judge.stop();
   submissions.reset();
   if (formattedTimer) clearTimeout(formattedTimer);
+  window.clearTimeout(animatingTimer);
   document.title = "MyOJ";
 });
 </script>
@@ -896,6 +979,17 @@ onBeforeUnmount(() => {
 
 .ide.with-companion {
   grid-template-columns: minmax(300px, 0.72fr) 12px minmax(380px, 1fr) 12px 360px;
+}
+
+/* 点按钮收起、展开题面时列宽有个过渡（拖动时不过渡，跟手） */
+.ide.animating {
+  transition: grid-template-columns var(--motion-standard) var(--ease-out);
+}
+
+/* 题面收起：第一列只剩竖条（StatementRail）。题面面板留在页面里不卸载，
+   标签、滚动位置、没保存的笔记都还在 */
+.ide.statement-collapsed > .statement-pane {
+  display: none;
 }
 
 .pane {
@@ -1214,6 +1308,10 @@ onBeforeUnmount(() => {
   .spin {
     animation: none;
   }
+
+  .ide.animating {
+    transition: none;
+  }
 }
 
 @media (max-width: 720px) {
@@ -1241,6 +1339,28 @@ onBeforeUnmount(() => {
 
   .resizer {
     display: none;
+  }
+
+  /* 上下排时不用竖条：收起就是题面只留顶栏 */
+  .statement-rail {
+    display: none;
+  }
+
+  .ide.statement-collapsed,
+  .ide.statement-collapsed.with-companion {
+    grid-template-rows: auto minmax(360px, 1fr);
+  }
+
+  .ide.statement-collapsed > .statement-pane {
+    display: flex;
+  }
+
+  .ide.statement-collapsed > .statement-pane > :not(.pane-head) {
+    display: none;
+  }
+
+  .ide.statement-collapsed > .statement-pane > .pane-head {
+    border-bottom: none;
   }
 
   /* 窄屏时鸭鸭面板是底部弹层（层级 2000），轨迹铺满整个窗口盖在它上面 */

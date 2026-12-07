@@ -1,4 +1,5 @@
 import {
+  formatBeatPercent,
   formatJudgeMemory,
   getJudgeResultPresentation,
   isJudging,
@@ -104,5 +105,20 @@ describe("question submit adaptation", () => {
         { name: "14.out", text: "[0,1]\n" },
       ],
     });
+  });
+});
+
+describe("beat percent", () => {
+  it("keeps one decimal, rounding down", () => {
+    expect(formatBeatPercent(85.3)).toBe("85.3%");
+    expect(formatBeatPercent(85.36)).toBe("85.3%");
+    expect(formatBeatPercent(50)).toBe("50.0%");
+    expect(formatBeatPercent(0)).toBe("0.0%");
+  });
+
+  it("never shows 100% unless everyone was beaten", () => {
+    expect(formatBeatPercent(99.96)).toBe("99.9%");
+    expect(formatBeatPercent(100)).toBe("100%");
+    expect(formatBeatPercent(140)).toBe("100%");
   });
 });

@@ -15,7 +15,7 @@
           :class="{ empty: timePercent == null }"
         >
           <strong>{{
-            timePercent == null ? "--" : `${Math.round(timeProgress)}%`
+            timePercent == null ? "--" : formatBeatPercent(timeProgress)
           }}</strong>
         </div>
         <div>
@@ -32,7 +32,7 @@
           :class="{ empty: memoryPercent == null }"
         >
           <strong>{{
-            memoryPercent == null ? "--" : `${Math.round(memoryProgress)}%`
+            memoryPercent == null ? "--" : formatBeatPercent(memoryProgress)
           }}</strong>
         </div>
         <div>
@@ -56,7 +56,10 @@ import {
   watch,
 } from "vue";
 import { QuestionSubmitRankVO } from "../../../generated";
-import { getSubmissionRankPercent } from "@/services/questionSubmit";
+import {
+  formatBeatPercent,
+  getSubmissionRankPercent,
+} from "@/services/questionSubmit";
 
 const props = withDefaults(
   defineProps<{
