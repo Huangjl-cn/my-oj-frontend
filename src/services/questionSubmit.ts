@@ -105,6 +105,16 @@ export const getQuestionSubmitRank = async (
   return response.data;
 };
 
+/**
+ * 「超过 x%」：保留一位小数，往下取（99.96% 不会显示成 100%）；正好 100% 时不带小数
+ */
+export const formatBeatPercent = (value: number) => {
+  const clamped = Math.min(100, Math.max(0, Number(value) || 0));
+  // 加一点点再往下取：85.3 * 10 在浮点里是 852.999…
+  const floored = Math.floor(clamped * 10 + 1e-9) / 10;
+  return floored >= 100 ? "100%" : `${floored.toFixed(1)}%`;
+};
+
 export const getSubmissionRankPercent = (beaten?: number, total?: number) => {
   const normalizedBeaten = Number(beaten);
   const normalizedTotal = Number(total);

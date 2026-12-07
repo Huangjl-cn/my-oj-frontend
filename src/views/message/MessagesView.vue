@@ -1,5 +1,5 @@
 <template>
-  <div class="messages-page">
+  <div class="messages-page" :style="{ '--list-width': `${listWidth}px` }">
     <aside class="panel chat-list">
       <header class="list-head">
         <button
@@ -23,180 +23,149 @@
           <AppIcon name="user-plus" :size="18" />
         </button>
       </header>
-      <UiSegmented
-        v-if="!inFolder"
-        class="tabs"
-        :model-value="tab"
-        :options="TABS"
-        label="消息或好友"
-        @update:model-value="
-          (value) =>
-            setQuery({ tab: value === 'friends' ? 'friends' : undefined })
-        "
-      />
       <UiInput
         v-model="keyword"
         class="search"
         icon="search"
         clearable
-        placeholder="搜名字"
-        aria-label="搜名字"
+        placeholder="搜索好友和聊天"
+        aria-label="搜索好友和聊天"
       />
 
       <div class="items">
-        <!-- 好友 -->
-        <template v-if="tab === 'friends' && !inFolder">
-          <button
-            :class="['item', 'special', { on: panel === 'requests' }]"
-            type="button"
-            @click="setQuery({ panel: 'requests', c: undefined })"
-          >
-            <span class="special-icon"
-              ><AppIcon name="user-plus" :size="18"
-            /></span>
-            <span class="item-name">新朋友</span>
-            <span v-if="unread.friendRequests" class="count num">{{
-              badgeText(unread.friendRequests)
-            }}</span>
-          </button>
-          <button
-            v-for="friend in shownFriends"
-            :key="friend.userId"
-            class="item"
-            type="button"
-            @click="chatWith(friend.userId)"
-          >
-            <UserAvatar
-              :avatar="friend.userAvatar"
-              :name="friend.userName"
-              :size="40"
+        <!-- 搜索：好友和聊天分两组 -->
+        <template v-if="searching">
+          <template v-if="foundFriends.length">
+            <p class="group-label">好友</p>
+            <button
+              v-for="friend in foundFriends"
+              :key="friend.userId"
+              class="item"
+              type="button"
+              @click="chatWith(friend.userId)"
+            >
+              <UserAvatar
+                :avatar="friend.userAvatar"
+                :name="friend.userName"
+                :size="40"
+              />
+              <span class="item-main">
+                <span class="item-name" :title="friendName(friend)">{{
+                  friendName(friend)
+                }}</span>
+                <span class="item-preview num"
+                  >通过 {{ friend.solvedCount }} 题</span
+                >
+              </span>
+            </button>
+          </template>
+          <template v-if="foundConversations.length">
+            <p class="group-label">聊天</p>
+            <ConversationRow
+              v-for="conversation in foundConversations"
+              :key="conversation.id"
+              :conversation="conversation"
+              :me="me"
+              :active="conversation.id === selectedId && !panel"
+              :draft="draftFor(conversation.id)"
+              @click="select(conversation.id)"
             />
-            <span class="item-main">
-              <span class="item-name" :title="friendName(friend)">{{
-                friendName(friend)
-              }}</span>
-              <span class="item-preview num"
-                >通过 {{ friend.solvedCount }} 题</span
-              >
-            </span>
-          </button>
-          <p v-if="friendsLoaded && !shownFriends.length" class="hint">
-            {{ keyword.trim() ? "没找到" : "还没有好友" }}
+          </template>
+          <p
+            v-if="!foundFriends.length && !foundConversations.length"
+            class="hint"
+          >
+            没找到
           </p>
         </template>
 
-        <!-- 会话 -->
-        <template v-else>
-          <template v-if="!inFolder && !keyword.trim()">
-            <button
-              v-if="unread.friendRequests"
-              :class="['item', 'special', { on: panel === 'requests' }]"
-              type="button"
-              @click="setQuery({ panel: 'requests', c: undefined })"
-            >
-              <span class="special-icon"
-                ><AppIcon name="user-plus" :size="18"
-              /></span>
-              <span class="item-name">新朋友</span>
-              <span class="count num">{{
-                badgeText(unread.friendRequests)
-              }}</span>
-            </button>
-            <button
-              v-if="strangerList.length"
-              class="item special"
-              type="button"
-              @click="setQuery({ folder: 'strangers' })"
-            >
-              <span class="special-icon"
-                ><AppIcon name="inbox" :size="18"
-              /></span>
-              <span class="item-main">
-                <span class="item-name">陌生人消息</span>
-                <span class="item-preview">{{ strangerList.length }} 个人</span>
-              </span>
-              <span v-if="strangerUnread" class="dot" aria-label="有未读" />
-            </button>
-          </template>
-
-          <button
-            v-for="conversation in shownConversations"
+        <!-- 陌生人消息 -->
+        <template v-else-if="inFolder">
+          <ConversationRow
+            v-for="conversation in strangerList"
             :key="conversation.id"
-            :class="['item', { on: conversation.id === selectedId && !panel }]"
-            type="button"
+            :conversation="conversation"
+            :me="me"
+            :active="conversation.id === selectedId && !panel"
+            :draft="draftFor(conversation.id)"
             @click="select(conversation.id)"
+          />
+          <p v-if="conversationsLoaded && !strangerList.length" class="hint">
+            没有陌生人消息
+          </p>
+        </template>
+
+        <template v-else>
+          <button
+            :class="['item', 'special', { on: panel === 'friends' }]"
+            type="button"
+            @click="setQuery({ panel: 'friends', c: undefined })"
           >
-            <span class="avatar-wrap">
-              <UserAvatar
-                :avatar="conversation.peer?.userAvatar"
-                :name="conversationName(conversation)"
-                :size="40"
-              />
-              <span
-                v-if="conversation.unread && !conversation.muted"
-                class="count corner num"
-                >{{ badgeText(conversation.unread) }}</span
-              >
-              <span v-else-if="conversation.unread" class="dot corner" />
-            </span>
-            <span class="item-main">
-              <span class="item-top">
-                <span
-                  class="item-name"
-                  :title="conversationName(conversation)"
-                  >{{ conversationName(conversation) }}</span
-                >
-                <AppIcon
-                  v-if="conversation.pinned"
-                  class="flag"
-                  name="pin"
-                  :size="12"
-                />
-                <AppIcon
-                  v-if="conversation.muted"
-                  class="flag"
-                  name="bell-off"
-                  :size="12"
-                />
-                <time class="item-time">{{
-                  formatListTime(conversation.lastMessageTime)
-                }}</time>
-              </span>
-              <span class="item-preview">
-                <template v-if="draftFor(conversation.id)">
-                  <em class="draft">[草稿]</em>
-                  {{ draftFor(conversation.id) }}
-                </template>
-                <template v-else>{{
-                  messagePreview(conversation.lastMessage, me)
-                }}</template>
-              </span>
-            </span>
+            <span class="special-icon"
+              ><AppIcon name="users" :size="18"
+            /></span>
+            <span class="item-name">好友</span>
+            <span
+              v-if="unread.friendRequests"
+              class="count num"
+              :aria-label="`${unread.friendRequests} 个好友申请`"
+              >{{ badgeText(unread.friendRequests) }}</span
+            >
           </button>
+          <button
+            v-if="strangerList.length"
+            class="item special"
+            type="button"
+            @click="setQuery({ folder: 'strangers' })"
+          >
+            <span class="special-icon"
+              ><AppIcon name="inbox" :size="18"
+            /></span>
+            <span class="item-main">
+              <span class="item-name">陌生人消息</span>
+              <span class="item-preview">{{ strangerList.length }} 个人</span>
+            </span>
+            <span v-if="strangerUnread" class="dot" aria-label="有未读" />
+          </button>
+
+          <ConversationRow
+            v-for="conversation in mainList"
+            :key="conversation.id"
+            :conversation="conversation"
+            :me="me"
+            :active="conversation.id === selectedId && !panel"
+            :draft="draftFor(conversation.id)"
+            @click="select(conversation.id)"
+          />
           <p v-if="conversationsError" class="hint">
             {{ conversationsError }}
             <button class="link" type="button" @click="loadConversations">
               重试
             </button>
           </p>
-          <p
-            v-else-if="conversationsLoaded && !shownConversations.length"
-            class="hint"
-          >
-            {{
-              keyword.trim()
-                ? "没找到"
-                : inFolder
-                ? "没有陌生人消息"
-                : "还没有消息"
-            }}
+          <p v-else-if="conversationsLoaded && !mainList.length" class="hint">
+            还没有消息
           </p>
         </template>
       </div>
     </aside>
 
+    <PaneResizer
+      class="list-resizer"
+      label="调整列表宽度"
+      @start="listHandle.start"
+      @move="listHandle.move"
+      @end="listHandle.end"
+      @nudge="listHandle.nudge"
+      @reset="listHandle.reset"
+    />
+
     <section class="panel chat-main">
-      <NewFriends v-if="panel === 'requests'" @chat="chatWith" />
+      <FriendsPanel
+        v-if="panel === 'friends'"
+        @chat="chatWith"
+        @find="finding = true"
+      />
       <ChatPanel
         v-else-if="selected"
         :key="selected.id"
@@ -223,32 +192,24 @@ import { LocationQueryRaw, useRoute, useRouter } from "vue-router";
 import { useStore } from "vuex";
 
 import ChatPanel from "@/components/chat/ChatPanel.vue";
+import ConversationRow from "@/components/chat/ConversationRow.vue";
 import FindUserDialog from "@/components/chat/FindUserDialog.vue";
-import NewFriends from "@/components/chat/NewFriends.vue";
+import FriendsPanel from "@/components/chat/FriendsPanel.vue";
 import CompanionAvatar from "@/components/companion/CompanionAvatar.vue";
+import PaneResizer from "@/components/problem/PaneResizer.vue";
 import AppIcon from "@/components/ui/AppIcon.vue";
 import UiInput from "@/components/ui/UiInput.vue";
-import UiSegmented from "@/components/ui/UiSegmented.vue";
 import UserAvatar from "@/components/user/UserAvatar.vue";
 import { useChat } from "@/composables/useChat";
 import { useFriends } from "@/composables/useFriends";
-import {
-  badgeText,
-  conversationName,
-  formatListTime,
-  messagePreview,
-} from "@/services/chat";
+import { useListWidth } from "@/composables/useListWidth";
+import { badgeText, conversationName } from "@/services/chat";
 import { friendName } from "@/services/friend";
 
 /**
- * 消息（/messages）：左边会话列表（或好友），右边聊天。查询参数：
- * c 打开的会话 / u 和某个人聊（打开后换成 c）/ tab=friends 好友 / folder=strangers 陌生人消息 / panel=requests 新朋友
+ * 消息（/messages）：左边会话列表，右边聊天或好友。查询参数：
+ * c 打开的会话 / u 和某个人聊（打开后换成 c）/ folder=strangers 陌生人消息 / panel=friends 好友
  */
-const TABS = [
-  { value: "chats", label: "消息" },
-  { value: "friends", label: "好友" },
-];
-
 const route = useRoute();
 const router = useRouter();
 const store = useStore();
@@ -262,7 +223,13 @@ const {
   conversationsError,
   loadConversations,
 } = chat;
-const { friends: friendList, friendsLoaded } = friends;
+const { friends: friendList } = friends;
+
+// 左边列表的宽度：拖中间的竖条调整（像做题页），记在本机
+const { width: listWidth, handle: listHandle } = useListWidth(
+  "myoj:messages-layout",
+  { min: 240, max: 420, initial: 320 }
+);
 
 const loginUser = computed(() => store.state.user.loginUser ?? {});
 const keyword = ref("");
@@ -276,12 +243,9 @@ const one = (value: unknown) =>
     : "";
 
 const selectedId = computed(() => one(route.query.c));
-const tab = computed(() =>
-  one(route.query.tab) === "friends" ? "friends" : "chats"
-);
 const inFolder = computed(() => one(route.query.folder) === "strangers");
 const panel = computed(() =>
-  one(route.query.panel) === "requests" ? "requests" : ""
+  one(route.query.panel) === "friends" ? "friends" : ""
 );
 
 const setQuery = (patch: Record<string, string | undefined>) => {
@@ -292,10 +256,9 @@ const setQuery = (patch: Record<string, string | undefined>) => {
   void router.replace({ query });
 };
 
-const matches = (name: string) => {
-  const word = keyword.value.trim().toLowerCase();
-  return !word || name.toLowerCase().includes(word);
-};
+const word = computed(() => keyword.value.trim().toLowerCase());
+const searching = computed(() => word.value.length > 0);
+const matches = (name: string) => name.toLowerCase().includes(word.value);
 
 const strangerList = computed(() =>
   conversations.value.filter((item) => item.state === "request")
@@ -303,19 +266,15 @@ const strangerList = computed(() =>
 const strangerUnread = computed(() =>
   strangerList.value.some((item) => item.unread)
 );
+const mainList = computed(() =>
+  conversations.value.filter((item) => item.state !== "request")
+);
 
-const shownConversations = computed(() => {
-  const word = keyword.value.trim();
-  // 搜名字时陌生人消息也一起搜
-  const list = inFolder.value
-    ? strangerList.value
-    : word
-    ? conversations.value
-    : conversations.value.filter((item) => item.state !== "request");
-  return list.filter((item) => matches(conversationName(item)));
-});
-
-const shownFriends = computed(() =>
+// 搜索时陌生人消息也一起搜
+const foundConversations = computed(() =>
+  conversations.value.filter((item) => matches(conversationName(item)))
+);
+const foundFriends = computed(() =>
   friendList.value.filter((item) => matches(friendName(item)))
 );
 
@@ -331,13 +290,8 @@ const select = (id: string) => setQuery({ c: id, panel: undefined });
 const chatWith = async (userId: string) => {
   try {
     const id = await chat.openWith(userId);
-    setQuery({
-      c: id,
-      u: undefined,
-      panel: undefined,
-      tab: undefined,
-      folder: undefined,
-    });
+    keyword.value = "";
+    setQuery({ c: id, u: undefined, panel: undefined, folder: undefined });
   } catch (error) {
     message.error(error instanceof Error ? error.message : "打不开会话");
     setQuery({ u: undefined });
@@ -385,16 +339,10 @@ watch(
   { immediate: true }
 );
 
-watch(
-  tab,
-  (value) => {
-    if (value === "friends") void friends.loadFriends();
-  },
-  { immediate: true }
-);
-
 onMounted(() => {
   void loadConversations();
+  // 搜索框也搜好友
+  void friends.loadFriends();
   chat.refreshUnread();
 });
 onBeforeUnmount(() => {
@@ -403,16 +351,17 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+/* 列表和右边面板之间的 12px 是拖动条（和做题页一样） */
 .messages-page {
   height: 100%;
   display: grid;
-  grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
-  gap: var(--page-gap);
+  grid-template-columns: var(--list-width, 320px) 12px minmax(0, 1fr);
   padding: var(--page-top) var(--page-right) var(--page-bottom) 0;
   animation: page-enter var(--motion-standard) var(--ease-out);
 }
 
 .chat-list {
+  min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -459,7 +408,6 @@ onBeforeUnmount(() => {
   margin-left: auto;
 }
 
-.tabs,
 .search {
   margin: 0 4px;
 }
@@ -471,6 +419,17 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 2px;
   overflow-y: auto;
+}
+
+.group-label {
+  margin: 8px 10px 4px;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.group-label:first-child {
+  margin-top: 0;
 }
 
 .item {
@@ -507,24 +466,11 @@ onBeforeUnmount(() => {
   color: var(--ink);
 }
 
-.avatar-wrap {
-  position: relative;
-  flex: none;
-  display: grid;
-}
-
 .item-main {
   flex: 1;
   min-width: 0;
   display: grid;
   gap: 3px;
-}
-
-.item-top {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
 }
 
 .item-name {
@@ -541,30 +487,12 @@ onBeforeUnmount(() => {
   flex: 1;
 }
 
-.flag {
-  flex: none;
-  color: var(--faint);
-}
-
-.item-time {
-  flex: none;
-  margin-left: auto;
-  padding-left: 6px;
-  color: var(--faint);
-  font-size: 12px;
-}
-
 .item-preview {
   overflow: hidden;
   color: var(--muted);
   font-size: 12.5px;
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-
-.draft {
-  color: var(--danger);
-  font-style: normal;
 }
 
 .count {
@@ -589,19 +517,6 @@ onBeforeUnmount(() => {
   background: var(--danger);
 }
 
-/* 头像右上角的未读 */
-.corner {
-  position: absolute;
-  top: -4px;
-  right: -6px;
-  box-shadow: 0 0 0 2px var(--panel);
-}
-
-.dot.corner {
-  top: -1px;
-  right: -1px;
-}
-
 .hint {
   margin: 12px;
   color: var(--faint);
@@ -620,6 +535,7 @@ onBeforeUnmount(() => {
 }
 
 .chat-main {
+  min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -645,6 +561,11 @@ onBeforeUnmount(() => {
   .messages-page {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 38%) minmax(0, 1fr);
+    gap: var(--page-gap);
+  }
+
+  .list-resizer {
+    display: none;
   }
 }
 

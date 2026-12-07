@@ -8,14 +8,14 @@
           <AppIcon name="clock" :size="15" />
           {{ timeText }}
           <em v-if="judge.timeBeatPercent != null">
-            超过 {{ Math.round(judge.timeBeatPercent) }}%
+            超过 {{ formatBeatPercent(judge.timeBeatPercent) }}
           </em>
         </span>
         <span class="tip-up" data-tip="内存">
           <AppIcon name="chip" :size="15" />
           {{ formatJudgeMemory(judge.result?.judgeInfo?.memory) }}
           <em v-if="judge.memoryBeatPercent != null">
-            超过 {{ Math.round(judge.memoryBeatPercent) }}%
+            超过 {{ formatBeatPercent(judge.memoryBeatPercent) }}
           </em>
         </span>
       </span>
@@ -71,7 +71,10 @@ import { computed, defineProps, PropType } from "vue";
 import FailedCaseDownload from "@/components/question/FailedCaseDownload.vue";
 import AppIcon from "@/components/ui/AppIcon.vue";
 import { Judge } from "@/composables/problem/useJudge";
-import { formatJudgeMemory } from "@/services/questionSubmit";
+import {
+  formatBeatPercent,
+  formatJudgeMemory,
+} from "@/services/questionSubmit";
 
 type JudgeState = {
   [K in keyof Judge]: Judge[K] extends { value: infer V } ? V : Judge[K];
