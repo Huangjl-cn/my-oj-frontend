@@ -96,6 +96,12 @@
         </section>
 
         <section class="panel form-panel">
+          <h2>消息</h2>
+          <p class="form-hint">陌生人在你回复前只能发一条</p>
+          <MessageSettings />
+        </section>
+
+        <section class="panel form-panel">
           <h2>修改密码</h2>
           <p class="form-hint">新密码至少 8 位，改完下次登录生效。</p>
           <form class="password-form" @submit.prevent="savePassword">
@@ -157,6 +163,7 @@ import AppIcon from "@/components/ui/AppIcon.vue";
 import UiInput from "@/components/ui/UiInput.vue";
 import AvatarPicker from "@/components/user/AvatarPicker.vue";
 import DifficultyBars from "@/components/user/DifficultyBars.vue";
+import MessageSettings from "@/components/user/MessageSettings.vue";
 import SubmitCalendar from "@/components/user/SubmitCalendar.vue";
 import UserAvatar from "@/components/user/UserAvatar.vue";
 import {

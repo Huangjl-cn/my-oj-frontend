@@ -7,4 +7,5 @@ export type UserUpdateMyRequest = {
     userName?: string;
     userAvatar?: string;
     userProfile?: string;
+    messagePermission?: string;
 };

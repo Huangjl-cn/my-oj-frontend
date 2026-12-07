@@ -54,12 +54,23 @@
     </div>
 
     <footer class="author">
-      <UserAvatar
-        :avatar="question.userVO?.userAvatar"
-        :name="question.userVO?.userName || '出题人'"
-        :size="22"
-      />
-      <span>{{ question.userVO?.userName || "未知作者" }}</span>
+      <!-- 登录后点出题人弹出用户卡片（加好友、发消息） -->
+      <UserCardPopover v-if="authorId && loggedIn" :user-id="authorId">
+        <UserAvatar
+          :avatar="question.userVO?.userAvatar"
+          :name="question.userVO?.userName || '出题人'"
+          :size="22"
+        />
+        <span>{{ question.userVO?.userName || "未知作者" }}</span>
+      </UserCardPopover>
+      <template v-else>
+        <UserAvatar
+          :avatar="question.userVO?.userAvatar"
+          :name="question.userVO?.userName || '出题人'"
+          :size="22"
+        />
+        <span>{{ question.userVO?.userName || "未知作者" }}</span>
+      </template>
       <time :datetime="question.createTime">
         {{ formatDateTime(question.createTime).slice(0, 10) }}
       </time>
@@ -69,7 +80,11 @@
 
 <script setup lang="ts">
 import { computed, defineAsyncComponent, defineProps, PropType } from "vue";
+import { useStore } from "vuex";
 
+import ACCESS_ENUM from "@/access/accessEnum";
+import checkAccess from "@/access/checkAccess";
+import UserCardPopover from "@/components/chat/UserCardPopover.vue";
 import DifficultyLabel from "@/components/problem/DifficultyLabel.vue";
 import AppIcon from "@/components/ui/AppIcon.vue";
 import UserAvatar from "@/components/user/UserAvatar.vue";
@@ -102,6 +117,14 @@ const reviewTip = computed(() =>
 );
 
 const topicTags = computed(() => getTopicTags(props.question.tags));
+
+const store = useStore();
+const loggedIn = computed(() =>
+  checkAccess(store.state.user.loginUser, ACCESS_ENUM.USER)
+);
+const authorId = computed(() =>
+  props.question.userVO?.id == null ? "" : String(props.question.userVO.id)
+);
 </script>
 
 <style scoped>

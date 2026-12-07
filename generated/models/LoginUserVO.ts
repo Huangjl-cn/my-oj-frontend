@@ -10,6 +10,7 @@ export type LoginUserVO = {
     userAvatar?: string;
     userProfile?: string;
     userRole?: string;
+    messagePermission?: string;
     createTime?: string;
     updateTime?: string;
 };

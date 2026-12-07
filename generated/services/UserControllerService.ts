@@ -9,6 +9,7 @@ import type { BaseResponseLoginUserVO } from '../models/BaseResponseLoginUserVO'
 import type { BaseResponseLong } from '../models/BaseResponseLong';
 import type { BaseResponsePageAdminUserVO } from '../models/BaseResponsePageAdminUserVO';
 import type { BaseResponsePageUserVO } from '../models/BaseResponsePageUserVO';
+import type { BaseResponseUserCardVO } from '../models/BaseResponseUserCardVO';
 import type { BaseResponseUserVO } from '../models/BaseResponseUserVO';
 import type { DeleteRequest } from '../models/DeleteRequest';
 import type { UserAddRequest } from '../models/UserAddRequest';
@@ -233,6 +234,23 @@ id: number,
         return __request(OpenAPI, {
             method: 'GET',
             url: '/user/get/login',
+        });
+    }
+
+    /**
+     * @param id 
+     * @returns BaseResponseUserCardVO OK
+     * @throws ApiError
+     */
+    public static getUserCard(
+id: number,
+): CancelablePromise<BaseResponseUserCardVO> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/user/card',
+            query: {
+                'id': id,
+            },
         });
     }
 

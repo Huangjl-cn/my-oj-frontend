@@ -53,6 +53,20 @@
     >
       <AppIcon name="chart" :size="21" />
     </router-link>
+    <router-link
+      v-if="isLoggedIn"
+      to="/messages"
+      :class="['rail-btn', 'with-badge', { on: section === 'messages' }]"
+      style="--tint: var(--tint-rose)"
+      data-tip="消息"
+      :aria-label="badge.count ? `消息，${badge.count} 条未读` : '消息'"
+    >
+      <AppIcon name="message" :size="21" />
+      <span v-if="badge.count" class="rail-badge num" aria-hidden="true">{{
+        badgeText(badge.count)
+      }}</span>
+      <span v-else-if="badge.dot" class="rail-dot" aria-hidden="true" />
+    </router-link>
 
     <template v-if="isLoggedIn">
       <hr />
@@ -152,9 +166,11 @@ import UserHoverCard from "@/components/layout/UserHoverCard.vue";
 import { RailMenuItem } from "@/components/layout/railMenu";
 import AppIcon from "@/components/ui/AppIcon.vue";
 import UserAvatar from "@/components/user/UserAvatar.vue";
+import { useChat } from "@/composables/useChat";
 import { usePendingReviews } from "@/composables/usePendingReviews";
 import { useSubmitCalendar } from "@/composables/useSubmitCalendar";
 import { useTheme } from "@/composables/useTheme";
+import { badgeText } from "@/services/chat";
 import { formatUserRole } from "@/utils/userRole";
 import { UserControllerService } from "../../../generated";
 
@@ -163,6 +179,7 @@ const router = useRouter();
 const store = useStore();
 const { isDark, toggleTheme } = useTheme();
 const showLogoutDialog = ref(false);
+const { badge } = useChat();
 
 const loginUser = computed(() => store.state.user.loginUser ?? {});
 const isLoggedIn = computed(() =>
@@ -219,6 +236,7 @@ const section = computed(() => {
   if (path.startsWith("/stats")) return "stats";
   if (path.startsWith("/lists")) return "lists";
   if (path.startsWith("/notes")) return "notes";
+  if (path.startsWith("/messages")) return "messages";
   if (["/add/question", "/update/question", "/my/question"].includes(path)) {
     return "authoring";
   }
@@ -372,6 +390,40 @@ const confirmLogout = async () => {
   background: var(--panel);
   border-color: var(--line);
   box-shadow: var(--shadow-panel);
+}
+
+/* 消息：未读数（好友申请也算）；只有免打扰、陌生人的未读时亮一个小圆点 */
+.with-badge {
+  position: relative;
+}
+
+/* 和「管理」菜单角上的数字一样（RailMenu.vue） */
+.rail-badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: var(--radius-pill);
+  background: var(--danger);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.rail-dot {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--danger);
+  pointer-events: none;
 }
 
 .account {

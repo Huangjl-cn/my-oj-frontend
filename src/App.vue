@@ -9,11 +9,18 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import { useStore } from "vuex";
 
+import ACCESS_ENUM from "@/access/accessEnum";
+import checkAccess from "@/access/checkAccess";
+import { initChat, resetChat, useChat } from "@/composables/useChat";
+import { resetFriends } from "@/composables/useFriends";
+import { start, stop } from "@/composables/useRealtime";
 import { useTheme } from "@/composables/useTheme";
 import AppLayout from "@/layouts/AppLayout.vue";
+import { setTitleCount } from "@/utils/titleBadge";
 
 const route = useRoute();
 const ready = ref(false);
@@ -23,4 +30,34 @@ void useRouter()
     ready.value = true;
   });
 useTheme();
+
+// 登录后连上推送通道（新消息、好友申请），退出或被封号时断开
+const store = useStore();
+const loggedInId = computed(() => {
+  const user = store.state.user.loginUser;
+  return checkAccess(user, ACCESS_ENUM.USER) && user?.id != null
+    ? String(user.id)
+    : "";
+});
+watch(
+  loggedInId,
+  (id) => {
+    if (id) {
+      initChat(id);
+      start();
+    } else {
+      stop();
+      resetChat();
+      resetFriends();
+    }
+  },
+  { immediate: true }
+);
+
+const { badge } = useChat();
+watch(
+  () => badge.value.count,
+  (count) => setTitleCount(count),
+  { immediate: true }
+);
 </script>

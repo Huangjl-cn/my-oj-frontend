@@ -1,0 +1,504 @@
+import message from "@arco-design/web-vue/es/message";
+import { computed, reactive, ref } from "vue";
+
+import { onRealtime } from "@/composables/useRealtime";
+import {
+  ChatError,
+  ChatMessage,
+  ChatUnread,
+  Conversation,
+  fetchConversation,
+  fetchConversations,
+  fetchMessages,
+  fetchUnread,
+  isAfter,
+  loadDraft,
+  markConversationRead,
+  mergeMessages,
+  newClientId,
+  normalizeMessage,
+  openConversationWith,
+  postMessage,
+  recallChatMessage,
+  removeConversation,
+  saveDraft,
+  sortConversations,
+  unreadBadge,
+  updateConversationSetting,
+} from "@/services/chat";
+import type { ChatMessageVO } from "../../generated";
+
+/**
+ * 聊天的数据（整个页面一份）：侧栏的未读、会话列表、每个会话加载过的消息。
+ * App.vue 在登录后调 initChat、退出时调 resetChat；推送事件在这里统一处理。
+ */
+
+export const PAGE_SIZE = 30;
+
+type Thread = {
+  items: ChatMessage[];
+  hasMore: boolean;
+  loading: boolean;
+  loaded: boolean;
+  error: string;
+};
+
+const emptyUnread = (): ChatUnread => ({
+  messages: 0,
+  quiet: false,
+  strangers: 0,
+  friendRequests: 0,
+});
+
+const unread = ref<ChatUnread>(emptyUnread());
+const conversations = ref<Conversation[]>([]);
+const conversationsLoaded = ref(false);
+const conversationsLoading = ref(false);
+const conversationsError = ref("");
+const threads = reactive(new Map<string, Thread>());
+const activeId = ref("");
+/** 撤回的消息原文，只在这次打开页面期间留着，给「重新编辑」用 */
+const recalledTexts = reactive(new Map<string, string>());
+const me = ref("");
+/** 每个会话没发出去的草稿（也存在 localStorage，刷新后还在） */
+const drafts = reactive(new Map<string, string>());
+
+let unreadTimer: number | undefined;
+let readTimer: number | undefined;
+let generation = 0;
+
+const visible = () => document.visibilityState === "visible";
+
+const toastError = (error: unknown, fallback: string) =>
+  message.error(error instanceof Error ? error.message : fallback);
+
+// ===== 未读 =====
+
+const refreshUnread = () => {
+  window.clearTimeout(unreadTimer);
+  unreadTimer = window.setTimeout(async () => {
+    const at = generation;
+    try {
+      const value = await fetchUnread();
+      if (at === generation) unread.value = value;
+    } catch {
+      // 红点拉不到不打扰人，下次事件再拉
+    }
+  }, 250);
+};
+
+// ===== 会话 =====
+
+const conversationOf = (id: string) =>
+  conversations.value.find((conversation) => conversation.id === id);
+
+const upsertConversation = (conversation: Conversation) => {
+  const index = conversations.value.findIndex(
+    (item) => item.id === conversation.id
+  );
+  if (index >= 0) conversations.value.splice(index, 1, conversation);
+  else conversations.value.push(conversation);
+};
+
+const loadConversations = async () => {
+  const at = generation;
+  conversationsLoading.value = true;
+  try {
+    const list = await fetchConversations();
+    if (at !== generation) return;
+    conversations.value = list;
+    conversationsLoaded.value = true;
+    conversationsError.value = "";
+  } catch (error) {
+    if (at === generation) {
+      conversationsError.value =
+        error instanceof Error ? error.message : "会话加载失败";
+    }
+  } finally {
+    if (at === generation) conversationsLoading.value = false;
+  }
+};
+
+const refreshConversation = async (id: string) => {
+  const at = generation;
+  try {
+    const conversation = await fetchConversation(id);
+    if (at === generation) upsertConversation(conversation);
+    return conversation;
+  } catch {
+    return undefined;
+  }
+};
+
+/** 打开和某个人的会话（没有就建），返回会话 id */
+const openWith = async (userId: string) => {
+  const conversation = await openConversationWith(userId);
+  upsertConversation(conversation);
+  return conversation.id;
+};
+
+const setPinned = async (id: string, pinned: boolean) => {
+  try {
+    await updateConversationSetting(id, { pinned });
+    const conversation = conversationOf(id);
+    if (conversation) conversation.pinned = pinned;
+  } catch (error) {
+    toastError(error, "设置失败");
+  }
+};
+
+const setMuted = async (id: string, muted: boolean) => {
+  try {
+    await updateConversationSetting(id, { muted });
+    const conversation = conversationOf(id);
+    if (conversation) conversation.muted = muted;
+    refreshUnread();
+  } catch (error) {
+    toastError(error, "设置失败");
+  }
+};
+
+const deleteConversation = async (id: string) => {
+  await removeConversation(id);
+  conversations.value = conversations.value.filter((item) => item.id !== id);
+  threads.delete(id);
+  refreshUnread();
+};
+
+// ===== 消息 =====
+
+const threadOf = (id: string): Thread => {
+  let thread = threads.get(id);
+  if (!thread) {
+    thread = {
+      items: [],
+      hasMore: false,
+      loading: false,
+      loaded: false,
+      error: "",
+    };
+    threads.set(id, thread);
+    thread = threads.get(id) as Thread;
+  }
+  return thread;
+};
+
+const loadLatest = async (id: string) => {
+  const thread = threadOf(id);
+  thread.loading = true;
+  thread.error = "";
+  try {
+    const list = await fetchMessages(id, { limit: PAGE_SIZE });
+    // 页面上还没发出去的留着
+    thread.items = mergeMessages(
+      thread.items.filter((item) => !item.id),
+      list
+    );
+    thread.hasMore = list.length >= PAGE_SIZE;
+    thread.loaded = true;
+  } catch (error) {
+    thread.error = error instanceof Error ? error.message : "消息加载失败";
+  } finally {
+    thread.loading = false;
+  }
+};
+
+const loadOlder = async (id: string) => {
+  const thread = threadOf(id);
+  if (thread.loading || !thread.hasMore) return;
+  const first = thread.items.find((item) => item.id);
+  if (!first) return;
+  thread.loading = true;
+  try {
+    const older = await fetchMessages(id, {
+      beforeId: first.id,
+      limit: PAGE_SIZE,
+    });
+    thread.items = mergeMessages(thread.items, older);
+    thread.hasMore = older.length >= PAGE_SIZE;
+  } catch (error) {
+    toastError(error, "消息加载失败");
+  } finally {
+    thread.loading = false;
+  }
+};
+
+/** 断线重连后补上漏掉的消息 */
+const catchUp = async (id: string) => {
+  const thread = threadOf(id);
+  if (!thread.loaded) return loadLatest(id);
+  const last = [...thread.items].reverse().find((item) => item.id);
+  if (!last) return loadLatest(id);
+  try {
+    const newer = await fetchMessages(id, { afterId: last.id, limit: 50 });
+    // 漏得太多就整页重拉
+    if (newer.length >= 50) return loadLatest(id);
+    thread.items = mergeMessages(thread.items, newer);
+  } catch {
+    // 下次 ready 再补
+  }
+};
+
+/** 不是好友时，谁发了消息会改变状态（能不能接着发），以后端算的为准 */
+const notePeerActivity = (conversation: Conversation) => {
+  if (!["friend", "blocked", "gone"].includes(conversation.state)) {
+    void refreshConversation(conversation.id);
+  }
+};
+
+const applyMessage = (incoming: ChatMessage) => {
+  const thread = threads.get(incoming.conversationId);
+  if (thread?.loaded) thread.items = mergeMessages(thread.items, [incoming]);
+  const conversation = conversationOf(incoming.conversationId);
+  if (!conversation) {
+    if (conversationsLoaded.value)
+      void refreshConversation(incoming.conversationId);
+    return;
+  }
+  const lastId = conversation.lastMessage?.id ?? "";
+  if (!lastId || !incoming.id || !isAfter(lastId, incoming.id)) {
+    conversation.lastMessage = incoming;
+    conversation.lastMessageTime = incoming.createTime;
+  }
+  const mine = incoming.senderId === me.value;
+  if (
+    !mine &&
+    incoming.id &&
+    isAfter(incoming.id, conversation.lastReadId) &&
+    !(activeId.value === conversation.id && visible())
+  ) {
+    conversation.unread += 1;
+  }
+  notePeerActivity(conversation);
+};
+
+const send = async (id: string, content: string) => {
+  const thread = threadOf(id);
+  const pending: ChatMessage = {
+    id: "",
+    conversationId: id,
+    senderId: me.value,
+    type: "text",
+    content,
+    recalled: false,
+    clientId: newClientId(),
+    createTime: new Date().toISOString(),
+    status: "sending",
+  };
+  thread.items = mergeMessages(thread.items, [pending]);
+  await deliver(id, pending);
+};
+
+const deliver = async (id: string, pending: ChatMessage) => {
+  const thread = threadOf(id);
+  try {
+    const sent = await postMessage(id, pending.content, pending.clientId);
+    thread.items = mergeMessages(thread.items, [sent]);
+    applyMessage(sent);
+  } catch (error) {
+    thread.items = thread.items.map((item) =>
+      item.clientId === pending.clientId ? { ...item, status: "failed" } : item
+    );
+    toastError(error, "发送失败");
+    // 被拒多半是状态变了（对方拉黑、改了设置、自己已经发过一条）
+    if (error instanceof ChatError) void refreshConversation(id);
+  }
+};
+
+const retry = async (id: string, clientId: string) => {
+  const thread = threadOf(id);
+  const failed = thread.items.find((item) => item.clientId === clientId);
+  if (!failed || failed.id) return;
+  thread.items = thread.items.map((item) =>
+    item.clientId === clientId ? { ...item, status: "sending" } : item
+  );
+  await deliver(id, { ...failed, status: "sending" });
+};
+
+/** 去掉一条没发出去的 */
+const discard = (id: string, clientId: string) => {
+  const thread = threadOf(id);
+  thread.items = thread.items.filter(
+    (item) => item.id || item.clientId !== clientId
+  );
+};
+
+const applyRecall = (conversationId: string, messageId: string) => {
+  const thread = threads.get(conversationId);
+  if (thread) {
+    thread.items = thread.items.map((item) =>
+      item.id === messageId ? { ...item, recalled: true, content: "" } : item
+    );
+  }
+  const conversation = conversationOf(conversationId);
+  if (conversation?.lastMessage?.id === messageId) {
+    conversation.lastMessage = {
+      ...conversation.lastMessage,
+      recalled: true,
+      content: "",
+    };
+  }
+};
+
+const recall = async (conversationId: string, target: ChatMessage) => {
+  try {
+    await recallChatMessage(target.id);
+    recalledTexts.set(target.id, target.content);
+    applyRecall(conversationId, target.id);
+  } catch (error) {
+    toastError(error, "撤回失败");
+  }
+};
+
+/** 正在看这个会话（页面在前台）时，把最后一条标成已读 */
+const markRead = (id: string) => {
+  window.clearTimeout(readTimer);
+  readTimer = window.setTimeout(async () => {
+    if (activeId.value !== id || !visible()) return;
+    const conversation = conversationOf(id);
+    const thread = threads.get(id);
+    const last = thread
+      ? [...thread.items].reverse().find((item) => item.id)
+      : undefined;
+    if (!conversation || !last) return;
+    if (!isAfter(last.id, conversation.lastReadId) && !conversation.unread) {
+      return;
+    }
+    conversation.unread = 0;
+    conversation.lastReadId = last.id;
+    try {
+      await markConversationRead(id, last.id);
+    } catch {
+      // 下次再标
+    }
+    refreshUnread();
+  }, 300);
+};
+
+// ===== 草稿 =====
+
+/** 读草稿不改状态（列表渲染时也会调用）；改了的草稿都写进 drafts，列表跟着变 */
+const draftOf = (id: string) => {
+  if (drafts.has(id)) return drafts.get(id) ?? "";
+  return me.value ? loadDraft(me.value, id) : "";
+};
+
+const setDraft = (id: string, value: string) => {
+  drafts.set(id, value);
+  if (me.value) saveDraft(me.value, id, value);
+};
+
+// ===== 推送 =====
+
+let unsubscribe: Array<() => void> = [];
+
+const subscribe = () => {
+  if (unsubscribe.length) return;
+  unsubscribe = [
+    onRealtime("ready", () => {
+      refreshUnread();
+      if (conversationsLoaded.value) void loadConversations();
+      const active = activeId.value;
+      if (active) void catchUp(active).then(() => markRead(active));
+    }),
+    onRealtime("message", (data) => {
+      const incoming = normalizeMessage(data as ChatMessageVO);
+      applyMessage(incoming);
+      refreshUnread();
+      if (incoming.conversationId === activeId.value) markRead(activeId.value);
+    }),
+    onRealtime("recall", (data) => {
+      const { conversationId, messageId } = (data ?? {}) as Record<
+        string,
+        unknown
+      >;
+      applyRecall(String(conversationId), String(messageId));
+      refreshUnread();
+    }),
+    onRealtime("read", (data) => {
+      const { conversationId, lastReadId } = (data ?? {}) as Record<
+        string,
+        unknown
+      >;
+      const conversation = conversationOf(String(conversationId));
+      if (conversation) {
+        conversation.unread = 0;
+        if (isAfter(String(lastReadId), conversation.lastReadId)) {
+          conversation.lastReadId = String(lastReadId);
+        }
+      }
+      refreshUnread();
+    }),
+    onRealtime("conversation", () => {
+      if (conversationsLoaded.value) void loadConversations();
+      refreshUnread();
+    }),
+    onRealtime("friend", () => {
+      if (conversationsLoaded.value) void loadConversations();
+      refreshUnread();
+    }),
+  ];
+};
+
+/** 登录后（换账号也算）调用 */
+export function initChat(userId: string) {
+  if (me.value === userId) return;
+  resetChat();
+  me.value = userId;
+  subscribe();
+  refreshUnread();
+}
+
+/** 退出登录 */
+export function resetChat() {
+  generation += 1;
+  window.clearTimeout(unreadTimer);
+  window.clearTimeout(readTimer);
+  unsubscribe.forEach((off) => off());
+  unsubscribe = [];
+  me.value = "";
+  unread.value = emptyUnread();
+  conversations.value = [];
+  conversationsLoaded.value = false;
+  conversationsError.value = "";
+  threads.clear();
+  recalledTexts.clear();
+  drafts.clear();
+  activeId.value = "";
+}
+
+const badge = computed(() => unreadBadge(unread.value));
+const sorted = computed(() => sortConversations(conversations.value));
+
+export function useChat() {
+  return {
+    me,
+    unread,
+    badge,
+    conversations: sorted,
+    conversationsLoaded,
+    conversationsLoading,
+    conversationsError,
+    activeId,
+    recalledTexts,
+    threadOf,
+    conversationOf,
+    loadConversations,
+    refreshConversation,
+    refreshUnread,
+    openWith,
+    setPinned,
+    setMuted,
+    deleteConversation,
+    loadLatest,
+    loadOlder,
+    catchUp,
+    send,
+    retry,
+    discard,
+    recall,
+    markRead,
+    draftOf,
+    setDraft,
+  };
+}
