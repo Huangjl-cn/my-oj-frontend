@@ -39,6 +39,7 @@ import {
   ScenePalette,
   SeaRenderer,
 } from "@/components/brand/seaScene";
+import { grainImage, grainOffset } from "@/components/brand/grain";
 import { SeaRendererGL } from "@/components/brand/seaSceneGL";
 import { useTheme } from "@/composables/useTheme";
 
@@ -88,25 +89,6 @@ const readPalette = (dark: boolean): ScenePalette => {
       };
 };
 
-// 颗粒：一张小噪声图铺满，每帧挪一点位置
-let grainUrl = "";
-const makeGrain = () => {
-  if (grainUrl) return grainUrl;
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 200;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return "";
-  const data = ctx.createImageData(200, 200);
-  for (let i = 0; i < data.data.length; i += 4) {
-    const v = Math.random() < 0.5 ? 0 : 255;
-    data.data[i] = data.data[i + 1] = data.data[i + 2] = v;
-    data.data[i + 3] = Math.random() * 34;
-  }
-  ctx.putImageData(data, 0, 0);
-  grainUrl = canvas.toDataURL();
-  return grainUrl;
-};
-
 type Renderer = Pick<
   SeaRenderer,
   "setPalette" | "setTextTop" | "resize" | "render"
@@ -145,9 +127,7 @@ const draw = (seconds: number) => {
   if (!renderer) return;
   placeDuck(renderer.render(seconds));
   if (!reduceMotion.matches && grainRef.value) {
-    const dx = Math.round(Math.random() * 80 - 40);
-    const dy = Math.round(Math.random() * 80 - 40);
-    grainRef.value.style.transform = `translate(${dx}px, ${dy}px)`;
+    grainRef.value.style.transform = grainOffset();
   }
 };
 
@@ -191,7 +171,7 @@ watch(
 
 onMounted(() => {
   if (grainRef.value) {
-    grainRef.value.style.backgroundImage = `url(${makeGrain()})`;
+    grainRef.value.style.backgroundImage = `url(${grainImage()})`;
   }
   renderer = createRenderer();
   if (!renderer) return;

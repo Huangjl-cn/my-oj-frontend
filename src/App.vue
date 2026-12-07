@@ -9,6 +9,7 @@
         <ReportDialog />
       </template>
     </template>
+    <DiveTransition />
   </div>
 </template>
 
@@ -19,6 +20,7 @@ import { useStore } from "vuex";
 
 import ACCESS_ENUM from "@/access/accessEnum";
 import checkAccess from "@/access/checkAccess";
+import DiveTransition from "@/components/brand/DiveTransition.vue";
 import ReportDialog from "@/components/chat/ReportDialog.vue";
 import ShareDialog from "@/components/chat/ShareDialog.vue";
 import { initChat, resetChat, useChat } from "@/composables/useChat";

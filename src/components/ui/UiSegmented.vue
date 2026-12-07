@@ -31,8 +31,11 @@ const emit = defineEmits<{
 </script>
 
 <style scoped>
+/* 宽度跟着选项走：放进网格或纵向 flex 里也不会被拉满一整行 */
 .seg {
   display: inline-flex;
+  width: fit-content;
+  max-width: 100%;
   padding: 3px;
   border-radius: var(--radius-pill);
   background: var(--fill);
