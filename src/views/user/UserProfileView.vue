@@ -1,66 +1,62 @@
 <template>
   <div class="page">
-    <div class="profile-grid">
-      <aside class="side">
-        <section class="panel identity">
-          <UserAvatar
-            :avatar="loginUser.userAvatar"
-            :name="loginUser.userName || loginUser.userAccount"
-            :size="88"
-          />
-          <h1>{{ loginUser.userName || "未设置昵称" }}</h1>
-          <p class="account">
-            @{{ loginUser.userAccount || "--" }}
-            <span class="role">{{ formatUserRole(loginUser.userRole) }}</span>
-          </p>
-          <p class="bio">{{ loginUser.userProfile || "还没有写简介" }}</p>
-          <p class="joined">
-            <AppIcon name="clock" :size="14" />
-            {{ formatDateTime(loginUser.createTime).slice(0, 10) }} 加入
-          </p>
-          <router-link
-            v-if="loginUser.id"
-            class="btn sm home-link"
-            :to="`/u/${loginUser.id}`"
-          >
-            <AppIcon name="user" :size="15" />
-            我的主页
-          </router-link>
-        </section>
+    <section class="panel page-head me">
+      <UserAvatar
+        :avatar="loginUser.userAvatar"
+        :name="loginUser.userName || loginUser.userAccount"
+        :size="52"
+      />
+      <div class="who">
+        <h1>{{ loginUser.userName || "未设置昵称" }}</h1>
+        <p class="head-sub">
+          @{{ loginUser.userAccount || "--" }}
+          <span aria-hidden="true">·</span>
+          {{ formatUserRole(loginUser.userRole) }}
+          <template v-if="joined">
+            <span aria-hidden="true">·</span>
+            {{ joined }} 加入
+          </template>
+        </p>
+      </div>
+      <div class="head-end">
+        <router-link
+          v-if="loginUser.id"
+          class="btn sm"
+          :to="`/u/${loginUser.id}`"
+        >
+          <AppIcon name="user" :size="15" />
+          我的主页
+        </router-link>
+        <router-link class="btn sm" to="/stats">
+          <AppIcon name="chart" :size="15" />
+          学习统计
+        </router-link>
+      </div>
+    </section>
 
-        <section class="panel progress">
-          <header>
-            <h2>做题进度</h2>
-            <span class="num">
-              <b>{{ solved.all }}</b> / {{ total.all }}
-            </span>
-          </header>
-          <DifficultyBars :total="total" :solved="solved" />
-          <div class="progress-links">
-            <router-link class="btn sm" to="/questions">
-              <AppIcon name="book" :size="16" />
-              去题库
-            </router-link>
-            <router-link class="btn sm" to="/stats">
-              <AppIcon name="chart" :size="16" />
-              学习统计
-            </router-link>
-          </div>
-        </section>
-
-        <SubmitCalendar />
-      </aside>
-
-      <div class="settings">
-        <section class="panel form-panel profile-card">
+    <!-- 两列：左边别人看得到的（资料、谁能找我），右边自己用的（AI 陪练、密码） -->
+    <div class="settings">
+      <div class="column">
+        <section class="panel form-panel">
           <h2>个人资料</h2>
           <p class="form-hint">昵称、简介和头像别人都能看到。</p>
           <form class="profile-form" @submit.prevent="saveProfile">
+            <div class="avatar-side">
+              <UserAvatar
+                :avatar="profileForm.userAvatar"
+                :name="profileForm.userName || loginUser.userAccount"
+                :size="84"
+              />
+              <button
+                class="btn sm"
+                type="button"
+                :aria-expanded="pickerOpen"
+                @click="pickerOpen = !pickerOpen"
+              >
+                {{ pickerOpen ? "收起" : "换头像" }}
+              </button>
+            </div>
             <div class="profile-fields">
-              <label class="field">
-                <span class="field-label">账号</span>
-                <UiInput :model-value="loginUser.userAccount" readonly />
-              </label>
               <label class="field">
                 <span class="field-label">昵称</span>
                 <UiInput
@@ -79,8 +75,7 @@
                 ></textarea>
               </label>
             </div>
-            <div class="field avatar-field">
-              <span class="field-label">头像</span>
+            <div v-if="pickerOpen" class="picker">
               <AvatarPicker v-model="profileForm.userAvatar" uploadable />
             </div>
             <footer class="form-actions">
@@ -98,18 +93,20 @@
         </section>
 
         <section class="panel form-panel">
+          <h2>消息和主页</h2>
+          <p class="form-hint">陌生人在你回复前只能发一条</p>
+          <MessageSettings />
+        </section>
+      </div>
+
+      <div class="column">
+        <section class="panel form-panel">
           <h2>AI 陪练</h2>
           <p class="form-hint">鸭鸭用你自己的 DeepSeek Key</p>
           <AiSettingForm />
         </section>
 
-        <section class="panel form-panel">
-          <h2>消息和主页</h2>
-          <p class="form-hint">陌生人在你回复前只能发一条</p>
-          <MessageSettings />
-        </section>
-
-        <section class="panel form-panel">
+        <section class="panel form-panel password-panel">
           <h2>修改密码</h2>
           <p class="form-hint">新密码至少 8 位，改完下次登录生效。</p>
           <form class="password-form" @submit.prevent="savePassword">
@@ -170,26 +167,33 @@ import AiSettingForm from "@/components/companion/AiSettingForm.vue";
 import AppIcon from "@/components/ui/AppIcon.vue";
 import UiInput from "@/components/ui/UiInput.vue";
 import AvatarPicker from "@/components/user/AvatarPicker.vue";
-import DifficultyBars from "@/components/user/DifficultyBars.vue";
 import MessageSettings from "@/components/user/MessageSettings.vue";
-import SubmitCalendar from "@/components/user/SubmitCalendar.vue";
 import UserAvatar from "@/components/user/UserAvatar.vue";
 import {
   DEFAULT_USER_AVATAR,
   normalizeUserAvatar,
 } from "@/constants/userAvatars";
-import { useMyProgress } from "@/composables/useMyProgress";
 import { formatDateTime } from "@/utils/dateTime";
 import { formatUserRole } from "@/utils/userRole";
 import { UserControllerService } from "../../../generated";
 
+/**
+ * 个人中心：顶上一条是自己（头像、名字、账号、加入时间）和去「我的主页」「学习统计」的入口，
+ * 做题进度和日历都在那两页。下面两列设置，左右差不多高
+ */
 const store = useStore();
-const { total, solved, load: loadProgress } = useMyProgress();
 const profileSaving = ref(false);
 const passwordSaving = ref(false);
 const profileError = ref("");
 const passwordError = ref("");
 const loginUser = computed(() => store.state.user.loginUser);
+const joined = computed(() =>
+  loginUser.value.createTime
+    ? formatDateTime(loginUser.value.createTime).slice(0, 10)
+    : ""
+);
+/** 挑头像的面板：点「换头像」才展开，保存后收起 */
+const pickerOpen = ref(false);
 const profileForm = reactive({
   userName: "",
   userAvatar: DEFAULT_USER_AVATAR,
@@ -214,7 +218,6 @@ watch(
 );
 
 onMounted(async () => {
-  void loadProgress();
   try {
     await store.dispatch("user/getLoginUser");
   } catch {
@@ -242,6 +245,7 @@ const saveProfile = async () => {
       return;
     }
     await store.dispatch("user/getLoginUser");
+    pickerOpen.value = false;
     message.success("个人资料已更新");
   } catch {
     profileError.value = "保存个人资料失败";
@@ -291,150 +295,93 @@ const savePassword = async () => {
 </script>
 
 <style scoped>
-.profile-grid {
+/* ===== 顶上一条：头像 + 名字，右边两个入口 ===== */
+.me {
+  gap: 14px 16px;
+}
+
+.who {
   display: grid;
-  grid-template-columns: 320px minmax(0, 1fr);
-  align-items: start;
-  gap: var(--page-gap);
+  min-width: 0;
 }
 
-/* 左边头像和进度：右边比较长，往下滚时左边留在原处 */
-.side {
-  position: sticky;
-  top: 16px;
-  display: grid;
-  gap: var(--page-gap);
+.me h1 {
+  display: block;
+  overflow: hidden;
+  font-size: 24px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.identity {
-  display: grid;
-  justify-items: center;
-  gap: 4px;
-  padding: 30px 24px 24px;
-  text-align: center;
-}
-
-.identity h1 {
-  margin: 14px 0 0;
-  color: var(--ink);
-  font-size: 22px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-}
-
-.account {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  color: var(--muted);
-  font-size: 13.5px;
-}
-
-.role {
-  display: inline-flex;
-  align-items: center;
-  height: 22px;
-  padding: 0 9px;
-  border-radius: var(--radius-pill);
-  background: var(--fill);
-  color: var(--body);
-  font-size: 12px;
-}
-
-.bio {
-  margin: 12px 0 0;
-  color: var(--body);
-  font-size: 13.5px;
-  line-height: 1.7;
-}
-
-.joined {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin: 14px 0 0;
+.me .head-sub span {
+  margin: 0 4px;
   color: var(--faint);
-  font-size: 12.5px;
 }
 
-.home-link {
-  margin-top: 14px;
-  text-decoration: none;
-}
-
-.progress {
-  display: grid;
-  gap: 14px;
-  padding: 20px 22px 22px;
-}
-
-.progress header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-}
-
-.progress h2 {
-  margin: 0;
-  color: var(--ink);
-  font-size: 15px;
-  font-weight: 700;
-}
-
-.progress header span {
-  color: var(--faint);
-  font-size: 13px;
-}
-
-.progress header b {
-  color: var(--ink);
-  font-size: 18px;
-  font-weight: 700;
-}
-
-.progress-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 4px;
-}
-
-/* 右边：资料占一整行，AI 陪练和密码并排 */
+/* ===== 两列设置：左边资料和消息，右边 AI 陪练和密码 ===== */
 .settings {
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: start;
   gap: var(--page-gap);
 }
 
-.profile-card {
-  grid-column: 1 / -1;
+.column {
+  display: grid;
+  gap: var(--page-gap);
 }
 
+/* 个人资料：左边大头像和「换头像」，右边昵称简介；挑头像的面板展开在下面，占一整行 */
 .profile-form {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 18px 28px;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 18px 26px;
+}
+
+.avatar-side {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 14px;
+  padding-top: 4px;
 }
 
 .profile-fields {
   display: grid;
-  align-content: start;
   gap: 16px;
 }
 
-.avatar-field {
-  align-content: start;
+.picker {
+  grid-column: 1 / -1;
+  padding: 14px 16px 16px;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--fill) 55%, transparent);
+  animation: page-enter var(--motion-fast) var(--ease-out);
 }
 
 .profile-form .form-actions {
   grid-column: 1 / -1;
 }
 
+/* 修改密码：面板够宽时三个框排一行 */
+.password-panel {
+  container: password / inline-size;
+}
+
 .password-form {
   display: grid;
-  gap: 16px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px 14px;
+}
+
+@container password (max-width: 520px) {
+  .password-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.password-form .form-actions {
+  grid-column: 1 / -1;
 }
 
 .form-actions {
@@ -448,23 +395,25 @@ const savePassword = async () => {
   margin-right: auto;
 }
 
-@media (max-width: 1280px) {
+@media (max-width: 1100px) {
   .settings {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
-@media (max-width: 900px) {
-  .profile-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .side {
-    position: static;
+@media (max-width: 640px) {
+  .me .head-end {
+    margin-left: 0;
   }
 
   .profile-form {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .avatar-side {
+    grid-auto-flow: column;
+    justify-content: start;
+    align-items: center;
   }
 }
 </style>
