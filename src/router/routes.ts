@@ -18,6 +18,7 @@ const LearningStatsView = () => import("@/views/user/LearningStatsView.vue");
 const QuestionListsView = () => import("@/views/list/QuestionListsView.vue");
 const QuestionListView = () => import("@/views/list/QuestionListView.vue");
 const NotesView = () => import("@/views/note/NotesView.vue");
+const MessagesView = () => import("@/views/message/MessagesView.vue");
 const UserProfileView = () => import("@/views/user/UserProfileView.vue");
 const WelcomeView = () => import("@/views/welcome/WelcomeView.vue");
 
@@ -110,6 +111,17 @@ export const routes: Array<RouteRecordRaw> = [
     meta: {
       access: ACCESS_ENUM.USER,
       // 选中的笔记在 ?id= 里，换笔记不重建页面；页面铺满，列表和编辑区各自滚动
+      queryState: true,
+      fullHeight: true,
+    },
+  },
+  {
+    path: "/messages",
+    name: "消息",
+    component: MessagesView,
+    meta: {
+      access: ACCESS_ENUM.USER,
+      // 打开的会话在 ?c= 里，换会话不重建页面；页面铺满，列表和聊天各自滚动
       queryState: true,
       fullHeight: true,
     },

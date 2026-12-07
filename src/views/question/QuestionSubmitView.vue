@@ -72,7 +72,20 @@
           {{ getSubmissionTitle(selectedSubmission) }}
         </router-link>
         <span class="detail-meta">
+          <!-- 登录后点提交的人弹出用户卡片（加好友、发消息） -->
+          <UserCardPopover
+            v-if="loggedIn && selectedSubmission.userId != null"
+            :user-id="String(selectedSubmission.userId)"
+          >
+            <UserIdentity
+              :user="submitterOf(selectedSubmission)"
+              :user-id="selectedSubmission.userId"
+              :size="24"
+              compact
+            />
+          </UserCardPopover>
           <UserIdentity
+            v-else
             :user="submitterOf(selectedSubmission)"
             :user-id="selectedSubmission.userId"
             :size="24"
@@ -400,7 +413,11 @@
 import message from "@arco-design/web-vue/es/message";
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useRoute } from "vue-router";
+import { useStore } from "vuex";
 
+import ACCESS_ENUM from "@/access/accessEnum";
+import checkAccess from "@/access/checkAccess";
+import UserCardPopover from "@/components/chat/UserCardPopover.vue";
 import CompanionAvatar from "@/components/companion/CompanionAvatar.vue";
 import CodeBlock from "@/components/editor/CodeBlock.vue";
 import SubmissionRankRings from "@/components/question/SubmissionRankRings.vue";
@@ -825,6 +842,11 @@ const relativeTime = (value?: string) => {
   const time = value ? new Date(value).getTime() : Number.NaN;
   return Number.isNaN(time) ? "--" : formatRelativeTime(time);
 };
+
+const store = useStore();
+const loggedIn = computed(() =>
+  checkAccess(store.state.user.loginUser, ACCESS_ENUM.USER)
+);
 
 const submitterOf = (submission: QuestionSubmitVO) =>
   submission.userVO || {
