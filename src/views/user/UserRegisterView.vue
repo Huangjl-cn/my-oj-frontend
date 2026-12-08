@@ -10,7 +10,7 @@
         <UiInput
           v-model="form.userAccount"
           icon="user"
-          placeholder="登录用的账号"
+          placeholder="4–20 位字母、数字或下划线"
           autocomplete="username"
         />
       </label>
@@ -23,6 +23,31 @@
           autocomplete="nickname"
         />
       </label>
+      <label class="auth-field">
+        <span>邮箱</span>
+        <UiInput
+          v-model="form.email"
+          icon="mail"
+          type="email"
+          placeholder="忘记密码时用来找回"
+          autocomplete="email"
+        />
+      </label>
+      <div class="auth-field">
+        <span>验证码</span>
+        <div class="auth-row">
+          <UiInput
+            v-model="form.emailCode"
+            icon="check"
+            inputmode="numeric"
+            :maxlength="6"
+            placeholder="邮箱里的 6 位数字"
+            autocomplete="one-time-code"
+            aria-label="验证码"
+          />
+          <CodeButton :send="sendCode" />
+        </div>
+      </div>
       <label class="auth-field">
         <span>密码</span>
         <UiInput
@@ -68,37 +93,61 @@ import { useRouter } from "vue-router";
 import AppIcon from "@/components/ui/AppIcon.vue";
 import UiInput from "@/components/ui/UiInput.vue";
 import AuthShell from "@/components/user/AuthShell.vue";
-import { UserControllerService } from "../../../generated";
+import CodeButton from "@/components/user/CodeButton.vue";
+import {
+  checkRegisterForm,
+  isEmail,
+  register,
+  RegisterForm,
+  sendEmailCode,
+} from "@/services/account";
 
-const form = reactive({
+const form = reactive<RegisterForm>({
   userAccount: "",
+  userName: "",
+  email: "",
+  emailCode: "",
   userPassword: "",
   checkPassword: "",
-  userName: "",
 });
 
 const router = useRouter();
 
 const submitting = ref(false);
 
+const sendCode = async () => {
+  if (!isEmail(form.email)) {
+    message.warning("先填一个有效的邮箱");
+    return false;
+  }
+  const res = await sendEmailCode("register", form.email);
+  if (res.code !== 0) {
+    message.error(res.message || "验证码没发出去");
+    return false;
+  }
+  message.success("验证码已发到邮箱");
+  return true;
+};
+
 const handleSubmit = async () => {
   if (submitting.value) return;
-  if (form.userPassword !== form.checkPassword) {
-    message.warning("两次输入的密码不一样");
+  const problem = checkRegisterForm(form);
+  if (problem) {
+    message.warning(problem);
     return;
   }
   submitting.value = true;
-  const res = await UserControllerService.userRegister(form).finally(() => {
+  const res = await register(form).finally(() => {
     submitting.value = false;
   });
   if (res.code === 0) {
-    message.success("注册成功");
-    router.push({
+    message.success("注册成功，登录吧");
+    router.replace({
       path: "/user/login",
-      replace: true,
+      query: { account: form.userAccount.trim() },
     });
   } else {
-    message.error(`注册失败，${res.message || "请稍后重试"}`);
+    message.error(res.message || "注册失败，稍后再试");
   }
 };
 </script>

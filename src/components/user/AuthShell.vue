@@ -176,6 +176,41 @@ h1 {
   font-weight: 500;
 }
 
+/* 标签一行右边放个链接（忘记密码？） */
+.auth-card :deep(.auth-field > .auth-label) {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.auth-card :deep(.auth-label a) {
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 400;
+  text-decoration: none;
+}
+
+.auth-card :deep(.auth-label a:hover) {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* 输入框右边一个按钮（发送验证码），一样高 */
+.auth-card :deep(.auth-row) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+/* 一行说明：验证码发到了哪 */
+.auth-card :deep(.auth-note) {
+  margin: -4px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
 .auth-card :deep(.auth-submit) {
   width: 100%;
   height: 44px;

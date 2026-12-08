@@ -6,4 +6,6 @@
 export type UserLoginRequest = {
     userAccount?: string;
     userPassword?: string;
+    challenge?: string;
+    nonce?: string;
 };

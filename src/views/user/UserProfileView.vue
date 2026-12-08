@@ -107,8 +107,36 @@
         </section>
 
         <section class="panel form-panel password-panel">
-          <h2>修改密码</h2>
-          <p class="form-hint">新密码至少 8 位，改完下次登录生效。</p>
+          <h2>账号安全</h2>
+          <p class="form-hint">邮箱用来找回密码</p>
+          <dl class="security">
+            <div class="security-row">
+              <dt>邮箱</dt>
+              <dd v-if="loginUser.email" class="security-value">
+                {{ loginUser.email }}
+              </dd>
+              <dd v-else class="security-value warn">
+                还没绑定，忘了密码就找不回来
+              </dd>
+              <dd>
+                <button
+                  :class="['btn', 'sm', { primary: !loginUser.email }]"
+                  type="button"
+                  @click="bindOpen = true"
+                >
+                  <AppIcon name="mail" :size="15" />
+                  {{ loginUser.email ? "换邮箱" : "绑定邮箱" }}
+                </button>
+              </dd>
+            </div>
+            <div v-if="lastLogin" class="security-row">
+              <dt>上次登录</dt>
+              <dd class="security-value num" :title="lastLoginTip">
+                {{ lastLogin }}
+              </dd>
+            </div>
+          </dl>
+          <h3 class="sub-title">修改密码</h3>
           <form class="password-form" @submit.prevent="savePassword">
             <label class="field">
               <span class="field-label">旧密码</span>
@@ -155,6 +183,12 @@
         </section>
       </div>
     </div>
+
+    <EmailBindDialog
+      v-model:visible="bindOpen"
+      :current="loginUser.email"
+      @done="onEmailBound"
+    />
   </div>
 </template>
 
@@ -167,12 +201,14 @@ import AiSettingForm from "@/components/companion/AiSettingForm.vue";
 import AppIcon from "@/components/ui/AppIcon.vue";
 import UiInput from "@/components/ui/UiInput.vue";
 import AvatarPicker from "@/components/user/AvatarPicker.vue";
+import EmailBindDialog from "@/components/user/EmailBindDialog.vue";
 import MessageSettings from "@/components/user/MessageSettings.vue";
 import UserAvatar from "@/components/user/UserAvatar.vue";
 import {
   DEFAULT_USER_AVATAR,
   normalizeUserAvatar,
 } from "@/constants/userAvatars";
+import { formatLastLogin } from "@/services/account";
 import { formatDateTime } from "@/utils/dateTime";
 import { formatUserRole } from "@/utils/userRole";
 import { UserControllerService } from "../../../generated";
@@ -199,6 +235,17 @@ const profileForm = reactive({
   userAvatar: DEFAULT_USER_AVATAR,
   userProfile: "",
 });
+/** 上次登录（这次之前那一次）：时间 · IP */
+const lastLogin = computed(() =>
+  formatLastLogin(loginUser.value.lastLoginTime, loginUser.value.lastLoginIp)
+);
+const lastLoginTip = "不是你登录的？改个密码";
+
+const bindOpen = ref(false);
+const onEmailBound = () => {
+  void store.dispatch("user/getLoginUser");
+};
+
 const passwordForm = reactive({
   oldPassword: "",
   newPassword: "",
@@ -361,6 +408,51 @@ const savePassword = async () => {
 
 .profile-form .form-actions {
   grid-column: 1 / -1;
+}
+
+/* 账号安全：邮箱、上次登录，一行一项 */
+.security {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 22px;
+}
+
+.security-row {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 34px;
+}
+
+.security dt {
+  color: var(--body);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.security dd {
+  margin: 0;
+}
+
+.security-value {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.security-value.warn {
+  color: var(--warning);
+}
+
+.sub-title {
+  margin: 0 0 14px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
 }
 
 /* 修改密码：面板够宽时三个框排一行 */

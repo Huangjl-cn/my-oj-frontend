@@ -63,7 +63,8 @@
         <div v-if="users.length" class="list-head cols">
           <span>用户</span>
           <span>角色</span>
-          <span>简介</span>
+          <span>邮箱</span>
+          <span>最近登录</span>
           <span>注册</span>
           <span />
         </div>
@@ -74,10 +75,22 @@
               {{ roleText(user.userRole) }}
             </span>
           </span>
-          <span class="cell-muted profile" :title="user.userProfile || ''">
-            {{ user.userProfile || "—" }}
+          <span
+            :class="user.email ? 'cell-muted' : 'cell-faint'"
+            :title="user.email || '没绑定邮箱，忘了密码只能由管理员重置'"
+          >
+            {{ user.email || "未绑定" }}
           </span>
-          <time class="cell-faint num" :title="formatDateTime(user.updateTime)">
+          <time
+            class="cell-faint num"
+            :title="user.lastLoginIp ? `IP ${user.lastLoginIp}` : ''"
+          >
+            {{ user.lastLoginTime ? formatDateTime(user.lastLoginTime) : "—" }}
+          </time>
+          <time
+            class="cell-faint num"
+            :title="user.registerIp ? `注册 IP ${user.registerIp}` : ''"
+          >
             {{ formatDateTime(user.createTime).slice(0, 10) }}
           </time>
           <span class="row-actions">
@@ -89,6 +102,18 @@
               @click="openEditDialog(user)"
             >
               <AppIcon name="edit" :size="16" />
+            </button>
+            <button
+              class="icon-btn tip-up"
+              type="button"
+              :data-tip="
+                isCurrentUser(user) ? '自己的密码在个人中心改' : '重置密码'
+              "
+              aria-label="重置密码"
+              :disabled="isCurrentUser(user)"
+              @click="askReset(user)"
+            >
+              <AppIcon name="key" :size="16" />
             </button>
             <button
               class="icon-btn danger tip-up tip-end"
@@ -147,6 +172,21 @@
       tone="danger"
       @confirm="deleteUser"
     />
+    <ConfirmDialog
+      v-model:visible="resetDialogVisible"
+      title="重置密码"
+      :message="`给「${
+        resettingUser?.userName || resettingUser?.userAccount || ''
+      }」生成一个临时密码？他现在的密码会失效。`"
+      confirm-text="重置"
+      icon="key"
+      @confirm="resetPassword"
+    />
+    <TempPasswordDialog
+      v-model:visible="tempPassword.visible"
+      :title="tempPassword.title"
+      :password="tempPassword.password"
+    />
   </div>
 </template>
 
@@ -164,8 +204,10 @@ import UiSelect from "@/components/ui/UiSelect.vue";
 import UserFormDialog, {
   UserFormValue,
 } from "@/components/user/UserFormDialog.vue";
+import TempPasswordDialog from "@/components/user/TempPasswordDialog.vue";
 import UserIdentity from "@/components/user/UserIdentity.vue";
 import { usePageSize } from "@/composables/usePageSize";
+import { resetPasswordByAdmin } from "@/services/account";
 import { toGeneratedApiId } from "@/services/apiId";
 import { clearUserSummaryCache } from "@/services/userSummary";
 import { formatDateTime } from "@/utils/dateTime";
@@ -192,6 +234,14 @@ const formDialogVisible = ref(false);
 const deleteDialogVisible = ref(false);
 const editingUser = ref<AdminUserVO | null>(null);
 const deletingUser = ref<AdminUserVO | null>(null);
+const resetDialogVisible = ref(false);
+const resettingUser = ref<AdminUserVO | null>(null);
+/** 新建用户、重置密码后显示的临时密码 */
+const tempPassword = reactive({ visible: false, title: "", password: "" });
+const showTempPassword = (title: string, password?: string) => {
+  if (!password) return;
+  Object.assign(tempPassword, { visible: true, title, password });
+};
 const filters = reactive({
   userAccount: "",
   userName: "",
@@ -329,11 +379,12 @@ const saveUser = async (value: UserFormValue) => {
       message.error(response.message || "保存失败");
       return;
     }
-    message.success(
-      editingUser.value ? "用户信息已更新" : "用户创建成功，默认密码为 12345678"
-    );
     if (editingUser.value?.id != null) {
+      message.success("用户信息已更新");
       clearUserSummaryCache(editingUser.value.id);
+    } else {
+      const created = response.data as { password?: string } | undefined;
+      showTempPassword(`已创建「${value.userName}」`, created?.password);
     }
     formDialogVisible.value = false;
     editingUser.value = null;
@@ -342,6 +393,32 @@ const saveUser = async (value: UserFormValue) => {
     message.error("保存用户失败");
   } finally {
     saving.value = false;
+  }
+};
+
+const askReset = (user: AdminUserVO) => {
+  if (isCurrentUser(user)) return;
+  resettingUser.value = user;
+  resetDialogVisible.value = true;
+};
+
+const resetPassword = async () => {
+  const user = resettingUser.value;
+  if (user?.id == null) return;
+  try {
+    const response = await resetPasswordByAdmin(toGeneratedApiId(user.id));
+    if (response.code !== 0) {
+      message.error(response.message || "重置密码失败");
+      return;
+    }
+    resetDialogVisible.value = false;
+    resettingUser.value = null;
+    showTempPassword(
+      `「${user.userName || user.userAccount || ""}」的新密码`,
+      response.data?.password
+    );
+  } catch {
+    message.error("重置密码失败");
   }
 };
 
@@ -375,7 +452,9 @@ const deleteUser = async () => {
 
 <style scoped>
 .cols {
-  grid-template-columns: minmax(180px, 1.2fr) 88px minmax(0, 1.4fr) 96px 80px;
+  grid-template-columns:
+    minmax(180px, 1.2fr) 88px minmax(0, 1.2fr) 132px 96px
+    120px;
 }
 
 .role-filter {
@@ -404,18 +483,14 @@ const deleteUser = async () => {
   color: var(--danger);
 }
 
-.profile {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 @media (max-width: 900px) {
   .cols {
-    grid-template-columns: minmax(0, 1fr) 80px 80px;
+    grid-template-columns: minmax(0, 1fr) 80px 120px;
   }
 
   .cols > :nth-child(3),
-  .cols > :nth-child(4) {
+  .cols > :nth-child(4),
+  .cols > :nth-child(5) {
     display: none;
   }
 }

@@ -10,6 +10,10 @@ export type AdminUserVO = {
     userAvatar?: string;
     userProfile?: string;
     userRole?: string;
+    email?: string;
+    lastLoginTime?: string;
+    lastLoginIp?: string;
+    registerIp?: string;
     createTime?: string;
     updateTime?: string;
 };

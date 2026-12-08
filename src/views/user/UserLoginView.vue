@@ -10,23 +10,27 @@
           autocomplete="username"
         />
       </label>
-      <label class="auth-field">
-        <span>密码</span>
+      <div class="auth-field">
+        <span class="auth-label">
+          密码
+          <router-link :to="forgotLink">忘记密码？</router-link>
+        </span>
         <UiInput
           v-model="form.userPassword"
           icon="lock"
           type="password"
           placeholder="请输入密码"
           autocomplete="current-password"
+          aria-label="密码"
         />
-      </label>
+      </div>
       <button
         class="btn primary auth-submit"
         type="submit"
         :disabled="submitting"
       >
         <AppIcon :name="submitting ? 'spinner' : 'log-in'" :size="17" />
-        {{ submitting ? "登录中" : "登录" }}
+        {{ submitText }}
       </button>
     </form>
 
@@ -39,25 +43,38 @@
 
 <script setup lang="ts">
 import message from "@arco-design/web-vue/es/message";
-import { reactive, ref } from "vue";
+import { computed, reactive, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useStore } from "vuex";
 
 import AppIcon from "@/components/ui/AppIcon.vue";
 import UiInput from "@/components/ui/UiInput.vue";
 import AuthShell from "@/components/user/AuthShell.vue";
-import { UserControllerService, UserLoginRequest } from "../../../generated";
-
-const form = reactive({
-  userAccount: "",
-  userPassword: "",
-} as UserLoginRequest);
+import { login } from "@/services/account";
 
 const router = useRouter();
 const route = useRoute();
 const store = useStore();
 
+// 刚注册完、刚重设完密码时带着账号过来
+const form = reactive({
+  userAccount:
+    typeof route.query.account === "string" ? route.query.account : "",
+  userPassword: "",
+});
+
 const submitting = ref(false);
+const verifying = ref(false);
+
+const submitText = computed(() => {
+  if (verifying.value) return "验证中";
+  return submitting.value ? "登录中" : "登录";
+});
+
+const forgotLink = computed(() => ({
+  path: "/user/forgot",
+  query: form.userAccount.trim() ? { account: form.userAccount.trim() } : {},
+}));
 
 const handleSubmit = async () => {
   if (submitting.value) return;
@@ -66,8 +83,11 @@ const handleSubmit = async () => {
     return;
   }
   submitting.value = true;
-  const res = await UserControllerService.userLogin(form).finally(() => {
+  const res = await login({ ...form }, () => {
+    verifying.value = true;
+  }).finally(() => {
     submitting.value = false;
+    verifying.value = false;
   });
   if (res.code === 0) {
     await store.dispatch("user/getLoginUser");
@@ -80,7 +100,7 @@ const handleSubmit = async () => {
         : "/";
     router.replace(redirect);
   } else {
-    message.error(`登录失败，${res.message || "请稍后重试"}`);
+    message.error(res.message || "登录失败，稍后再试");
   }
 };
 </script>
