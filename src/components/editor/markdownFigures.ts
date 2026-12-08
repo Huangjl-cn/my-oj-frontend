@@ -80,11 +80,42 @@ const diagramKindOf = (node: HastNode): DiagramKind | null => {
   return isDiagramKind(kind) ? kind : null;
 };
 
-/** 代码块语言后面的文字（```tree 示例 1）当作图的说明 */
+/** 代码块语言后面的文字（```tree 示例 1）当作图的说明；keepDiagramMeta 把它放在了 code 的 title 上 */
 const metaOf = (pre: HastNode): string => {
   const code = pre.children?.find((child) => isElement(child, "code"));
-  const meta = code?.data?.meta;
+  const meta = code?.properties?.title ?? code?.data?.meta;
+  if (code?.properties) delete code.properties.title;
   return typeof meta === "string" ? meta.trim() : "";
+};
+
+interface MdastNode {
+  type: string;
+  lang?: string | null;
+  meta?: string | null;
+  data?: Record<string, unknown>;
+  children?: MdastNode[];
+}
+
+/**
+ * remark 阶段：代码块语言后面的文字（meta）在 ByteMD 转 HTML 时会丢掉，
+ * 画图的代码块先把它放进 code 的 title（净化 HTML 时保留）
+ */
+const keepDiagramMeta = (node: MdastNode) => {
+  if (
+    node.type === "code" &&
+    node.meta &&
+    isDiagramKind((node.lang ?? "").toLowerCase())
+  ) {
+    const data = node.data ?? {};
+    node.data = {
+      ...data,
+      hProperties: {
+        ...(data.hProperties as Record<string, unknown> | undefined),
+        title: node.meta,
+      },
+    };
+  }
+  node.children?.forEach(keepDiagramMeta);
 };
 
 /** 把画图的代码块换成画好的图；画不出来就留着代码块，下面一行说原因 */
@@ -353,6 +384,8 @@ export const insertBlock = (editor: BlockEditor, block: string) => {
 
 export default function markdownFigures(): BytemdPlugin {
   return {
+    remark: (processor) =>
+      processor.use(() => (tree: unknown) => keepDiagramMeta(tree as MdastNode)),
     rehype: (processor) =>
       processor.use(() => (tree: unknown) => transformFigures(tree)),
     viewerEffect({ markdownBody }) {
