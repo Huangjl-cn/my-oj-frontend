@@ -1,7 +1,12 @@
 import { getProcessor } from "bytemd";
 
 import codeTabs from "@/components/editor/codeTabs";
-import { layoutGraph, minDistance } from "@/components/editor/graphLayout";
+import {
+  componentsOf,
+  EDGE_LENGTH,
+  layoutGraph,
+  minDistance,
+} from "@/components/editor/graphLayout";
 import {
   layoutTree,
   nodeWidth,
@@ -308,6 +313,51 @@ describe("画图：图（点和边）", () => {
         }
       }
     }
+  });
+});
+
+describe("画图：图的排位置", () => {
+  const size = (points: { x: number; y: number }[]) => ({
+    width: Math.max(...points.map((p) => p.x)) - Math.min(...points.map((p) => p.x)),
+    height: Math.max(...points.map((p) => p.y)) - Math.min(...points.map((p) => p.y)),
+  });
+
+  it("边长的中位数是 EDGE_LENGTH；一条链横着放，编号小的在左边", () => {
+    const chain = layoutGraph(Array(4).fill(32), [
+      [1, 0],
+      [1, 2],
+      [2, 3],
+    ]);
+    const lengths = [
+      [0, 1],
+      [1, 2],
+      [2, 3],
+    ].map(([a, b]) => Math.hypot(chain[a].x - chain[b].x, chain[a].y - chain[b].y));
+    expect(lengths.sort((a, b) => a - b)[1]).toBeCloseTo(EDGE_LENGTH, 0);
+    expect(size(chain).width).toBeGreaterThan(size(chain).height * 3);
+    expect(chain[0].x).toBeLessThan(chain[3].x);
+  });
+
+  it("不连通的几块各排各的，从左到右排成一行，孤立点不会飘远", () => {
+    expect(componentsOf(6, [[0, 1], [1, 2], [3, 4], [5, 5]])).toEqual([
+      [0, 1, 2],
+      [3, 4],
+      [5],
+    ]);
+    const points = layoutGraph(Array(6).fill(32), [
+      [0, 1],
+      [1, 2],
+      [3, 4],
+    ]);
+    expect(size(points).width).toBeLessThan(480);
+    expect(size(points).height).toBeLessThan(120);
+    // 从左到右：0-1-2 那块、3-4、孤立的 5
+    const right = (nodes: number[]) => Math.max(...nodes.map((i) => points[i].x));
+    const left = (nodes: number[]) => Math.min(...nodes.map((i) => points[i].x));
+    expect(right([0, 1, 2])).toBeLessThan(left([3, 4]));
+    expect(right([3, 4])).toBeLessThan(points[5].x);
+    // 孤立点多了就换行
+    expect(size(layoutGraph(Array(20).fill(32), [])).height).toBeGreaterThan(0);
   });
 });
 
