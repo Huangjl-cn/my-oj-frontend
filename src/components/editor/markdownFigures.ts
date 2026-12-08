@@ -221,14 +221,15 @@ const navButton = (side: "left" | "right") =>
     [
       el(
         "svg",
-        { viewBox: "0 0 24 24", width: 18, height: 18, ariaHidden: "true" },
+        { viewBox: "0 0 24 24", width: 16, height: 16, ariaHidden: "true" },
         [el("path", { d: CHEVRON[side] })]
       ),
     ]
   );
 
 /**
- * 一组图换成一个框。框里没显示的图也要早点加载（框的大小要等所有图的尺寸），所以不懒加载
+ * 一组图换成一个框。切换按钮放在框下面（和力扣一样），不压在图上。
+ * 框里没显示的图也要早点加载（框的大小要等所有图的尺寸），所以不懒加载
  */
 export const buildGallery = (items: GalleryItem[]): HastNode => {
   items.forEach(({ media }) => {
@@ -261,15 +262,17 @@ export const buildGallery = (items: GalleryItem[]): HastNode => {
             [item.media]
           )
         ),
-        navButton("left"),
-        navButton("right"),
       ]),
       el("div", { className: ["md-gallery-foot"] }, [
         el("span", { className: ["md-gallery-caption"] }, [
           text(items[0].caption),
         ]),
-        el("span", { className: ["md-gallery-count"] }, [
-          text(`1 / ${items.length}`),
+        el("div", { className: ["md-gallery-pager"] }, [
+          navButton("left"),
+          el("span", { className: ["md-gallery-count"] }, [
+            text(`1 / ${items.length}`),
+          ]),
+          navButton("right"),
         ]),
       ]),
     ]
@@ -353,6 +356,11 @@ const TEMPLATES: { title: string; code: string }[] = [
   {
     title: "网格",
     code: "```grid\n[[1,1,0],[0,1,0],[1,0,1]]\nmark = [[0,0],[1,1]]\n```",
+  },
+  {
+    // 两个代码块紧挨着（不空行）就合成一个框左右切换；代码块语言后面是说明
+    title: "示例组",
+    code: "```tree 示例 1\n[3,9,20,null,null,15,7]\n```\n```tree 示例 2\n[1,null,2]\n```",
   },
 ];
 

@@ -271,6 +271,11 @@ describe("图组：紧挨着（不空行）的图合成一个框", () => {
     expect(gallery.querySelector(".md-gallery-count")?.textContent).toBe(
       "1 / 3"
     );
+    // 切换按钮在框下面，不压在图上
+    expect(gallery.querySelector(".md-gallery-stage .md-gallery-nav")).toBeNull();
+    expect(
+      gallery.querySelectorAll(".md-gallery-foot .md-gallery-pager .md-gallery-nav")
+    ).toHaveLength(2);
     // 框里没显示的图也要早点加载，才能定框的大小
     expect(items[1].querySelector("img")?.getAttribute("loading")).toBe(
       "eager"
@@ -316,6 +321,12 @@ describe("图组：紧挨着（不空行）的图合成一个框", () => {
     expect(box.height).toBe(500);
     expect(box.items[0]).toEqual({ width: 400, height: 200 });
     expect(box.items[1]).toEqual({ width: 250, height: 500 });
+    // 都很小：框至少 200 宽，下面放得下说明和切换；图在框里居中，不放大
+    expect(galleryBox(600, [{ width: 120, ratio: 1 }], 500)).toEqual({
+      width: 200,
+      height: 120,
+      items: [{ width: 120, height: 120 }],
+    });
     // 都比正文宽：宽取正文宽
     expect(galleryBox(320, [{ width: 1200, ratio: 4 }], 500).width).toBe(320);
   });
@@ -445,6 +456,35 @@ describe("点开看大图", () => {
       .querySelector("svg")
       ?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     expect(isLightboxOpen()).toBe(false);
+  });
+});
+
+describe("工具栏「画图」", () => {
+  it("「示例组」插入两个紧挨着的代码块，渲染出来是一个图组", () => {
+    let text = "";
+    const editor = {
+      getCursor: () => ({ line: 0, ch: 0 }),
+      getLine: () => "",
+      replaceSelection: (value: string) => (text += value),
+      focus: () => undefined,
+    };
+    const menu = markdownFigures().actions?.[0];
+    expect(menu?.title).toBe("画图");
+    const handler = menu?.handler;
+    const group =
+      handler?.type === "dropdown"
+        ? handler.actions.find((action) => action.title === "示例组")
+        : undefined;
+    expect(group).toBeDefined();
+    if (group?.handler?.type === "action") {
+      group.handler.click({ editor } as never);
+    }
+    const gallery = render(text).querySelector(".md-gallery") as HTMLElement;
+    expect(
+      Array.from(gallery.querySelectorAll<HTMLElement>(".md-gallery-item")).map(
+        (item) => item.dataset.caption
+      )
+    ).toEqual(["示例 1", "示例 2"]);
   });
 });
 
