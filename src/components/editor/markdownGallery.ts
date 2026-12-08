@@ -63,11 +63,15 @@ export const galleryBox = (
 
 const itemsOf = (gallery: Element) =>
   Array.from(
-    gallery.querySelectorAll<HTMLElement>(":scope > .md-gallery-stage > .md-gallery-item")
+    gallery.querySelectorAll<HTMLElement>(
+      ":scope > .md-gallery-stage > .md-gallery-item"
+    )
   );
 
 const mediaOf = (item: Element) =>
-  item.querySelector<HTMLImageElement | SVGSVGElement>(":scope > img, :scope > svg");
+  item.querySelector<HTMLImageElement | SVGSVGElement>(
+    ":scope > img, :scope > svg"
+  );
 
 /** 一项想显示的大小；图片还没加载完、加载失败时返回 null */
 export const sizeOfMedia = (
@@ -102,7 +106,8 @@ export const layoutGallery = (gallery: HTMLElement) => {
   const stage = gallery.querySelector<HTMLElement>(".md-gallery-stage");
   if (!stage) return;
   const items = itemsOf(gallery);
-  const containerWidth = gallery.clientWidth || gallery.getBoundingClientRect().width;
+  const containerWidth =
+    gallery.clientWidth || gallery.getBoundingClientRect().width;
   if (!containerWidth) return;
   const box = galleryBox(
     containerWidth,
@@ -146,8 +151,12 @@ export const showGalleryItem = (gallery: Element, index: number) => {
   if (caption) caption.textContent = items[target].dataset.caption ?? "";
   const count = gallery.querySelector(".md-gallery-count");
   if (count) count.textContent = `${target + 1} / ${items.length}`;
-  const prev = gallery.querySelector<HTMLButtonElement>(".md-gallery-nav.is-prev");
-  const next = gallery.querySelector<HTMLButtonElement>(".md-gallery-nav.is-next");
+  const prev = gallery.querySelector<HTMLButtonElement>(
+    ".md-gallery-nav.is-prev"
+  );
+  const next = gallery.querySelector<HTMLButtonElement>(
+    ".md-gallery-nav.is-next"
+  );
   if (prev) prev.disabled = target === 0;
   if (next) next.disabled = target === items.length - 1;
 };
@@ -174,7 +183,9 @@ export const setupGalleries = (root: HTMLElement): (() => void) => {
   };
 
   const onClick = (event: MouseEvent) => {
-    const button = (event.target as Element | null)?.closest?.(".md-gallery-nav");
+    const button = (event.target as Element | null)?.closest?.(
+      ".md-gallery-nav"
+    );
     const gallery = button?.closest(".md-gallery");
     if (!button || !gallery) return;
     event.preventDefault();

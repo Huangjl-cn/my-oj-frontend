@@ -158,13 +158,16 @@ const itemsOf = (node: HastNode): GalleryItem[] | null => {
   if (isElement(node, "figure") && hasClass(node, "md-diagram")) {
     const svg = node.children?.find((child) => isElement(child, "svg"));
     if (!svg) return null;
-    return [{ media: svg, caption: String(node.properties?.dataCaption ?? "") }];
+    return [
+      { media: svg, caption: String(node.properties?.dataCaption ?? "") },
+    ];
   }
   if (!isElement(node, "p")) return null;
   const children = node.children ?? [];
   const images = children.filter((child) => isElement(child, "img"));
   const onlyImages = children.every(
-    (child) => isElement(child, "img") || isElement(child, "br") || isBlankText(child)
+    (child) =>
+      isElement(child, "img") || isElement(child, "br") || isBlankText(child)
   );
   if (!images.length || !onlyImages) return null;
   return images.map((img) => ({
@@ -379,7 +382,10 @@ export default function markdownFigures(): BytemdPlugin {
             handler: {
               type: "action",
               click(ctx) {
-                insertBlock(ctx.editor as unknown as BlockEditor, template.code);
+                insertBlock(
+                  ctx.editor as unknown as BlockEditor,
+                  template.code
+                );
               },
             },
           })),

@@ -228,7 +228,9 @@ export const parseGrid = (text: string): DiagramParse => {
   }
   const width = Math.max(...rows.map((row) => row.length));
   if (rows.length > MAX_GRID_SIDE || width > MAX_GRID_SIDE) {
-    return { error: `网格太大了，最多 ${MAX_GRID_SIDE} 行、${MAX_GRID_SIDE} 列` };
+    return {
+      error: `网格太大了，最多 ${MAX_GRID_SIDE} 行、${MAX_GRID_SIDE} 列`,
+    };
   }
   return {
     spec: {
@@ -240,7 +242,7 @@ export const parseGrid = (text: string): DiagramParse => {
 };
 
 export const parseDiagram = (kind: DiagramKind, text: string): DiagramParse =>
-  ({ tree: parseTree, list: parseList, grid: parseGrid })[kind](text);
+  ({ tree: parseTree, list: parseList, grid: parseGrid }[kind](text));
 
 // endregion
 
@@ -430,7 +432,12 @@ const round = (n: number) => Math.round(n * 10) / 10;
 /** 节点：窄的画圆，字多的画成两头圆的长条 */
 const nodeShape = (x: number, y: number, width: number, className: string) =>
   width <= NODE_MIN_WIDTH
-    ? el("circle", { cx: round(x), cy: round(y), r: NODE_HEIGHT / 2, className })
+    ? el("circle", {
+        cx: round(x),
+        cy: round(y),
+        r: NODE_HEIGHT / 2,
+        className,
+      })
     : el("rect", {
         x: round(x - width / 2),
         y: round(y - NODE_HEIGHT / 2),
@@ -532,7 +539,13 @@ const drawList = (spec: ListSpec): DiagramSvg => {
       const from = centers[i] + widths[i] / 2 + 4;
       const to = centers[i + 1] - widths[i + 1] / 2 - 4;
       children.push(
-        el("line", { x1: round(from), y1: y, x2: round(to - 6), y2: y, className: "md-dg-edge" }),
+        el("line", {
+          x1: round(from),
+          y1: y,
+          x2: round(to - 6),
+          y2: y,
+          className: "md-dg-edge",
+        }),
         arrowHead(to, y, "right")
       );
     }

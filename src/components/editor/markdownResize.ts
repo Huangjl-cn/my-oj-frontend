@@ -81,8 +81,12 @@ export const setupImageResize = (
     if (handle.parentElement !== preview) preview.appendChild(handle);
     const box = img.getBoundingClientRect();
     const host = preview.getBoundingClientRect();
-    handle.style.left = `${box.right - host.left + preview.scrollLeft - HANDLE_HALF}px`;
-    handle.style.top = `${box.bottom - host.top + preview.scrollTop - HANDLE_HALF}px`;
+    handle.style.left = `${
+      box.right - host.left + preview.scrollLeft - HANDLE_HALF
+    }px`;
+    handle.style.top = `${
+      box.bottom - host.top + preview.scrollTop - HANDLE_HALF
+    }px`;
     handle.hidden = false;
   };
 

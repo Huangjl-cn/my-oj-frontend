@@ -23,7 +23,10 @@ export const fitSize = (
   maxScale: number
 ) => {
   const scale = Math.min(maxWidth / width, maxHeight / height, maxScale);
-  return { width: Math.round(width * scale), height: Math.round(height * scale) };
+  return {
+    width: Math.round(width * scale),
+    height: Math.round(height * scale),
+  };
 };
 
 const naturalSize = (media: HTMLImageElement | SVGSVGElement) => {
@@ -34,7 +37,10 @@ const naturalSize = (media: HTMLImageElement | SVGSVGElement) => {
       height: box?.height || Number(media.getAttribute("height")) || 150,
     };
   }
-  return { width: media.naturalWidth || 300, height: media.naturalHeight || 150 };
+  return {
+    width: media.naturalWidth || 300,
+    height: media.naturalHeight || 150,
+  };
 };
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -143,7 +149,8 @@ export const openLightbox = (entries: LightboxEntry[], start: number) => {
     stage.replaceChildren(shown);
     fit();
     caption.textContent = text;
-    count.textContent = entries.length > 1 ? `${index + 1} / ${entries.length}` : "";
+    count.textContent =
+      entries.length > 1 ? `${index + 1} / ${entries.length}` : "";
     foot.hidden = !text && entries.length < 2;
     prev.disabled = index === 0;
     next.disabled = index === entries.length - 1;
@@ -199,7 +206,8 @@ const mediaFrom = (target: Element | null, root: HTMLElement) => {
     | HTMLImageElement
     | SVGSVGElement
     | null;
-  if (!media || !root.contains(media) || media.closest("a, button")) return null;
+  if (!media || !root.contains(media) || media.closest("a, button"))
+    return null;
   if (media instanceof HTMLImageElement) {
     if (media.classList.contains("img-broken") || !media.naturalWidth) {
       return null;
@@ -224,7 +232,9 @@ export const openLightboxFrom = (event: MouseEvent, root: HTMLElement) => {
     return;
   }
   const items = Array.from(
-    gallery.querySelectorAll<HTMLElement>(":scope > .md-gallery-stage > .md-gallery-item")
+    gallery.querySelectorAll<HTMLElement>(
+      ":scope > .md-gallery-stage > .md-gallery-item"
+    )
   );
   const entries = items
     .map((item) => ({
@@ -236,7 +246,8 @@ export const openLightboxFrom = (event: MouseEvent, root: HTMLElement) => {
     .filter(
       (entry): entry is LightboxEntry =>
         entry.media instanceof SVGSVGElement ||
-        (entry.media instanceof HTMLImageElement && entry.media.naturalWidth > 0)
+        (entry.media instanceof HTMLImageElement &&
+          entry.media.naturalWidth > 0)
     );
   openLightbox(
     entries,
