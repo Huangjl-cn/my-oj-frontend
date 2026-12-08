@@ -59,11 +59,13 @@ const sizeImage = (node: HastNode) => {
   if (size.width !== null) {
     next.width = size.width;
     next.dataWidth = size.width;
+    // 写的宽度也放进 CSS 变量：笔记卡片里图片按高度缩小时，用它限制宽度
+    next.style = `--md-img-width: ${size.width}px`;
   }
   if (size.width !== null && size.height !== null) {
     next.height = size.height;
     // 宽高都写了：按写的比例占位，图片在里面完整显示，不变形
-    next.style = `aspect-ratio: ${size.width} / ${size.height}; object-fit: contain`;
+    next.style = `${next.style}; aspect-ratio: ${size.width} / ${size.height}; object-fit: contain`;
   }
   const start = node.position?.start.offset;
   const end = node.position?.end.offset;

@@ -10,6 +10,7 @@ import {
 import markdownFigures from "@/components/editor/markdownFigures";
 import {
   galleryBox,
+  galleryMaxHeight,
   setupGalleries,
   showGalleryItem,
 } from "@/components/editor/markdownGallery";
@@ -100,6 +101,8 @@ describe("图片大小（Obsidian 的写法）", () => {
     const img = body.querySelector("img") as HTMLImageElement;
     expect(img.getAttribute("alt")).toBe("树");
     expect(img.getAttribute("width")).toBe("300");
+    // 笔记卡片里按高度缩小时用它限制宽度
+    expect(img.getAttribute("style")).toBe("--md-img-width: 300px");
     expect(img.dataset.srcStart).toBe(String("看图：\n\n".length));
     expect(img.dataset.srcEnd).toBe(
       String("看图：\n\n![树|300](/img/a.png)".length)
@@ -125,7 +128,9 @@ describe("图片大小（Obsidian 的写法）", () => {
       "img"
     ) as HTMLImageElement;
     expect(img.getAttribute("height")).toBe("150");
-    expect(img.getAttribute("style")).toContain("aspect-ratio: 300 / 150");
+    expect(img.getAttribute("style")).toBe(
+      "--md-img-width: 300px; aspect-ratio: 300 / 150; object-fit: contain"
+    );
   });
 });
 
@@ -547,6 +552,19 @@ describe("卡片里的摘要", () => {
       ?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     expect(isLightboxOpen()).toBe(false);
     expect(body.classList.contains("no-zoom")).toBe(true);
+  });
+
+  it("图组的框可以压矮：卡片里用 CSS 变量 --md-gallery-max-height 设成 160", () => {
+    expect(galleryMaxHeight("", 1000)).toBe(600);
+    expect(galleryMaxHeight(" 160px", 1000)).toBe(160);
+    // 屏幕太矮时还是按屏幕高度的六成
+    expect(galleryMaxHeight("160px", 200)).toBe(120);
+    expect(galleryMaxHeight("none", 1000)).toBe(600);
+    expect(galleryBox(260, [{ width: 800, ratio: 1 }], 160)).toEqual({
+      width: 260,
+      height: 160,
+      items: [{ width: 160, height: 160 }],
+    });
   });
 });
 
