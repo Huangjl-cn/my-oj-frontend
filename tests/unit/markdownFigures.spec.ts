@@ -1,8 +1,11 @@
 import { getProcessor } from "bytemd";
 
 import codeTabs from "@/components/editor/codeTabs";
+import { layoutGraph, minDistance } from "@/components/editor/graphLayout";
 import {
   layoutTree,
+  nodeWidth,
+  parseGraph,
   parseGrid,
   parseList,
   parseTree,
@@ -196,6 +199,112 @@ describe("画图：读写法", () => {
   });
 });
 
+describe("画图：图（点和边）", () => {
+  const spec = (text: string) => {
+    const parsed = parseGraph(text);
+    if ("error" in parsed) throw new Error(parsed.error);
+    if (parsed.spec.kind !== "graph") throw new Error(parsed.spec.kind);
+    return parsed.spec;
+  };
+
+  it("力扣的边列表：点按编号排，第三个数是权值，另起一行 directed 是有向图", () => {
+    expect(spec("[[1,2],[2,3],[3,1],[3,4]]")).toEqual({
+      kind: "graph",
+      nodes: ["1", "2", "3", "4"],
+      edges: [
+        { from: 0, to: 1, weight: null },
+        { from: 1, to: 2, weight: null },
+        { from: 2, to: 0, weight: null },
+        { from: 2, to: 3, weight: null },
+      ],
+      directed: false,
+    });
+    const weighted = spec("edges = [[0,1,4],[1,2,-1]]\ndirected");
+    expect(weighted.directed).toBe(true);
+    expect(weighted.edges.map((e) => e.weight)).toEqual(["4", "-1"]);
+    expect(spec("[[1,2]]\n有向").directed).toBe(true);
+    // 字母也行（Python 写法），按出现的先后
+    expect(spec("[['b','a'],['a','c']]").nodes).toEqual(["b", "a", "c"]);
+    // 点上的字里有 directed 不算
+    expect(spec('[["directed","x"]]').directed).toBe(false);
+  });
+
+  it("n：没连边的孤立点也画出来；有 0 就从 0 编号，出现 n 就从 1 编号", () => {
+    expect(spec("n = 5, edges = [[0,1],[1,2]]").nodes).toEqual([
+      "0",
+      "1",
+      "2",
+      "3",
+      "4",
+    ]);
+    expect(spec("[[2,1,1],[2,3,1],[3,4,1]]\nn = 4").nodes).toEqual([
+      "1",
+      "2",
+      "3",
+      "4",
+    ]);
+    const isolated = spec("n = 3");
+    expect(isolated.nodes).toEqual(["0", "1", "2"]);
+    expect(isolated.edges).toEqual([]);
+    expect(spec("n = 3\n[[0,2]]").edges).toEqual([
+      { from: 0, to: 2, weight: null },
+    ]);
+  });
+
+  it("写错了说原因", () => {
+    expect(parseGraph("[]")).toEqual({ error: "图是空的" });
+    expect(parseGraph("[[1]]")).toEqual({
+      error: "要一个边列表，比如 [[1,2],[2,3]]",
+    });
+    expect(parseGraph("[[1,null]]")).toEqual({
+      error: "要一个边列表，比如 [[1,2],[2,3]]",
+    });
+    expect(parseGraph("n = 3\n[[0,5]]")).toEqual({
+      error: "点的编号要在 0 到 2 之间",
+    });
+    expect(parseGraph("n = 2\n[['a','b']]")).toEqual({
+      error: "写了 n，点就要用整数编号",
+    });
+    expect(parseGraph("n = 51")).toEqual({ error: "点太多了，最多 50 个" });
+    const many = JSON.stringify(
+      Array.from({ length: 201 }, (_, i) => [i % 10, (i + 1) % 10])
+    );
+    expect(parseGraph(many)).toEqual({ error: "边太多了，最多 200 条" });
+  });
+
+  it("排位置：同一张图每次一样，任意两个点不重叠", () => {
+    // 固定的伪随机边，不用 Math.random
+    let seed = 7;
+    const next = () => (seed = (seed * 1103515245 + 12345) % 2147483648);
+    const edge = (a: number, b: number): [number, number] => [a, b];
+    const graphs: [number[], [number, number][]][] = [
+      // 环、星形、50 个点 120 条乱连的边（有重复、有自己连自己）、全是孤立点
+      [Array(12).fill(32), Array.from({ length: 12 }, (_, i) => edge(i, (i + 1) % 12))],
+      [Array(21).fill(32), Array.from({ length: 20 }, (_, i) => edge(0, i + 1))],
+      [
+        Array.from({ length: 50 }, (_, i) => nodeWidth(String(i * 1000))),
+        Array.from({ length: 120 }, () => edge(next() % 50, next() % 50)),
+      ],
+      [Array(6).fill(32), []],
+    ];
+    for (const [widths, edges] of graphs) {
+      const first = layoutGraph(widths, edges);
+      expect(layoutGraph(widths, edges)).toEqual(first);
+      for (let i = 0; i < first.length; i += 1) {
+        for (let j = i + 1; j < first.length; j += 1) {
+          const distance = Math.hypot(
+            first[i].x - first[j].x,
+            first[i].y - first[j].y
+          );
+          expect(distance).toBeGreaterThanOrEqual(
+            minDistance(widths, i, j) - 0.01
+          );
+        }
+      }
+    }
+  });
+});
+
 describe("画图：二叉树排位置", () => {
   it("父节点在两个孩子正中，同一层的节点不重叠", () => {
     const { nodes } = layoutTree(["1", "2", "3", "4", "5", "6", "7", "8"]);
@@ -253,6 +362,36 @@ describe("画图：渲染", () => {
     const grid = render(fence("grid", "1 0\n0 1\nmark = [[0,0]]"));
     expect(grid.querySelectorAll("rect.md-dg-cell")).toHaveLength(4);
     expect(grid.querySelectorAll("rect.is-marked")).toHaveLength(1);
+  });
+
+  it("```graph：一个点一个圆，一条边一根线；有向图每条边一个箭头，权值垫着底色", () => {
+    const body = render(fence("graph 示例 1", "[[1,2,7],[2,3,1],[3,1,2],[3,4,5]]"));
+    const figure = body.querySelector("figure.md-diagram") as HTMLElement;
+    expect(figure.dataset.kind).toBe("graph");
+    expect(figure.querySelectorAll("circle.md-dg-node")).toHaveLength(4);
+    expect(figure.querySelectorAll("path.md-dg-edge")).toHaveLength(4);
+    expect(figure.querySelectorAll("path.md-dg-arrow")).toHaveLength(0);
+    expect(
+      Array.from(figure.querySelectorAll("text.md-dg-weight")).map(
+        (t) => t.textContent
+      )
+    ).toEqual(["7", "1", "2", "5"]);
+    expect(figure.querySelectorAll("rect.md-dg-weight-bg")).toHaveLength(4);
+    expect(figure.querySelector("svg")?.getAttribute("aria-label")).toBe("图");
+    expect(figure.querySelector("figcaption")?.textContent).toBe("示例 1");
+
+    // 两个方向的边各弯向一边（曲线），自己连自己是一个小圈
+    const directed = render(fence("graph", "[[1,2],[2,1],[2,2],[2,3]]\ndirected"));
+    const edges = Array.from(
+      directed.querySelectorAll<SVGPathElement>("path.md-dg-edge")
+    ).map((p) => p.getAttribute("d") ?? "");
+    expect(edges).toHaveLength(4);
+    expect(edges.filter((d) => d.includes("Q"))).toHaveLength(2);
+    expect(edges.filter((d) => d.includes("C"))).toHaveLength(1);
+    expect(directed.querySelectorAll("path.md-dg-arrow")).toHaveLength(4);
+    expect(
+      directed.querySelector("svg")?.getAttribute("aria-label")
+    ).toBe("有向图");
   });
 
   it("画不出来：照旧显示代码，下面说原因", () => {
@@ -528,6 +667,28 @@ describe("工具栏「画图」", () => {
         (item) => item.dataset.caption
       )
     ).toEqual(["示例 1", "示例 2"]);
+  });
+
+  it("「图」插入一张带权值的有向图", () => {
+    let text = "";
+    const editor = {
+      getCursor: () => ({ line: 0, ch: 0 }),
+      getLine: () => "",
+      replaceSelection: (value: string) => (text += value),
+      focus: () => undefined,
+    };
+    const handler = markdownFigures().actions?.[0]?.handler;
+    const graph =
+      handler?.type === "dropdown"
+        ? handler.actions.find((action) => action.title === "图")
+        : undefined;
+    if (graph?.handler?.type === "action") {
+      graph.handler.click({ editor } as never);
+    }
+    const body = render(text);
+    expect(body.querySelectorAll("circle.md-dg-node")).toHaveLength(4);
+    expect(body.querySelectorAll("path.md-dg-arrow")).toHaveLength(3);
+    expect(body.querySelectorAll("text.md-dg-weight")).toHaveLength(3);
   });
 });
 

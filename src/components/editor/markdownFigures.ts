@@ -22,7 +22,7 @@ import { setupImageResize } from "@/components/editor/markdownResize";
  *
  * - **调大小**：Obsidian 的写法 `![说明|300](地址)` 是宽 300，`|300x200` 是宽高；说明里的 `|300` 不显示。
  *   编辑器预览里拖图片右下角改大小（markdownResize），双击恢复原始大小。
- * - **画图**：```tree / ```list / ```grid 画成 SVG（markdownDiagrams）；画不出来时照旧显示代码，下面一行说原因。
+ * - **画图**：```tree / ```list / ```grid / ```graph 画成 SVG（markdownDiagrams，图的排位置在 graphLayout）；画不出来时照旧显示代码，下面一行说原因。
  * - **图组**：紧挨着写（中间不空行）的图片和画的图合成一个框，左右切换（markdownGallery）。
  *   框的大小按这组里最大的那张定，切换时不变。空了行的照样单独显示。
  * - **说明**：图片的说明（`![说明](地址)`）、画的图的说明（```tree 示例 1）写了才显示在图下面；单独一行的图片也一样。
@@ -378,6 +378,8 @@ const TEMPLATES: { title: string; code: string }[] = [
     title: "网格",
     code: "```grid\n[[1,1,0],[0,1,0],[1,0,1]]\nmark = [[0,0],[1,1]]\n```",
   },
+  // 力扣 743 的例子：第三个数是权值，directed 是有向图（不要就删掉）
+  { title: "图", code: "```graph\n[[2,1,1],[2,3,1],[3,4,1]]\ndirected\n```" },
   {
     // 两个代码块紧挨着（不空行）就合成一个框左右切换；代码块语言后面是说明
     title: "示例组",

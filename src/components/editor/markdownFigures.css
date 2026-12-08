@@ -3,7 +3,7 @@
  * 大图挂在 body 上，画的图会被复制进去，所以画图的类名不限定在 .markdown-body 里
  */
 
-/* ===== 画的图（```tree / ```list / ```grid）：颜色全用 token，跟着深浅色走 ===== */
+/* ===== 画的图（```tree / ```list / ```grid / ```graph）：颜色全用 token，跟着深浅色走 ===== */
 
 .md-diagram {
   margin: 12px 0;
@@ -72,6 +72,16 @@
 
 .md-dg-text.is-marked {
   font-weight: 700;
+}
+
+/* 图（```graph）边上的权值：小一号，垫一块底色盖住下面的线 */
+.md-dg-weight {
+  font-size: 12px;
+  fill: var(--body);
+}
+
+.md-dg-weight-bg {
+  fill: var(--panel);
 }
 
 .md-diagram-failed {
