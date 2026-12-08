@@ -32,7 +32,7 @@ const GRAVITY = 0.25;
 const OVERLAP_ROUNDS = 200;
 
 /** 两个点的中心至少隔多远：两个点各自的半宽加上间隔（长条形的点按半宽算，宁可松一点） */
-export const minDistance = (widths: number[], i: number, j: number) =>
+const minDistance = (widths: number[], i: number, j: number) =>
   (widths[i] + widths[j]) / 2 + NODE_SPACING;
 
 /** 连通的几块：每块是点的序号（从小到大），按块里最小的序号排 */
@@ -206,7 +206,9 @@ const layoutBlock = (
   if (count > 1) {
     forces(points, links);
     const lengths = links
-      .map(([a, b]) => Math.hypot(points[a].x - points[b].x, points[a].y - points[b].y))
+      .map(([a, b]) =>
+        Math.hypot(points[a].x - points[b].x, points[a].y - points[b].y)
+      )
       .sort((p, q) => p - q);
     const median = lengths[Math.floor(lengths.length / 2)];
     if (median > 0) {
@@ -224,7 +226,9 @@ const layoutBlock = (
   const left = Math.min(...points.map((p, i) => p.x - blockWidths[i] / 2));
   const right = Math.max(...points.map((p, i) => p.x + blockWidths[i] / 2));
   const top = Math.min(
-    ...points.map((p, i) => p.y - half - (loops.has(nodes[i]) ? LOOP_HEIGHT : 0))
+    ...points.map(
+      (p, i) => p.y - half - (loops.has(nodes[i]) ? LOOP_HEIGHT : 0)
+    )
   );
   const bottom = Math.max(...points.map((p) => p.y + half));
   return {

@@ -5,7 +5,7 @@ import {
   componentsOf,
   EDGE_LENGTH,
   layoutGraph,
-  minDistance,
+  NODE_SPACING,
 } from "@/components/editor/graphLayout";
 import {
   layoutTree,
@@ -301,14 +301,18 @@ describe("画图：图（点和边）", () => {
     for (const [widths, edges] of graphs) {
       const first = layoutGraph(widths, edges);
       expect(layoutGraph(widths, edges)).toEqual(first);
+      // 点画成圆或两头圆的长条（半径 16）：两个长条中间那段线的距离减去 32 就是边框之间的空隙
       for (let i = 0; i < first.length; i += 1) {
         for (let j = i + 1; j < first.length; j += 1) {
-          const distance = Math.hypot(
-            first[i].x - first[j].x,
-            first[i].y - first[j].y
+          const dx = Math.max(
+            0,
+            Math.abs(first[i].x - first[j].x) -
+              (widths[i] / 2 - 16) -
+              (widths[j] / 2 - 16)
           );
-          expect(distance).toBeGreaterThanOrEqual(
-            minDistance(widths, i, j) - 0.01
+          const dy = Math.abs(first[i].y - first[j].y);
+          expect(Math.hypot(dx, dy) - 32).toBeGreaterThanOrEqual(
+            NODE_SPACING - 0.01
           );
         }
       }
@@ -318,8 +322,10 @@ describe("画图：图（点和边）", () => {
 
 describe("画图：图的排位置", () => {
   const size = (points: { x: number; y: number }[]) => ({
-    width: Math.max(...points.map((p) => p.x)) - Math.min(...points.map((p) => p.x)),
-    height: Math.max(...points.map((p) => p.y)) - Math.min(...points.map((p) => p.y)),
+    width:
+      Math.max(...points.map((p) => p.x)) - Math.min(...points.map((p) => p.x)),
+    height:
+      Math.max(...points.map((p) => p.y)) - Math.min(...points.map((p) => p.y)),
   });
 
   it("边长的中位数是 EDGE_LENGTH；一条链横着放，编号小的在左边", () => {
@@ -332,18 +338,23 @@ describe("画图：图的排位置", () => {
       [0, 1],
       [1, 2],
       [2, 3],
-    ].map(([a, b]) => Math.hypot(chain[a].x - chain[b].x, chain[a].y - chain[b].y));
+    ].map(([a, b]) =>
+      Math.hypot(chain[a].x - chain[b].x, chain[a].y - chain[b].y)
+    );
     expect(lengths.sort((a, b) => a - b)[1]).toBeCloseTo(EDGE_LENGTH, 0);
     expect(size(chain).width).toBeGreaterThan(size(chain).height * 3);
     expect(chain[0].x).toBeLessThan(chain[3].x);
   });
 
   it("不连通的几块各排各的，从左到右排成一行，孤立点不会飘远", () => {
-    expect(componentsOf(6, [[0, 1], [1, 2], [3, 4], [5, 5]])).toEqual([
-      [0, 1, 2],
-      [3, 4],
-      [5],
-    ]);
+    expect(
+      componentsOf(6, [
+        [0, 1],
+        [1, 2],
+        [3, 4],
+        [5, 5],
+      ])
+    ).toEqual([[0, 1, 2], [3, 4], [5]]);
     const points = layoutGraph(Array(6).fill(32), [
       [0, 1],
       [1, 2],
@@ -352,8 +363,10 @@ describe("画图：图的排位置", () => {
     expect(size(points).width).toBeLessThan(480);
     expect(size(points).height).toBeLessThan(120);
     // 从左到右：0-1-2 那块、3-4、孤立的 5
-    const right = (nodes: number[]) => Math.max(...nodes.map((i) => points[i].x));
-    const left = (nodes: number[]) => Math.min(...nodes.map((i) => points[i].x));
+    const right = (nodes: number[]) =>
+      Math.max(...nodes.map((i) => points[i].x));
+    const left = (nodes: number[]) =>
+      Math.min(...nodes.map((i) => points[i].x));
     expect(right([0, 1, 2])).toBeLessThan(left([3, 4]));
     expect(right([3, 4])).toBeLessThan(points[5].x);
     // 孤立点多了就换行
