@@ -456,7 +456,10 @@ describe("卡片里的摘要", () => {
       .processSync(fence("tree", "[1]"))
       .toString();
     document.body.appendChild(body);
-    const off = plugin.viewerEffect?.({ markdownBody: body, file: {} as never });
+    const off = plugin.viewerEffect?.({
+      markdownBody: body,
+      file: {} as never,
+    });
     cleanups.push(() => {
       if (typeof off === "function") off();
       body.remove();
