@@ -271,6 +271,24 @@ export const distributeColumns = <T>(items: T[], columns: number): T[][] => {
   return result;
 };
 
+/**
+ * 卡片墙上长笔记的正文最高多少（像素）：每篇按 id 固定分到一档，刷新、改名都不变。
+ * 比这短的笔记照原样显示，长的截在这一档、底部淡出；四档高矮不一，墙才错落
+ */
+export const CARD_CAPS = [200, 280, 360, 460] as const;
+
+export const cardCap = (id: ApiId): number => {
+  // FNV-1a 再打散一次：id 是挨着的数字，只差最后几位也要分到不同的档
+  let hash = 2166136261;
+  for (const ch of String(id)) {
+    hash = Math.imul(hash ^ (ch.codePointAt(0) ?? 0), 16777619);
+  }
+  hash ^= hash >>> 15;
+  hash = Math.imul(hash, 2246822507) >>> 0;
+  hash ^= hash >>> 13;
+  return CARD_CAPS[(hash >>> 0) % CARD_CAPS.length];
+};
+
 /** 列表里的摘要：在前端粗略去掉 Markdown 符号（和后端 NoteSnippets 一个意思），保存后不用重新拉列表 */
 export const noteSnippet = (markdown: string, maxLength = 90) => {
   const text = markdown

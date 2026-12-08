@@ -66,6 +66,7 @@
           <MdViewer
             v-if="cardExcerpt(item)"
             class="excerpt"
+            :style="{ '--card-cap': `${cardCap(item.id)}px` }"
             :zoom="false"
             :value="cardExcerpt(item)"
           />
@@ -206,6 +207,7 @@ import NoteEditor from "@/components/note/NoteEditor.vue";
 import AppIcon from "@/components/ui/AppIcon.vue";
 import UiInput from "@/components/ui/UiInput.vue";
 import {
+  cardCap,
   createNote,
   distributeColumns,
   loadNoteOverview,
@@ -583,15 +585,24 @@ onMounted(() => {
 }
 
 /* 片段：小一号的 Markdown，标题压小，代码块紧凑；长代码行在块里横向滚动，不撑宽卡片。
-   卡片墙要错落有致：图片、图组、画的图最高 160，文字照常（后端最多给 600 字）；
-   兜底最高 560，超出的在底部渐渐淡出（渐变按像素算，没到 512 的卡片不受影响） */
+   卡片墙要错落有致：图片、图组、画的图最高 160；正文最高 --card-cap（每篇按 id 分到一档，cardCap），
+   短的照原样，长的截在这一档、最后 48px 渐渐淡出（渐变按像素算，没到的卡片不受影响） */
 .excerpt {
   --md-gallery-max-height: 160px;
+  --card-cap: 460px;
   min-width: 0;
-  max-height: 560px;
+  max-height: var(--card-cap);
   overflow: hidden;
-  -webkit-mask-image: linear-gradient(to bottom, #000 512px, transparent 560px);
-  mask-image: linear-gradient(to bottom, #000 512px, transparent 560px);
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    #000 calc(var(--card-cap) - 48px),
+    transparent var(--card-cap)
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    #000 calc(var(--card-cap) - 48px),
+    transparent var(--card-cap)
+  );
 }
 
 /* 图片按高度缩小，不超过写的宽度（--md-img-width）；图组里的图大小由图组定（行内样式） */
