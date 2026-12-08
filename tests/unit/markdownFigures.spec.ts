@@ -2,7 +2,15 @@ import { getProcessor } from "bytemd";
 
 import codeTabs from "@/components/editor/codeTabs";
 import {
+  componentsOf,
+  EDGE_LENGTH,
+  layoutGraph,
+  NODE_SPACING,
+} from "@/components/editor/graphLayout";
+import {
   layoutTree,
+  nodeWidth,
+  parseGraph,
   parseGrid,
   parseList,
   parseTree,
@@ -10,6 +18,7 @@ import {
 import markdownFigures from "@/components/editor/markdownFigures";
 import {
   galleryBox,
+  galleryMaxHeight,
   setupGalleries,
   showGalleryItem,
 } from "@/components/editor/markdownGallery";
@@ -100,11 +109,26 @@ describe("图片大小（Obsidian 的写法）", () => {
     const img = body.querySelector("img") as HTMLImageElement;
     expect(img.getAttribute("alt")).toBe("树");
     expect(img.getAttribute("width")).toBe("300");
+    // 笔记卡片里按高度缩小时用它限制宽度
+    expect(img.getAttribute("style")).toBe("--md-img-width: 300px");
     expect(img.dataset.srcStart).toBe(String("看图：\n\n".length));
     expect(img.dataset.srcEnd).toBe(
       String("看图：\n\n![树|300](/img/a.png)".length)
     );
     expect(img.getAttribute("loading")).toBe("lazy");
+    // 写了说明：单独一张图也把说明显示在图下面
+    expect(
+      img.closest("figure.md-figure")?.querySelector("figcaption")?.textContent
+    ).toBe("树");
+  });
+
+  it("单张图片的说明写了才显示：没写、以前自动填的「图片」、夹在文字里的都不显示", () => {
+    expect(render("![](/img/a.png)").querySelector("figure")).toBeNull();
+    expect(render("![|300](/img/a.png)").querySelector("figure")).toBeNull();
+    expect(render("![图片](/img/a.png)").querySelector("figure")).toBeNull();
+    expect(
+      render("看 ![树](/img/a.png) 这里").querySelector("figure")
+    ).toBeNull();
   });
 
   it("宽高都写了：按写的比例占位，不变形", () => {
@@ -112,7 +136,9 @@ describe("图片大小（Obsidian 的写法）", () => {
       "img"
     ) as HTMLImageElement;
     expect(img.getAttribute("height")).toBe("150");
-    expect(img.getAttribute("style")).toContain("aspect-ratio: 300 / 150");
+    expect(img.getAttribute("style")).toBe(
+      "--md-img-width: 300px; aspect-ratio: 300 / 150; object-fit: contain"
+    );
   });
 });
 
@@ -178,6 +204,176 @@ describe("画图：读写法", () => {
   });
 });
 
+describe("画图：图（点和边）", () => {
+  const spec = (text: string) => {
+    const parsed = parseGraph(text);
+    if ("error" in parsed) throw new Error(parsed.error);
+    if (parsed.spec.kind !== "graph") throw new Error(parsed.spec.kind);
+    return parsed.spec;
+  };
+
+  it("力扣的边列表：点按编号排，第三个数是权值，另起一行 directed 是有向图", () => {
+    expect(spec("[[1,2],[2,3],[3,1],[3,4]]")).toEqual({
+      kind: "graph",
+      nodes: ["1", "2", "3", "4"],
+      edges: [
+        { from: 0, to: 1, weight: null },
+        { from: 1, to: 2, weight: null },
+        { from: 2, to: 0, weight: null },
+        { from: 2, to: 3, weight: null },
+      ],
+      directed: false,
+    });
+    const weighted = spec("edges = [[0,1,4],[1,2,-1]]\ndirected");
+    expect(weighted.directed).toBe(true);
+    expect(weighted.edges.map((e) => e.weight)).toEqual(["4", "-1"]);
+    expect(spec("[[1,2]]\n有向").directed).toBe(true);
+    // 字母也行（Python 写法），按出现的先后
+    expect(spec("[['b','a'],['a','c']]").nodes).toEqual(["b", "a", "c"]);
+    // 点上的字里有 directed 不算
+    expect(spec('[["directed","x"]]').directed).toBe(false);
+  });
+
+  it("n：没连边的孤立点也画出来；有 0 就从 0 编号，出现 n 就从 1 编号", () => {
+    expect(spec("n = 5, edges = [[0,1],[1,2]]").nodes).toEqual([
+      "0",
+      "1",
+      "2",
+      "3",
+      "4",
+    ]);
+    expect(spec("[[2,1,1],[2,3,1],[3,4,1]]\nn = 4").nodes).toEqual([
+      "1",
+      "2",
+      "3",
+      "4",
+    ]);
+    const isolated = spec("n = 3");
+    expect(isolated.nodes).toEqual(["0", "1", "2"]);
+    expect(isolated.edges).toEqual([]);
+    expect(spec("n = 3\n[[0,2]]").edges).toEqual([
+      { from: 0, to: 2, weight: null },
+    ]);
+  });
+
+  it("写错了说原因", () => {
+    expect(parseGraph("[]")).toEqual({ error: "图是空的" });
+    expect(parseGraph("[[1]]")).toEqual({
+      error: "要一个边列表，比如 [[1,2],[2,3]]",
+    });
+    expect(parseGraph("[[1,null]]")).toEqual({
+      error: "要一个边列表，比如 [[1,2],[2,3]]",
+    });
+    expect(parseGraph("n = 3\n[[0,5]]")).toEqual({
+      error: "点的编号要在 0 到 2 之间",
+    });
+    expect(parseGraph("n = 2\n[['a','b']]")).toEqual({
+      error: "写了 n，点就要用整数编号",
+    });
+    expect(parseGraph("n = 51")).toEqual({ error: "点太多了，最多 50 个" });
+    const many = JSON.stringify(
+      Array.from({ length: 201 }, (_, i) => [i % 10, (i + 1) % 10])
+    );
+    expect(parseGraph(many)).toEqual({ error: "边太多了，最多 200 条" });
+  });
+
+  it("排位置：同一张图每次一样，任意两个点不重叠", () => {
+    // 固定的伪随机边，不用 Math.random
+    let seed = 7;
+    const next = () => (seed = (seed * 1103515245 + 12345) % 2147483648);
+    const edge = (a: number, b: number): [number, number] => [a, b];
+    const graphs: [number[], [number, number][]][] = [
+      // 环、星形、50 个点 120 条乱连的边（有重复、有自己连自己）、全是孤立点
+      [
+        Array(12).fill(32),
+        Array.from({ length: 12 }, (_, i) => edge(i, (i + 1) % 12)),
+      ],
+      [
+        Array(21).fill(32),
+        Array.from({ length: 20 }, (_, i) => edge(0, i + 1)),
+      ],
+      [
+        Array.from({ length: 50 }, (_, i) => nodeWidth(String(i * 1000))),
+        Array.from({ length: 120 }, () => edge(next() % 50, next() % 50)),
+      ],
+      [Array(6).fill(32), []],
+    ];
+    for (const [widths, edges] of graphs) {
+      const first = layoutGraph(widths, edges);
+      expect(layoutGraph(widths, edges)).toEqual(first);
+      // 点画成圆或两头圆的长条（半径 16）：两个长条中间那段线的距离减去 32 就是边框之间的空隙
+      for (let i = 0; i < first.length; i += 1) {
+        for (let j = i + 1; j < first.length; j += 1) {
+          const dx = Math.max(
+            0,
+            Math.abs(first[i].x - first[j].x) -
+              (widths[i] / 2 - 16) -
+              (widths[j] / 2 - 16)
+          );
+          const dy = Math.abs(first[i].y - first[j].y);
+          expect(Math.hypot(dx, dy) - 32).toBeGreaterThanOrEqual(
+            NODE_SPACING - 0.01
+          );
+        }
+      }
+    }
+  });
+});
+
+describe("画图：图的排位置", () => {
+  const size = (points: { x: number; y: number }[]) => ({
+    width:
+      Math.max(...points.map((p) => p.x)) - Math.min(...points.map((p) => p.x)),
+    height:
+      Math.max(...points.map((p) => p.y)) - Math.min(...points.map((p) => p.y)),
+  });
+
+  it("边长的中位数是 EDGE_LENGTH；一条链横着放，编号小的在左边", () => {
+    const chain = layoutGraph(Array(4).fill(32), [
+      [1, 0],
+      [1, 2],
+      [2, 3],
+    ]);
+    const lengths = [
+      [0, 1],
+      [1, 2],
+      [2, 3],
+    ].map(([a, b]) =>
+      Math.hypot(chain[a].x - chain[b].x, chain[a].y - chain[b].y)
+    );
+    expect(lengths.sort((a, b) => a - b)[1]).toBeCloseTo(EDGE_LENGTH, 0);
+    expect(size(chain).width).toBeGreaterThan(size(chain).height * 3);
+    expect(chain[0].x).toBeLessThan(chain[3].x);
+  });
+
+  it("不连通的几块各排各的，从左到右排成一行，孤立点不会飘远", () => {
+    expect(
+      componentsOf(6, [
+        [0, 1],
+        [1, 2],
+        [3, 4],
+        [5, 5],
+      ])
+    ).toEqual([[0, 1, 2], [3, 4], [5]]);
+    const points = layoutGraph(Array(6).fill(32), [
+      [0, 1],
+      [1, 2],
+      [3, 4],
+    ]);
+    expect(size(points).width).toBeLessThan(480);
+    expect(size(points).height).toBeLessThan(120);
+    // 从左到右：0-1-2 那块、3-4、孤立的 5
+    const right = (nodes: number[]) =>
+      Math.max(...nodes.map((i) => points[i].x));
+    const left = (nodes: number[]) =>
+      Math.min(...nodes.map((i) => points[i].x));
+    expect(right([0, 1, 2])).toBeLessThan(left([3, 4]));
+    expect(right([3, 4])).toBeLessThan(points[5].x);
+    // 孤立点多了就换行
+    expect(size(layoutGraph(Array(20).fill(32), [])).height).toBeGreaterThan(0);
+  });
+});
+
 describe("画图：二叉树排位置", () => {
   it("父节点在两个孩子正中，同一层的节点不重叠", () => {
     const { nodes } = layoutTree(["1", "2", "3", "4", "5", "6", "7", "8"]);
@@ -237,6 +433,40 @@ describe("画图：渲染", () => {
     expect(grid.querySelectorAll("rect.is-marked")).toHaveLength(1);
   });
 
+  it("```graph：一个点一个圆，一条边一根线；有向图每条边一个箭头，权值垫着底色", () => {
+    const body = render(
+      fence("graph 示例 1", "[[1,2,7],[2,3,1],[3,1,2],[3,4,5]]")
+    );
+    const figure = body.querySelector("figure.md-diagram") as HTMLElement;
+    expect(figure.dataset.kind).toBe("graph");
+    expect(figure.querySelectorAll("circle.md-dg-node")).toHaveLength(4);
+    expect(figure.querySelectorAll("path.md-dg-edge")).toHaveLength(4);
+    expect(figure.querySelectorAll("path.md-dg-arrow")).toHaveLength(0);
+    expect(
+      Array.from(figure.querySelectorAll("text.md-dg-weight")).map(
+        (t) => t.textContent
+      )
+    ).toEqual(["7", "1", "2", "5"]);
+    expect(figure.querySelectorAll("rect.md-dg-weight-bg")).toHaveLength(4);
+    expect(figure.querySelector("svg")?.getAttribute("aria-label")).toBe("图");
+    expect(figure.querySelector("figcaption")?.textContent).toBe("示例 1");
+
+    // 两个方向的边各弯向一边（曲线），自己连自己是一个小圈
+    const directed = render(
+      fence("graph", "[[1,2],[2,1],[2,2],[2,3]]\ndirected")
+    );
+    const edges = Array.from(
+      directed.querySelectorAll<SVGPathElement>("path.md-dg-edge")
+    ).map((p) => p.getAttribute("d") ?? "");
+    expect(edges).toHaveLength(4);
+    expect(edges.filter((d) => d.includes("Q"))).toHaveLength(2);
+    expect(edges.filter((d) => d.includes("C"))).toHaveLength(1);
+    expect(directed.querySelectorAll("path.md-dg-arrow")).toHaveLength(4);
+    expect(directed.querySelector("svg")?.getAttribute("aria-label")).toBe(
+      "有向图"
+    );
+  });
+
   it("画不出来：照旧显示代码，下面说原因", () => {
     const body = render(fence("tree", "[]"));
     expect(body.querySelector("pre code")?.textContent).toContain("[]");
@@ -271,6 +501,24 @@ describe("图组：紧挨着（不空行）的图合成一个框", () => {
     expect(gallery.querySelector(".md-gallery-count")?.textContent).toBe(
       "1 / 3"
     );
+    // 切换在框下面，不压在图上：最右边是「1 / 3 ‹ ›」
+    expect(
+      Array.from(
+        gallery.querySelector(".md-gallery-pager")?.children ?? []
+      ).map((child) => child.className)
+    ).toEqual([
+      "md-gallery-count",
+      "md-gallery-nav is-prev",
+      "md-gallery-nav is-next",
+    ]);
+    expect(
+      gallery.querySelector(".md-gallery-stage .md-gallery-nav")
+    ).toBeNull();
+    expect(
+      gallery.querySelectorAll(
+        ".md-gallery-foot .md-gallery-pager .md-gallery-nav"
+      )
+    ).toHaveLength(2);
     // 框里没显示的图也要早点加载，才能定框的大小
     expect(items[1].querySelector("img")?.getAttribute("loading")).toBe(
       "eager"
@@ -279,6 +527,18 @@ describe("图组：紧挨着（不空行）的图合成一个框", () => {
       (gallery.querySelector(".md-gallery-nav.is-prev") as HTMLButtonElement)
         .disabled
     ).toBe(true);
+  });
+
+  it("组里没写说明的、以前自动填的「图片」，说明那里空着", () => {
+    const body = render(
+      "![图片](/img/a.png)\n![](/img/b.png)\n![树](/img/c.png)"
+    );
+    expect(
+      Array.from(body.querySelectorAll<HTMLElement>(".md-gallery-item")).map(
+        (item) => item.dataset.caption
+      )
+    ).toEqual(["", "", "树"]);
+    expect(body.querySelector(".md-gallery-caption")?.textContent).toBe("");
   });
 
   it("空了行的照样单独显示；夹着文字的段落不算", () => {
@@ -316,6 +576,12 @@ describe("图组：紧挨着（不空行）的图合成一个框", () => {
     expect(box.height).toBe(500);
     expect(box.items[0]).toEqual({ width: 400, height: 200 });
     expect(box.items[1]).toEqual({ width: 250, height: 500 });
+    // 都很小：框至少 200 宽，下面放得下说明和切换；图在框里居中，不放大
+    expect(galleryBox(600, [{ width: 120, ratio: 1 }], 500)).toEqual({
+      width: 200,
+      height: 120,
+      items: [{ width: 120, height: 120 }],
+    });
     // 都比正文宽：宽取正文宽
     expect(galleryBox(320, [{ width: 1200, ratio: 4 }], 500).width).toBe(320);
   });
@@ -448,6 +714,57 @@ describe("点开看大图", () => {
   });
 });
 
+describe("工具栏「画图」", () => {
+  it("「示例组」插入两个紧挨着的代码块，渲染出来是一个图组", () => {
+    let text = "";
+    const editor = {
+      getCursor: () => ({ line: 0, ch: 0 }),
+      getLine: () => "",
+      replaceSelection: (value: string) => (text += value),
+      focus: () => undefined,
+    };
+    const menu = markdownFigures().actions?.[0];
+    expect(menu?.title).toBe("画图");
+    const handler = menu?.handler;
+    const group =
+      handler?.type === "dropdown"
+        ? handler.actions.find((action) => action.title === "示例组")
+        : undefined;
+    expect(group).toBeDefined();
+    if (group?.handler?.type === "action") {
+      group.handler.click({ editor } as never);
+    }
+    const gallery = render(text).querySelector(".md-gallery") as HTMLElement;
+    expect(
+      Array.from(gallery.querySelectorAll<HTMLElement>(".md-gallery-item")).map(
+        (item) => item.dataset.caption
+      )
+    ).toEqual(["示例 1", "示例 2"]);
+  });
+
+  it("「图」插入一张带权值的有向图", () => {
+    let text = "";
+    const editor = {
+      getCursor: () => ({ line: 0, ch: 0 }),
+      getLine: () => "",
+      replaceSelection: (value: string) => (text += value),
+      focus: () => undefined,
+    };
+    const handler = markdownFigures().actions?.[0]?.handler;
+    const graph =
+      handler?.type === "dropdown"
+        ? handler.actions.find((action) => action.title === "图")
+        : undefined;
+    if (graph?.handler?.type === "action") {
+      graph.handler.click({ editor } as never);
+    }
+    const body = render(text);
+    expect(body.querySelectorAll("circle.md-dg-node")).toHaveLength(4);
+    expect(body.querySelectorAll("path.md-dg-arrow")).toHaveLength(3);
+    expect(body.querySelectorAll("text.md-dg-weight")).toHaveLength(3);
+  });
+});
+
 describe("卡片里的摘要", () => {
   it("zoom: false 时点图不打开大图（点卡片是打开整篇）", () => {
     const plugin = markdownFigures({ zoom: false });
@@ -469,6 +786,19 @@ describe("卡片里的摘要", () => {
       ?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     expect(isLightboxOpen()).toBe(false);
     expect(body.classList.contains("no-zoom")).toBe(true);
+  });
+
+  it("图组的框可以压矮：卡片里用 CSS 变量 --md-gallery-max-height 设成 160", () => {
+    expect(galleryMaxHeight("", 1000)).toBe(600);
+    expect(galleryMaxHeight(" 160px", 1000)).toBe(160);
+    // 屏幕太矮时还是按屏幕高度的六成
+    expect(galleryMaxHeight("160px", 200)).toBe(120);
+    expect(galleryMaxHeight("none", 1000)).toBe(600);
+    expect(galleryBox(260, [{ width: 800, ratio: 1 }], 160)).toEqual({
+      width: 260,
+      height: 160,
+      items: [{ width: 160, height: 160 }],
+    });
   });
 });
 

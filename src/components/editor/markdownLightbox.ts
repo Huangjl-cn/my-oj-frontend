@@ -1,3 +1,5 @@
+import { captionOfAlt } from "@/components/editor/markdownImages";
+
 /**
  * 点开看大图：点正文里的图片、画的图（链接里的图片照旧打开链接），盖住整个窗口显示；
  * 图组里点开的可以接着左右切。Esc、点任意处、右上角 × 关掉；打开时页面不滚动，关掉后焦点回到原处。
@@ -218,7 +220,7 @@ const mediaFrom = (target: Element | null, root: HTMLElement) => {
 
 const captionOf = (media: HTMLImageElement | SVGSVGElement) =>
   media instanceof HTMLImageElement
-    ? media.alt
+    ? captionOfAlt(media.alt)
     : media.closest("figure")?.querySelector("figcaption")?.textContent ?? "";
 
 /** 正文上的点击：点到图就打开（图组里的带上整组） */

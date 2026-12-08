@@ -13,14 +13,26 @@
  *     [[1,1,0],[0,1,0]]        ← 也可以一行一行写：1 1 0
  *     mark = [[0,0],[1,1]]     ← 高亮的格子（行, 列，从 0 数）
  *     ```
+ *     ```graph
+ *     [[1,2],[2,3],[3,1,5]]    ← 力扣的边列表，第三个数是边上的权值
+ *     directed                 ← 有向图（边带箭头），不写就是无向图
+ *     n = 5                    ← 一共几个点：没连边的孤立点也画出来；有 0 就从 0 编号，出现 n 就从 1 编号
+ *     ```
  *
  * 这里只有纯函数：读写法、排位置、生成 hast（ByteMD 净化 HTML 之后再插进去，所以可以直接放 SVG）。
  * 颜色、字体都在 markdownFigures.css 的类名上，画出来的图不写死颜色
  */
 
-export type DiagramKind = "tree" | "list" | "grid";
+import { layoutGraph } from "@/components/editor/graphLayout";
 
-export const DIAGRAM_KINDS: readonly DiagramKind[] = ["tree", "list", "grid"];
+export type DiagramKind = "tree" | "list" | "grid" | "graph";
+
+export const DIAGRAM_KINDS: readonly DiagramKind[] = [
+  "tree",
+  "list",
+  "grid",
+  "graph",
+];
 
 export const isDiagramKind = (value: string): value is DiagramKind =>
   (DIAGRAM_KINDS as readonly string[]).includes(value);
@@ -45,7 +57,22 @@ export interface GridSpec {
   marks: Set<string>;
 }
 
-export type DiagramSpec = TreeSpec | ListSpec | GridSpec;
+export interface GraphEdge {
+  /** 点的序号（nodes 里的位置） */
+  from: number;
+  to: number;
+  weight: string | null;
+}
+
+export interface GraphSpec {
+  kind: "graph";
+  /** 点上的字，按编号排好 */
+  nodes: string[];
+  edges: GraphEdge[];
+  directed: boolean;
+}
+
+export type DiagramSpec = TreeSpec | ListSpec | GridSpec | GraphSpec;
 
 export type DiagramParse = { spec: DiagramSpec } | { error: string };
 
@@ -53,6 +80,8 @@ export type DiagramParse = { spec: DiagramSpec } | { error: string };
 export const MAX_TREE_NODES = 255;
 export const MAX_LIST_NODES = 100;
 export const MAX_GRID_SIDE = 40;
+export const MAX_GRAPH_NODES = 50;
+export const MAX_GRAPH_EDGES = 200;
 /** 节点上的字最多显示几个，多了用省略号 */
 const MAX_LABEL = 12;
 
@@ -241,8 +270,89 @@ export const parseGrid = (text: string): DiagramParse => {
   };
 };
 
+const DIRECTED_LINE = /^[ \t]*(?:directed|有向图?)[ \t]*$/im;
+
+const isWhole = (value: unknown) =>
+  (typeof value === "number" && Number.isInteger(value)) ||
+  (typeof value === "string" && /^-?\d+$/.test(value.trim()));
+
+export const parseGraph = (text: string): DiagramParse => {
+  const directed = DIRECTED_LINE.test(text);
+  const count = takeSetting(text.replace(DIRECTED_LINE, " "), "n", readInteger);
+  if (count.found && count.value === null) return { error: "n 要写一个整数" };
+  const source = firstArrayText(count.rest);
+  // 只写了 n：n 个孤立点
+  const value = source ? readArray(source) : count.found ? [] : null;
+  if (!value) return { error: "要一个边列表，比如 [[1,2],[2,3]]" };
+  const pairs = value as unknown[][];
+  const wellFormed = pairs.every(
+    (edge) =>
+      Array.isArray(edge) &&
+      (edge.length === 2 || edge.length === 3) &&
+      edge.every(isScalar) &&
+      edge[0] !== null &&
+      edge[1] !== null
+  );
+  if (!wellFormed) return { error: "要一个边列表，比如 [[1,2],[2,3]]" };
+  if (pairs.length > MAX_GRAPH_EDGES) {
+    return { error: `边太多了，最多 ${MAX_GRAPH_EDGES} 条` };
+  }
+
+  const ends = pairs.flatMap((edge) => [edge[0], edge[1]] as Scalar[]);
+  let nodes: string[];
+  if (count.value !== null) {
+    const n = Number(count.value);
+    if (n < 0) return { error: "n 不能是负数" };
+    if (n > MAX_GRAPH_NODES) {
+      return { error: `点太多了，最多 ${MAX_GRAPH_NODES} 个` };
+    }
+    if (!ends.every(isWhole)) return { error: "写了 n，点就要用整数编号" };
+    const numbers = ends.map(Number);
+    // 有 0 就从 0 编号；没有 0、又出现了 n，就是从 1 编号
+    const base = !numbers.includes(0) && numbers.includes(n) ? 1 : 0;
+    const outside = numbers.find((v) => v < base || v > base + n - 1);
+    if (outside !== undefined) {
+      return { error: `点的编号要在 ${base} 到 ${base + n - 1} 之间` };
+    }
+    nodes = Array.from({ length: n }, (_, i) => String(base + i));
+  } else {
+    const labels = Array.from(new Set(ends.map((v) => toLabel(v))));
+    // 都是整数就按大小排，否则按出现的先后
+    nodes = ends.every(isWhole)
+      ? labels.sort((a, b) => Number(a) - Number(b))
+      : labels;
+  }
+  if (nodes.length === 0) return { error: "图是空的" };
+  if (nodes.length > MAX_GRAPH_NODES) {
+    return { error: `点太多了，最多 ${MAX_GRAPH_NODES} 个` };
+  }
+  const indexOf = new Map(nodes.map((label, i) => [label, i]));
+  const key = (v: Scalar) =>
+    count.value !== null ? String(Number(v)) : toLabel(v);
+  return {
+    spec: {
+      kind: "graph",
+      nodes,
+      edges: pairs.map((edge) => ({
+        from: indexOf.get(key(edge[0] as Scalar)) as number,
+        to: indexOf.get(key(edge[1] as Scalar)) as number,
+        weight:
+          edge.length === 3 && edge[2] !== null
+            ? toLabel(edge[2] as Scalar)
+            : null,
+      })),
+      directed,
+    },
+  };
+};
+
 export const parseDiagram = (kind: DiagramKind, text: string): DiagramParse =>
-  ({ tree: parseTree, list: parseList, grid: parseGrid }[kind](text));
+  ({
+    tree: parseTree,
+    list: parseList,
+    grid: parseGrid,
+    graph: parseGraph,
+  }[kind](text));
 
 // endregion
 
@@ -612,9 +722,198 @@ const drawGrid = (spec: GridSpec): DiagramSvg => {
   );
 };
 
+interface Point {
+  x: number;
+  y: number;
+}
+
+const add = (a: Point, b: Point, k = 1): Point => ({
+  x: a.x + b.x * k,
+  y: a.y + b.y * k,
+});
+const minus = (a: Point, b: Point): Point => ({ x: a.x - b.x, y: a.y - b.y });
+const unit = (v: Point): Point => {
+  const length = Math.hypot(v.x, v.y) || 1;
+  return { x: v.x / length, y: v.y / length };
+};
+
+/** 从点的中心朝 toward 方向走到点的边上（圆，或两头圆的长条按矩形算，差一点没关系） */
+const borderPoint = (center: Point, width: number, toward: Point): Point => {
+  const d = unit(minus(toward, center));
+  const halfW = width / 2;
+  const halfH = NODE_HEIGHT / 2;
+  if (width <= NODE_MIN_WIDTH) return add(center, d, halfH);
+  const t = Math.min(
+    Math.abs(d.x) > 1e-9 ? halfW / Math.abs(d.x) : Infinity,
+    Math.abs(d.y) > 1e-9 ? halfH / Math.abs(d.y) : Infinity
+  );
+  return add(center, d, t);
+};
+
+const ARROW_LENGTH = 8;
+const ARROW_HALF = 4.5;
+/** 同一对点之间有几条边时，每条往旁边弯多少 */
+const PARALLEL_BEND = 26;
+const WEIGHT_HEIGHT = 16;
+const WEIGHT_FONT = 12 / 13;
+
+/** 箭头尖在 tip，沿 direction 指进去 */
+const arrowAt = (tip: Point, direction: Point) => {
+  const d = unit(direction);
+  const base = add(tip, d, -ARROW_LENGTH);
+  const n = { x: -d.y, y: d.x };
+  const a = add(base, n, ARROW_HALF);
+  const b = add(base, n, -ARROW_HALF);
+  return `M${round(tip.x)} ${round(tip.y)}L${round(a.x)} ${round(a.y)}L${round(
+    b.x
+  )} ${round(b.y)}z`;
+};
+
+const drawGraph = (spec: GraphSpec): DiagramSvg => {
+  const widths = spec.nodes.map(nodeWidth);
+  const centers = layoutGraph(
+    widths,
+    spec.edges.map((edge) => [edge.from, edge.to])
+  );
+  const r = NODE_HEIGHT / 2;
+
+  // 同一对点之间的边（不分方向）各弯向一边，免得叠在一起
+  const groups = new Map<string, number[]>();
+  spec.edges.forEach((edge, i) => {
+    if (edge.from === edge.to) return;
+    const key = [edge.from, edge.to].sort((a, b) => a - b).join(",");
+    groups.set(key, [...(groups.get(key) ?? []), i]);
+  });
+  const bendOf = new Map<number, number>();
+  groups.forEach((members) =>
+    members.forEach((edgeIndex, i) =>
+      bendOf.set(edgeIndex, (i - (members.length - 1) / 2) * PARALLEL_BEND)
+    )
+  );
+
+  interface Weight {
+    at: Point;
+    label: string;
+  }
+  const paths: { d: string; arrow: string | null }[] = [];
+  const weights: Weight[] = [];
+  const extent: Point[] = centers.flatMap((c, i) => [
+    { x: c.x - widths[i] / 2, y: c.y - r },
+    { x: c.x + widths[i] / 2, y: c.y + r },
+  ]);
+  spec.edges.forEach((edge, i) => {
+    const from = centers[edge.from];
+    const to = centers[edge.to];
+    if (edge.from === edge.to) {
+      // 自己连自己：在点的上方绕一个小圈
+      const s = add(from, { x: -0.5, y: -0.87 }, r);
+      const e = add(from, { x: 0.5, y: -0.87 }, r);
+      const c1 = add(s, { x: -16, y: -30 });
+      const c2 = add(e, { x: 16, y: -30 });
+      const end = spec.directed ? add(e, unit(minus(c2, e)), ARROW_LENGTH) : e;
+      paths.push({
+        d: `M${round(s.x)} ${round(s.y)}C${round(c1.x)} ${round(c1.y)} ${round(
+          c2.x
+        )} ${round(c2.y)} ${round(end.x)} ${round(end.y)}`,
+        arrow: spec.directed ? arrowAt(e, minus(e, c2)) : null,
+      });
+      extent.push({ x: from.x - 24, y: from.y - r - 30 });
+      if (edge.weight !== null) {
+        weights.push({
+          at: { x: from.x, y: from.y - r - 30 },
+          label: edge.weight,
+        });
+      }
+      return;
+    }
+    // 弯的方向按编号小的点到大的点算，两个方向的边才会分到两边
+    const low = centers[Math.min(edge.from, edge.to)];
+    const high = centers[Math.max(edge.from, edge.to)];
+    const along = unit(minus(high, low));
+    const normal = { x: -along.y, y: along.x };
+    const bend = bendOf.get(i) ?? 0;
+    const middle = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
+    const control = add(middle, normal, bend * 2);
+    const start = borderPoint(from, widths[edge.from], bend ? control : to);
+    const tip = borderPoint(to, widths[edge.to], bend ? control : from);
+    const inward = minus(tip, bend ? control : start);
+    const end = spec.directed ? add(tip, unit(inward), -ARROW_LENGTH) : tip;
+    paths.push({
+      d: bend
+        ? `M${round(start.x)} ${round(start.y)}Q${round(control.x)} ${round(
+            control.y
+          )} ${round(end.x)} ${round(end.y)}`
+        : `M${round(start.x)} ${round(start.y)}L${round(end.x)} ${round(
+            end.y
+          )}`,
+      arrow: spec.directed ? arrowAt(tip, inward) : null,
+    });
+    if (bend) extent.push(add(middle, normal, bend));
+    if (edge.weight !== null) {
+      // 曲线的中点 = 起点、控制点、终点按 1:2:1 加权
+      const at = bend
+        ? {
+            x: (start.x + 2 * control.x + tip.x) / 4,
+            y: (start.y + 2 * control.y + tip.y) / 4,
+          }
+        : { x: (start.x + tip.x) / 2, y: (start.y + tip.y) / 2 };
+      weights.push({ at, label: edge.weight });
+    }
+  });
+
+  const weightWidth = (label: string) =>
+    Math.ceil(labelWidth(label) * WEIGHT_FONT) + 8;
+  weights.forEach(({ at, label }) => {
+    extent.push(
+      { x: at.x - weightWidth(label) / 2, y: at.y - WEIGHT_HEIGHT / 2 },
+      { x: at.x + weightWidth(label) / 2, y: at.y + WEIGHT_HEIGHT / 2 }
+    );
+  });
+
+  // 整张图平移到 (PAD, PAD) 开始
+  const minX = Math.min(...extent.map((p) => p.x));
+  const minY = Math.min(...extent.map((p) => p.y));
+  const maxX = Math.max(...extent.map((p) => p.x));
+  const maxY = Math.max(...extent.map((p) => p.y));
+  const dx = PAD + 1 - minX;
+  const dy = PAD + 1 - minY;
+  const children: HastNode[] = [
+    el("g", { transform: `translate(${round(dx)} ${round(dy)})` }, [
+      ...paths.flatMap((path) => [
+        el("path", { d: path.d, className: "md-dg-edge" }),
+        ...(path.arrow
+          ? [el("path", { d: path.arrow, className: "md-dg-arrow" })]
+          : []),
+      ]),
+      ...weights.flatMap(({ at, label: value }) => [
+        el("rect", {
+          x: round(at.x - weightWidth(value) / 2),
+          y: round(at.y - WEIGHT_HEIGHT / 2),
+          width: weightWidth(value),
+          height: WEIGHT_HEIGHT,
+          rx: 4,
+          className: "md-dg-weight-bg",
+        }),
+        label(at.x, at.y, value, "md-dg-text md-dg-weight"),
+      ]),
+      ...centers.flatMap((c, i) => [
+        nodeShape(c.x, c.y, widths[i], "md-dg-node"),
+        label(c.x, c.y, spec.nodes[i]),
+      ]),
+    ]),
+  ];
+  return svgOf(
+    Math.ceil(maxX - minX + (PAD + 1) * 2),
+    Math.ceil(maxY - minY + (PAD + 1) * 2),
+    spec.directed ? "有向图" : "图",
+    children
+  );
+};
+
 export const drawDiagram = (spec: DiagramSpec): DiagramSvg => {
   if (spec.kind === "tree") return drawTree(spec);
   if (spec.kind === "list") return drawList(spec);
+  if (spec.kind === "graph") return drawGraph(spec);
   return drawGrid(spec);
 };
 

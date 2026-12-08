@@ -73,7 +73,7 @@ describe("uploading images in the editor", () => {
     await done;
 
     expect(editor.text).toBe(
-      "思路：\n\n![树](/img/check/note/2026/12/a.webp)\n继续写"
+      "思路：\n\n![](/img/check/note/2026/12/a.webp)\n继续写"
     );
   });
 
@@ -90,7 +90,7 @@ describe("uploading images in the editor", () => {
     });
 
     expect(onError).toHaveBeenCalledWith("图片超过 2MB");
-    expect(editor.text).toBe("![b](/img/b.webp)\n");
+    expect(editor.text).toBe("![](/img/b.webp)\n");
   });
 
   it("does not bring back an image whose placeholder was deleted", async () => {
@@ -157,7 +157,7 @@ describe("图组和截图的宽度", () => {
       { group: true }
     );
     expect(editor.text).toBe(
-      "![一](/img/check/note/a.webp)\n![二](/img/check/note/b.webp)\n"
+      "![](/img/check/note/a.webp)\n![](/img/check/note/b.webp)\n"
     );
   });
 
@@ -174,7 +174,7 @@ describe("图组和截图的宽度", () => {
       { upload: async () => "/img/check/note/a.webp", onError: vi.fn() },
       { scale: 1.5 }
     );
-    expect(editor.text).toBe("![截图|1000](/img/check/note/a.webp)\n");
+    expect(editor.text).toBe("![|1000](/img/check/note/a.webp)\n");
     expect(close).toHaveBeenCalled();
 
     const plain = fakeEditor("");
@@ -184,6 +184,6 @@ describe("图组和截图的宽度", () => {
       { upload: async () => "/img/check/note/b.webp", onError: vi.fn() },
       { scale: 1 }
     );
-    expect(plain.text).toBe("![截图](/img/check/note/b.webp)\n");
+    expect(plain.text).toBe("![](/img/check/note/b.webp)\n");
   });
 });

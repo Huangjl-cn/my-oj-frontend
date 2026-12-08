@@ -2,7 +2,6 @@ import type { Mock } from "vitest";
 
 import { ImageControllerService } from "../../generated";
 import {
-  altFromFileName,
   describeCleanupRun,
   describeImageUsage,
   findExternalImages,
@@ -52,12 +51,6 @@ describe("file names", () => {
     expect(renameForType("截图 1.png", "image/webp")).toBe("截图 1.webp");
     expect(renameForType("photo.JPG", "image/jpeg")).toBe("photo.jpg");
     expect(renameForType("noext", "image/png")).toBe("noext.png");
-  });
-
-  it("uses the file name as the alt text, but not for clipboard images", () => {
-    expect(altFromFileName("二叉树 [示意].png")).toBe("二叉树 示意");
-    expect(altFromFileName("image.png")).toBe("图片");
-    expect(altFromFileName(".png")).toBe("图片");
   });
 });
 

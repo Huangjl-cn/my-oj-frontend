@@ -2,17 +2,22 @@
  * 图组（markdownFigures 生成的 .md-gallery）：一个框里左右切换几张图片 / 画的图，没有缩略图。
  *
  * 框的大小：
- * - 宽 = 组里最宽的那张想要的宽度（写了 |300 就是 300，否则是图片原本的宽），不超过正文宽；
+ * - 宽 = 组里最宽的那张想要的宽度（写了 |300 就是 300，否则是图片原本的宽），不超过正文宽，至少 200（下面一行放得下说明和切换）；
  * - 高 = 每张缩到这个宽度以内后最高的那张，不超过屏幕高度的六成（太长的图整体缩小放进去，点开看大图）；
+ *   外面可以用 CSS 变量 --md-gallery-max-height 压得更矮（笔记卡片里是 160px）；
  * - 矮的、窄的图在框里居中，四周留出框的底色，不裁切、不变形；
  * - 图都加载完就定下来，之后怎么切都不变；只有正文变宽变窄时重新算。
  *
- * 切换：左右按钮、框获得焦点时按 ← →、手机上左右滑。两头的按钮变灰，不循环
+ * 切换：框下面的左右按钮（不压在图上）、框获得焦点时按 ← →、手机上左右滑。两头的按钮变灰，不循环
  */
 
 /** 框最高占屏幕高度的多少 */
 export const MAX_HEIGHT_RATIO = 0.6;
+/** 外面压低框的高度用的 CSS 变量（像素） */
+export const MAX_HEIGHT_VAR = "--md-gallery-max-height";
 const MIN_HEIGHT = 80;
+/** 框最窄多宽：下面一行要放得下说明和 ‹ 1 / 3 › */
+const MIN_WIDTH = 200;
 /** 加载完之前、加载失败的图按这个大小占位 */
 const PLACEHOLDER = { width: 320, ratio: 16 / 9 };
 
@@ -39,7 +44,10 @@ export const galleryBox = (
   const known = sizes.map((size) => size ?? PLACEHOLDER);
   const width = Math.max(
     1,
-    Math.min(containerWidth, Math.max(...known.map((size) => size.width)))
+    Math.min(
+      containerWidth,
+      Math.max(MIN_WIDTH, ...known.map((size) => size.width))
+    )
   );
   const fitted = known.map((size) => {
     const w = Math.min(width, size.width);
@@ -57,6 +65,13 @@ export const galleryBox = (
     };
   });
   return { width: Math.round(width), height: Math.round(height), items };
+};
+
+/** 框最高多高：屏幕高度的六成；CSS 变量写了更矮的就用它（纯函数，cssValue 是变量的值，没写是空串） */
+export const galleryMaxHeight = (cssValue: string, viewportHeight: number) => {
+  const byViewport = viewportHeight * MAX_HEIGHT_RATIO;
+  const limit = Number.parseFloat(cssValue);
+  return limit > 0 ? Math.min(limit, byViewport) : byViewport;
 };
 
 // region 读 DOM
@@ -112,7 +127,10 @@ export const layoutGallery = (gallery: HTMLElement) => {
   const box = galleryBox(
     containerWidth,
     items.map((item) => sizeOfMedia(mediaOf(item))),
-    window.innerHeight * MAX_HEIGHT_RATIO
+    galleryMaxHeight(
+      getComputedStyle(gallery).getPropertyValue(MAX_HEIGHT_VAR),
+      window.innerHeight
+    )
   );
   stage.style.width = `${box.width}px`;
   stage.style.height = `${box.height}px`;

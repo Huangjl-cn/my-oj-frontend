@@ -10,7 +10,10 @@ import {
   text,
 } from "@/components/editor/markdownDiagrams";
 import { setupGalleries } from "@/components/editor/markdownGallery";
-import { parseImageAlt } from "@/components/editor/markdownImages";
+import {
+  captionOfAlt,
+  parseImageAlt,
+} from "@/components/editor/markdownImages";
 import { openLightboxFrom } from "@/components/editor/markdownLightbox";
 import { setupImageResize } from "@/components/editor/markdownResize";
 
@@ -19,9 +22,10 @@ import { setupImageResize } from "@/components/editor/markdownResize";
  *
  * - **调大小**：Obsidian 的写法 `![说明|300](地址)` 是宽 300，`|300x200` 是宽高；说明里的 `|300` 不显示。
  *   编辑器预览里拖图片右下角改大小（markdownResize），双击恢复原始大小。
- * - **画图**：```tree / ```list / ```grid 画成 SVG（markdownDiagrams）；画不出来时照旧显示代码，下面一行说原因。
+ * - **画图**：```tree / ```list / ```grid / ```graph 画成 SVG（markdownDiagrams，图的排位置在 graphLayout）；画不出来时照旧显示代码，下面一行说原因。
  * - **图组**：紧挨着写（中间不空行）的图片和画的图合成一个框，左右切换（markdownGallery）。
  *   框的大小按这组里最大的那张定，切换时不变。空了行的照样单独显示。
+ * - **说明**：图片的说明（`![说明](地址)`）、画的图的说明（```tree 示例 1）写了才显示在图下面；单独一行的图片也一样。
  * - **点开看大图**：点正文里的图片、画的图，全屏看（markdownLightbox）；图组里的可以接着左右切。编辑器预览里不点开。
  */
 
@@ -55,11 +59,13 @@ const sizeImage = (node: HastNode) => {
   if (size.width !== null) {
     next.width = size.width;
     next.dataWidth = size.width;
+    // 写的宽度也放进 CSS 变量：笔记卡片里图片按高度缩小时，用它限制宽度
+    next.style = `--md-img-width: ${size.width}px`;
   }
   if (size.width !== null && size.height !== null) {
     next.height = size.height;
     // 宽高都写了：按写的比例占位，图片在里面完整显示，不变形
-    next.style = `aspect-ratio: ${size.width} / ${size.height}; object-fit: contain`;
+    next.style = `${next.style}; aspect-ratio: ${size.width} / ${size.height}; object-fit: contain`;
   }
   const start = node.position?.start.offset;
   const end = node.position?.end.offset;
@@ -203,7 +209,7 @@ const itemsOf = (node: HastNode): GalleryItem[] | null => {
   if (!images.length || !onlyImages) return null;
   return images.map((img) => ({
     media: img,
-    caption: String(img.properties?.alt ?? ""),
+    caption: captionOfAlt(String(img.properties?.alt ?? "")),
   }));
 };
 
@@ -221,14 +227,15 @@ const navButton = (side: "left" | "right") =>
     [
       el(
         "svg",
-        { viewBox: "0 0 24 24", width: 18, height: 18, ariaHidden: "true" },
+        { viewBox: "0 0 24 24", width: 16, height: 16, ariaHidden: "true" },
         [el("path", { d: CHEVRON[side] })]
       ),
     ]
   );
 
 /**
- * 一组图换成一个框。框里没显示的图也要早点加载（框的大小要等所有图的尺寸），所以不懒加载
+ * 一组图换成一个框。切换按钮放在框下面（和力扣一样），不压在图上。
+ * 框里没显示的图也要早点加载（框的大小要等所有图的尺寸），所以不懒加载
  */
 export const buildGallery = (items: GalleryItem[]): HastNode => {
   items.forEach(({ media }) => {
@@ -261,19 +268,36 @@ export const buildGallery = (items: GalleryItem[]): HastNode => {
             [item.media]
           )
         ),
-        navButton("left"),
-        navButton("right"),
       ]),
       el("div", { className: ["md-gallery-foot"] }, [
         el("span", { className: ["md-gallery-caption"] }, [
           text(items[0].caption),
         ]),
-        el("span", { className: ["md-gallery-count"] }, [
-          text(`1 / ${items.length}`),
+        el("div", { className: ["md-gallery-pager"] }, [
+          el("span", { className: ["md-gallery-count"] }, [
+            text(`1 / ${items.length}`),
+          ]),
+          navButton("left"),
+          navButton("right"),
         ]),
       ]),
     ]
   );
+};
+
+/**
+ * 单独一张图片（只有这张图的段落）：写了说明就换成 figure，说明在图下面；没写就照旧
+ */
+const withCaption = (node: HastNode): HastNode => {
+  const items = isElement(node, "p") ? itemsOf(node) : null;
+  if (!items || items.length !== 1 || !items[0].caption) return node;
+  return {
+    ...el("figure", { className: ["md-figure"] }, [
+      items[0].media,
+      el("figcaption", {}, [text(items[0].caption)]),
+    ]),
+    position: node.position,
+  };
 };
 
 interface Run {
@@ -295,7 +319,7 @@ const group = (parent: HastNode) => {
   const flush = () => {
     if (run) {
       if (run.items.length >= 2) result.push(buildGallery(run.items));
-      else result.push(...run.nodes);
+      else result.push(...run.nodes.map(withCaption));
     }
     run = null;
     result.push(...gap);
@@ -353,6 +377,13 @@ const TEMPLATES: { title: string; code: string }[] = [
   {
     title: "网格",
     code: "```grid\n[[1,1,0],[0,1,0],[1,0,1]]\nmark = [[0,0],[1,1]]\n```",
+  },
+  // 力扣 743 的例子：第三个数是权值，directed 是有向图（不要就删掉）
+  { title: "图", code: "```graph\n[[2,1,1],[2,3,1],[3,4,1]]\ndirected\n```" },
+  {
+    // 两个代码块紧挨着（不空行）就合成一个框左右切换；代码块语言后面是说明
+    title: "示例组",
+    code: "```tree 示例 1\n[3,9,20,null,null,15,7]\n```\n```tree 示例 2\n[1,null,2]\n```",
   },
 ];
 

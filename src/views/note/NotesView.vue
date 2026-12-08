@@ -582,9 +582,31 @@ onMounted(() => {
   overflow-wrap: anywhere;
 }
 
-/* 片段：小一号的 Markdown，标题压小，代码块紧凑；长代码行在块里横向滚动，不撑宽卡片 */
+/* 片段：小一号的 Markdown，标题压小，代码块紧凑；长代码行在块里横向滚动，不撑宽卡片。
+   卡片墙要错落有致：图片、图组、画的图最高 160，文字照常（后端最多给 600 字）；
+   兜底最高 560，超出的在底部渐渐淡出（渐变按像素算，没到 512 的卡片不受影响） */
 .excerpt {
+  --md-gallery-max-height: 160px;
   min-width: 0;
+  max-height: 560px;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 512px, transparent 560px);
+  mask-image: linear-gradient(to bottom, #000 512px, transparent 560px);
+}
+
+/* 图片按高度缩小，不超过写的宽度（--md-img-width）；图组里的图大小由图组定（行内样式） */
+.excerpt :deep(.markdown-body img) {
+  width: auto;
+  max-width: min(100%, var(--md-img-width, 100%));
+  max-height: 160px;
+}
+
+/* 画的图：不再保留「最小缩到四分之三」，按高度缩小 */
+.excerpt :deep(.md-diagram > svg) {
+  width: auto;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  max-height: 160px;
 }
 
 .excerpt :deep(.markdown-body pre) {
