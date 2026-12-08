@@ -264,7 +264,9 @@ describe("note card wall", () => {
       });
     }
     // 本来同一档的几篇排成一排：第一张照原来的档，之后和左边的交替错开
-    const same = ids.filter((id) => cardCap(id) === cardCap(ids[0])).slice(0, 4);
+    const same = ids
+      .filter((id) => cardCap(id) === cardCap(ids[0]))
+      .slice(0, 4);
     const row = cardCaps(same, 4);
     expect(row[0]).toBe(cardCap(same[0]));
     row.slice(1).forEach((cap, i) => expect(cap).not.toBe(row[i]));
