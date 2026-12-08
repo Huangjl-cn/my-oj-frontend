@@ -263,9 +263,11 @@ describe("note card wall", () => {
         if (i >= columns) expect(cap).not.toBe(caps[i - columns]);
       });
     }
-    // 本来同一档的几篇挨着放，也会分开
+    // 本来同一档的几篇排成一排：第一张照原来的档，之后和左边的交替错开
     const same = ids.filter((id) => cardCap(id) === cardCap(ids[0])).slice(0, 4);
-    expect(new Set(cardCaps(same, 4)).size).toBe(4);
+    const row = cardCaps(same, 4);
+    expect(row[0]).toBe(cardCap(same[0]));
+    row.slice(1).forEach((cap, i) => expect(cap).not.toBe(row[i]));
     // 没有邻居的第一张照原来的档
     expect(cardCaps([ids[0]], 4)).toEqual([cardCap(ids[0])]);
     expect(cardCaps(ids.slice(0, 3), 0)).toHaveLength(3);
