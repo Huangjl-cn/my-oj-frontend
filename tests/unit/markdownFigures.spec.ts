@@ -106,14 +106,18 @@ describe("图片大小（Obsidian 的写法）", () => {
     );
     expect(img.getAttribute("loading")).toBe("lazy");
     // 写了说明：单独一张图也把说明显示在图下面
-    expect(img.closest("figure.md-figure")?.querySelector("figcaption")?.textContent).toBe("树");
+    expect(
+      img.closest("figure.md-figure")?.querySelector("figcaption")?.textContent
+    ).toBe("树");
   });
 
   it("单张图片的说明写了才显示：没写、以前自动填的「图片」、夹在文字里的都不显示", () => {
     expect(render("![](/img/a.png)").querySelector("figure")).toBeNull();
     expect(render("![|300](/img/a.png)").querySelector("figure")).toBeNull();
     expect(render("![图片](/img/a.png)").querySelector("figure")).toBeNull();
-    expect(render("看 ![树](/img/a.png) 这里").querySelector("figure")).toBeNull();
+    expect(
+      render("看 ![树](/img/a.png) 这里").querySelector("figure")
+    ).toBeNull();
   });
 
   it("宽高都写了：按写的比例占位，不变形", () => {
@@ -282,13 +286,21 @@ describe("图组：紧挨着（不空行）的图合成一个框", () => {
     );
     // 切换在框下面，不压在图上：最右边是「1 / 3 ‹ ›」
     expect(
-      Array.from(gallery.querySelector(".md-gallery-pager")?.children ?? []).map(
-        (child) => child.className
-      )
-    ).toEqual(["md-gallery-count", "md-gallery-nav is-prev", "md-gallery-nav is-next"]);
-    expect(gallery.querySelector(".md-gallery-stage .md-gallery-nav")).toBeNull();
+      Array.from(
+        gallery.querySelector(".md-gallery-pager")?.children ?? []
+      ).map((child) => child.className)
+    ).toEqual([
+      "md-gallery-count",
+      "md-gallery-nav is-prev",
+      "md-gallery-nav is-next",
+    ]);
     expect(
-      gallery.querySelectorAll(".md-gallery-foot .md-gallery-pager .md-gallery-nav")
+      gallery.querySelector(".md-gallery-stage .md-gallery-nav")
+    ).toBeNull();
+    expect(
+      gallery.querySelectorAll(
+        ".md-gallery-foot .md-gallery-pager .md-gallery-nav"
+      )
     ).toHaveLength(2);
     // 框里没显示的图也要早点加载，才能定框的大小
     expect(items[1].querySelector("img")?.getAttribute("loading")).toBe(
@@ -301,7 +313,9 @@ describe("图组：紧挨着（不空行）的图合成一个框", () => {
   });
 
   it("组里没写说明的、以前自动填的「图片」，说明那里空着", () => {
-    const body = render("![图片](/img/a.png)\n![](/img/b.png)\n![树](/img/c.png)");
+    const body = render(
+      "![图片](/img/a.png)\n![](/img/b.png)\n![树](/img/c.png)"
+    );
     expect(
       Array.from(body.querySelectorAll<HTMLElement>(".md-gallery-item")).map(
         (item) => item.dataset.caption

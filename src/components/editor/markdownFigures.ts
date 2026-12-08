@@ -10,7 +10,10 @@ import {
   text,
 } from "@/components/editor/markdownDiagrams";
 import { setupGalleries } from "@/components/editor/markdownGallery";
-import { captionOfAlt, parseImageAlt } from "@/components/editor/markdownImages";
+import {
+  captionOfAlt,
+  parseImageAlt,
+} from "@/components/editor/markdownImages";
 import { openLightboxFrom } from "@/components/editor/markdownLightbox";
 import { setupImageResize } from "@/components/editor/markdownResize";
 
