@@ -2,7 +2,7 @@
   <ConfirmDialog
     :visible="visible"
     :title="title"
-    message="只显示这一次，转告本人登录后自己改"
+    message="只显示一次，请对方登录后自己改"
     icon="key"
     confirm-text="复制"
     cancel-text="关闭"

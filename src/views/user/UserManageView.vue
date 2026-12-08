@@ -177,7 +177,7 @@
       title="重置密码"
       :message="`给「${
         resettingUser?.userName || resettingUser?.userAccount || ''
-      }」生成一个临时密码？他现在的密码会失效。`"
+      }」生成临时密码？原密码会失效。`"
       confirm-text="重置"
       icon="key"
       @confirm="resetPassword"

@@ -117,7 +117,7 @@ const save = async () => {
     return;
   }
   if (!password.value) {
-    message.warning("请输入现在的密码");
+    message.warning("请填现在的密码");
     return;
   }
   saving.value = true;
