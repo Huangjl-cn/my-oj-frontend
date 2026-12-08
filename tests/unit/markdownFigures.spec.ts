@@ -485,6 +485,14 @@ describe("画图：渲染", () => {
 });
 
 describe("图组：紧挨着（不空行）的图合成一个框", () => {
+  it("嵌套列表照常渲染（列表项开头的文字只有 start、没有 end），后面的图组照样合", () => {
+    const body = render(
+      "1. 外层\n   - 里层 `a`\n2. 第二项\n\n![a](/img/a.png)\n![b](/img/b.png)"
+    );
+    expect(body.querySelectorAll("li")).toHaveLength(3);
+    expect(body.querySelectorAll(".md-gallery .md-gallery-item")).toHaveLength(2);
+  });
+
   it("相邻几行的图片合成一组，第一张显示，说明和计数在下面", () => {
     const body = render(
       "![第一张](/img/a.png)\n![第二张|300](/img/b.png)\n![](/img/c.png)"

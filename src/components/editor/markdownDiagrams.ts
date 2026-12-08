@@ -522,9 +522,10 @@ export interface HastNode {
   value?: string;
   properties?: Record<string, unknown>;
   children?: HastNode[];
+  /** 不一定齐全：嵌套列表里，列表项开头那段文字只有 start、没有 end */
   position?: {
-    start: { line: number; column?: number; offset?: number };
-    end: { line: number; column?: number; offset?: number };
+    start?: { line: number; column?: number; offset?: number };
+    end?: { line: number; column?: number; offset?: number };
   };
   data?: Record<string, unknown>;
 }
