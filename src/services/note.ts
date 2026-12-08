@@ -277,7 +277,8 @@ export const distributeColumns = <T>(items: T[], columns: number): T[][] => {
  */
 export const CARD_CAPS = [200, 280, 360, 460] as const;
 
-export const cardCap = (id: ApiId): number => {
+/** 这篇笔记本来分到第几档（CARD_CAPS 的下标） */
+const cardTier = (id: ApiId): number => {
   // FNV-1a 再打散一次：id 是挨着的数字，只差最后几位也要分到不同的档
   let hash = 2166136261;
   for (const ch of String(id)) {
@@ -286,7 +287,28 @@ export const cardCap = (id: ApiId): number => {
   hash ^= hash >>> 15;
   hash = Math.imul(hash, 2246822507) >>> 0;
   hash ^= hash >>> 13;
-  return CARD_CAPS[(hash >>> 0) % CARD_CAPS.length];
+  return (hash >>> 0) % CARD_CAPS.length;
+};
+
+export const cardCap = (id: ApiId): number => CARD_CAPS[cardTier(id)];
+
+/**
+ * 墙上每张卡的正文上限，和 distributeColumns 一样按顺序排（第 i 篇在第 i % 列数 栏、第 i / 列数 排）：
+ * 先按 id 分档（cardCap），和左边、正上方那张撞档就顺延到下一档，相邻的卡片一定不一样高。
+ * 加了笔记、栏数变了，卡片换了位置，档也可能跟着变
+ */
+export const cardCaps = (ids: ApiId[], columns: number): number[] => {
+  const count = Math.max(1, Math.floor(columns));
+  const caps: number[] = [];
+  ids.forEach((id, i) => {
+    const taken = new Set<number>();
+    if (i % count > 0) taken.add(caps[i - 1]);
+    if (i >= count) taken.add(caps[i - count]);
+    let tier = cardTier(id);
+    while (taken.has(CARD_CAPS[tier])) tier = (tier + 1) % CARD_CAPS.length;
+    caps.push(CARD_CAPS[tier]);
+  });
+  return caps;
 };
 
 /** 列表里的摘要：在前端粗略去掉 Markdown 符号（和后端 NoteSnippets 一个意思），保存后不用重新拉列表 */

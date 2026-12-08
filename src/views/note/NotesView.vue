@@ -66,7 +66,7 @@
           <MdViewer
             v-if="cardExcerpt(item)"
             class="excerpt"
-            :style="{ '--card-cap': `${cardCap(item.id)}px` }"
+            :style="{ '--card-cap': `${capOf(item.id)}px` }"
             :zoom="false"
             :value="cardExcerpt(item)"
           />
@@ -207,7 +207,7 @@ import NoteEditor from "@/components/note/NoteEditor.vue";
 import AppIcon from "@/components/ui/AppIcon.vue";
 import UiInput from "@/components/ui/UiInput.vue";
 import {
-  cardCap,
+  cardCaps,
   createNote,
   distributeColumns,
   loadNoteOverview,
@@ -396,6 +396,15 @@ const relativeTime = (value: string) => {
 
 const wallRef = ref<HTMLElement | null>(null);
 const columnCount = ref(MAX_COLUMNS);
+// 每张卡的正文上限：相邻的不撞档，栏数变了重新算
+const caps = computed(() => {
+  const list = cardCaps(
+    items.value.map((item) => item.id),
+    columnCount.value
+  );
+  return new Map(items.value.map((item, index) => [item.id, list[index]]));
+});
+const capOf = (id: string) => caps.value.get(id) ?? 460;
 const columns = computed(() =>
   distributeColumns(items.value, columnCount.value)
 );
@@ -585,7 +594,7 @@ onMounted(() => {
 }
 
 /* 片段：小一号的 Markdown，标题压小，代码块紧凑；长代码行在块里横向滚动，不撑宽卡片。
-   卡片墙要错落有致：图片、图组、画的图最高 160；正文最高 --card-cap（每篇按 id 分到一档，cardCap），
+   卡片墙要错落有致：图片、图组、画的图最高 160；正文最高 --card-cap（每篇按 id 分到一档，和左边、上面的撞档就顺延，cardCaps），
    短的照原样，长的截在这一档、最后 48px 渐渐淡出（渐变按像素算，没到的卡片不受影响） */
 .excerpt {
   --md-gallery-max-height: 160px;

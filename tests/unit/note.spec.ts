@@ -7,6 +7,7 @@ import {
   buildObsidianMarkdown,
   CARD_CAPS,
   cardCap,
+  cardCaps,
   distributeColumns,
   noteExcerpt,
   stripTitleHeading,
@@ -247,6 +248,27 @@ describe("note card wall", () => {
     }
     // 相邻的笔记不会都落在同一档
     expect(new Set(caps.slice(0, 8)).size).toBeGreaterThanOrEqual(3);
+  });
+
+  it("never gives a card the same height tier as its left or upper neighbour", () => {
+    const ids = Array.from({ length: 40 }, (_, i) =>
+      (2087098032809971713n + BigInt(i) * 4097n).toString()
+    );
+    for (let columns = 1; columns <= 4; columns += 1) {
+      const caps = cardCaps(ids, columns);
+      expect(cardCaps(ids, columns)).toEqual(caps);
+      caps.forEach((cap, i) => {
+        expect(CARD_CAPS).toContain(cap);
+        if (i % columns > 0) expect(cap).not.toBe(caps[i - 1]);
+        if (i >= columns) expect(cap).not.toBe(caps[i - columns]);
+      });
+    }
+    // 本来同一档的几篇挨着放，也会分开
+    const same = ids.filter((id) => cardCap(id) === cardCap(ids[0])).slice(0, 4);
+    expect(new Set(cardCaps(same, 4)).size).toBe(4);
+    // 没有邻居的第一张照原来的档
+    expect(cardCaps([ids[0]], 4)).toEqual([cardCap(ids[0])]);
+    expect(cardCaps(ids.slice(0, 3), 0)).toHaveLength(3);
   });
 
   it("deals cards into columns so the newest fill the first row", () => {
