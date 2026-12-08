@@ -31,6 +31,14 @@ export const parseImageAlt = (raw: string): ImageSize => {
   return { alt: match[1], width, height };
 };
 
+/**
+ * 图片下面显示的说明：作者写了才显示。以前上传时自动填的「图片」不算（现在上传不再自动填）
+ */
+export const captionOfAlt = (alt: string): string => {
+  const text = alt.trim();
+  return text === "图片" ? "" : text;
+};
+
 /** ![说明](地址) 的开头部分，后面的地址和标题原样保留 */
 const IMAGE_HEAD = /^!\[([^\]]*)\]\(/;
 

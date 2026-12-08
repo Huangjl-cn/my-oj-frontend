@@ -10,7 +10,7 @@ import {
   text,
 } from "@/components/editor/markdownDiagrams";
 import { setupGalleries } from "@/components/editor/markdownGallery";
-import { parseImageAlt } from "@/components/editor/markdownImages";
+import { captionOfAlt, parseImageAlt } from "@/components/editor/markdownImages";
 import { openLightboxFrom } from "@/components/editor/markdownLightbox";
 import { setupImageResize } from "@/components/editor/markdownResize";
 
@@ -22,6 +22,7 @@ import { setupImageResize } from "@/components/editor/markdownResize";
  * - **画图**：```tree / ```list / ```grid 画成 SVG（markdownDiagrams）；画不出来时照旧显示代码，下面一行说原因。
  * - **图组**：紧挨着写（中间不空行）的图片和画的图合成一个框，左右切换（markdownGallery）。
  *   框的大小按这组里最大的那张定，切换时不变。空了行的照样单独显示。
+ * - **说明**：图片的说明（`![说明](地址)`）、画的图的说明（```tree 示例 1）写了才显示在图下面；单独一行的图片也一样。
  * - **点开看大图**：点正文里的图片、画的图，全屏看（markdownLightbox）；图组里的可以接着左右切。编辑器预览里不点开。
  */
 
@@ -203,7 +204,7 @@ const itemsOf = (node: HastNode): GalleryItem[] | null => {
   if (!images.length || !onlyImages) return null;
   return images.map((img) => ({
     media: img,
-    caption: String(img.properties?.alt ?? ""),
+    caption: captionOfAlt(String(img.properties?.alt ?? "")),
   }));
 };
 
@@ -268,15 +269,30 @@ export const buildGallery = (items: GalleryItem[]): HastNode => {
           text(items[0].caption),
         ]),
         el("div", { className: ["md-gallery-pager"] }, [
-          navButton("left"),
           el("span", { className: ["md-gallery-count"] }, [
             text(`1 / ${items.length}`),
           ]),
+          navButton("left"),
           navButton("right"),
         ]),
       ]),
     ]
   );
+};
+
+/**
+ * 单独一张图片（只有这张图的段落）：写了说明就换成 figure，说明在图下面；没写就照旧
+ */
+const withCaption = (node: HastNode): HastNode => {
+  const items = isElement(node, "p") ? itemsOf(node) : null;
+  if (!items || items.length !== 1 || !items[0].caption) return node;
+  return {
+    ...el("figure", { className: ["md-figure"] }, [
+      items[0].media,
+      el("figcaption", {}, [text(items[0].caption)]),
+    ]),
+    position: node.position,
+  };
 };
 
 interface Run {
@@ -298,7 +314,7 @@ const group = (parent: HastNode) => {
   const flush = () => {
     if (run) {
       if (run.items.length >= 2) result.push(buildGallery(run.items));
-      else result.push(...run.nodes);
+      else result.push(...run.nodes.map(withCaption));
     }
     run = null;
     result.push(...gap);

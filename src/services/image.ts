@@ -103,14 +103,6 @@ export const renameForType = (name: string, type: string): string => {
   return `${base}.${extension}`;
 };
 
-/** Markdown 里图片的说明文字：文件名去掉扩展名；剪贴板里的截图叫 image.png，改叫「图片」 */
-export const altFromFileName = (name: string): string => {
-  const base = name.replace(/\.[^./\\]*$/, "").trim();
-  if (!base || /^image$/i.test(base)) return "图片";
-  // [ ] \ 会弄坏图片的写法，| 后面跟数字会被当成宽度（|300）
-  return base.replace(/[[\]\\|]/g, "");
-};
-
 const canvasToBlob = (
   canvas: HTMLCanvasElement,
   type: string,

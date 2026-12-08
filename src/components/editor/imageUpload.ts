@@ -1,11 +1,11 @@
 import type { BytemdPlugin } from "bytemd";
 
 import { insertBlock } from "@/components/editor/markdownFigures";
-import { altFromFileName } from "@/services/image";
 
 /**
  * 编辑器里传图片：粘贴、拖进来、点工具栏的图片按钮都行。
- * 先在光标处插一个「上传中」的占位，传完换成 ![说明](站内地址)；失败就去掉占位并提示，正在写的内容不受影响。
+ * 先在光标处插一个「上传中」的占位，传完换成 ![](站内地址)；失败就去掉占位并提示，正在写的内容不受影响。
+ * 说明留空，不拿文件名填（说明写了才显示在图下面，文件名、「图片」这种显示出来没有意义）。
  * 不用 ByteMD 自带的 uploadImages：它没有占位，传完才把图片加在当前段落后面。
  * - 「图组」按钮：选的几张图紧挨着放（不空行），显示成一个左右切换的框（markdownFigures）；
  * - 粘贴截图：屏幕缩放 150% 时截图的像素是显示大小的 1.5 倍，按缩放比例写上宽度（`|宽`），截图多大就显示多大
@@ -105,7 +105,7 @@ export const insertUploads = async (
         displayWidth(files[i], insert.scale),
       ]);
       const size = width ? `|${width}` : "";
-      replacement = `![${altFromFileName(files[i].name)}${size}](${url})`;
+      replacement = `![${size}](${url})`;
     } catch (error) {
       options.onError(error instanceof Error ? error.message : "上传失败");
     }
