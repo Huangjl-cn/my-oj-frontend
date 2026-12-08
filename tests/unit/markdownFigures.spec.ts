@@ -279,8 +279,14 @@ describe("画图：图（点和边）", () => {
     const edge = (a: number, b: number): [number, number] => [a, b];
     const graphs: [number[], [number, number][]][] = [
       // 环、星形、50 个点 120 条乱连的边（有重复、有自己连自己）、全是孤立点
-      [Array(12).fill(32), Array.from({ length: 12 }, (_, i) => edge(i, (i + 1) % 12))],
-      [Array(21).fill(32), Array.from({ length: 20 }, (_, i) => edge(0, i + 1))],
+      [
+        Array(12).fill(32),
+        Array.from({ length: 12 }, (_, i) => edge(i, (i + 1) % 12)),
+      ],
+      [
+        Array(21).fill(32),
+        Array.from({ length: 20 }, (_, i) => edge(0, i + 1)),
+      ],
       [
         Array.from({ length: 50 }, (_, i) => nodeWidth(String(i * 1000))),
         Array.from({ length: 120 }, () => edge(next() % 50, next() % 50)),
@@ -365,7 +371,9 @@ describe("画图：渲染", () => {
   });
 
   it("```graph：一个点一个圆，一条边一根线；有向图每条边一个箭头，权值垫着底色", () => {
-    const body = render(fence("graph 示例 1", "[[1,2,7],[2,3,1],[3,1,2],[3,4,5]]"));
+    const body = render(
+      fence("graph 示例 1", "[[1,2,7],[2,3,1],[3,1,2],[3,4,5]]")
+    );
     const figure = body.querySelector("figure.md-diagram") as HTMLElement;
     expect(figure.dataset.kind).toBe("graph");
     expect(figure.querySelectorAll("circle.md-dg-node")).toHaveLength(4);
@@ -381,7 +389,9 @@ describe("画图：渲染", () => {
     expect(figure.querySelector("figcaption")?.textContent).toBe("示例 1");
 
     // 两个方向的边各弯向一边（曲线），自己连自己是一个小圈
-    const directed = render(fence("graph", "[[1,2],[2,1],[2,2],[2,3]]\ndirected"));
+    const directed = render(
+      fence("graph", "[[1,2],[2,1],[2,2],[2,3]]\ndirected")
+    );
     const edges = Array.from(
       directed.querySelectorAll<SVGPathElement>("path.md-dg-edge")
     ).map((p) => p.getAttribute("d") ?? "");
@@ -389,9 +399,9 @@ describe("画图：渲染", () => {
     expect(edges.filter((d) => d.includes("Q"))).toHaveLength(2);
     expect(edges.filter((d) => d.includes("C"))).toHaveLength(1);
     expect(directed.querySelectorAll("path.md-dg-arrow")).toHaveLength(4);
-    expect(
-      directed.querySelector("svg")?.getAttribute("aria-label")
-    ).toBe("有向图");
+    expect(directed.querySelector("svg")?.getAttribute("aria-label")).toBe(
+      "有向图"
+    );
   });
 
   it("画不出来：照旧显示代码，下面说原因", () => {

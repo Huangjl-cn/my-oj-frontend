@@ -764,9 +764,9 @@ const arrowAt = (tip: Point, direction: Point) => {
   const n = { x: -d.y, y: d.x };
   const a = add(base, n, ARROW_HALF);
   const b = add(base, n, -ARROW_HALF);
-  return `M${round(tip.x)} ${round(tip.y)}L${round(a.x)} ${round(
-    a.y
-  )}L${round(b.x)} ${round(b.y)}z`;
+  return `M${round(tip.x)} ${round(tip.y)}L${round(a.x)} ${round(a.y)}L${round(
+    b.x
+  )} ${round(b.y)}z`;
 };
 
 const drawGraph = (spec: GraphSpec): DiagramSvg => {
@@ -810,18 +810,19 @@ const drawGraph = (spec: GraphSpec): DiagramSvg => {
       const e = add(from, { x: 0.5, y: -0.87 }, r);
       const c1 = add(s, { x: -16, y: -30 });
       const c2 = add(e, { x: 16, y: -30 });
-      const end = spec.directed
-        ? add(e, unit(minus(c2, e)), ARROW_LENGTH)
-        : e;
+      const end = spec.directed ? add(e, unit(minus(c2, e)), ARROW_LENGTH) : e;
       paths.push({
-        d: `M${round(s.x)} ${round(s.y)}C${round(c1.x)} ${round(
-          c1.y
-        )} ${round(c2.x)} ${round(c2.y)} ${round(end.x)} ${round(end.y)}`,
+        d: `M${round(s.x)} ${round(s.y)}C${round(c1.x)} ${round(c1.y)} ${round(
+          c2.x
+        )} ${round(c2.y)} ${round(end.x)} ${round(end.y)}`,
         arrow: spec.directed ? arrowAt(e, minus(e, c2)) : null,
       });
       extent.push({ x: from.x - 24, y: from.y - r - 30 });
       if (edge.weight !== null) {
-        weights.push({ at: { x: from.x, y: from.y - r - 30 }, label: edge.weight });
+        weights.push({
+          at: { x: from.x, y: from.y - r - 30 },
+          label: edge.weight,
+        });
       }
       return;
     }
@@ -877,33 +878,29 @@ const drawGraph = (spec: GraphSpec): DiagramSvg => {
   const dx = PAD + 1 - minX;
   const dy = PAD + 1 - minY;
   const children: HastNode[] = [
-    el(
-      "g",
-      { transform: `translate(${round(dx)} ${round(dy)})` },
-      [
-        ...paths.flatMap((path) => [
-          el("path", { d: path.d, className: "md-dg-edge" }),
-          ...(path.arrow
-            ? [el("path", { d: path.arrow, className: "md-dg-arrow" })]
-            : []),
-        ]),
-        ...weights.flatMap(({ at, label: value }) => [
-          el("rect", {
-            x: round(at.x - weightWidth(value) / 2),
-            y: round(at.y - WEIGHT_HEIGHT / 2),
-            width: weightWidth(value),
-            height: WEIGHT_HEIGHT,
-            rx: 4,
-            className: "md-dg-weight-bg",
-          }),
-          label(at.x, at.y, value, "md-dg-text md-dg-weight"),
-        ]),
-        ...centers.flatMap((c, i) => [
-          nodeShape(c.x, c.y, widths[i], "md-dg-node"),
-          label(c.x, c.y, spec.nodes[i]),
-        ]),
-      ]
-    ),
+    el("g", { transform: `translate(${round(dx)} ${round(dy)})` }, [
+      ...paths.flatMap((path) => [
+        el("path", { d: path.d, className: "md-dg-edge" }),
+        ...(path.arrow
+          ? [el("path", { d: path.arrow, className: "md-dg-arrow" })]
+          : []),
+      ]),
+      ...weights.flatMap(({ at, label: value }) => [
+        el("rect", {
+          x: round(at.x - weightWidth(value) / 2),
+          y: round(at.y - WEIGHT_HEIGHT / 2),
+          width: weightWidth(value),
+          height: WEIGHT_HEIGHT,
+          rx: 4,
+          className: "md-dg-weight-bg",
+        }),
+        label(at.x, at.y, value, "md-dg-text md-dg-weight"),
+      ]),
+      ...centers.flatMap((c, i) => [
+        nodeShape(c.x, c.y, widths[i], "md-dg-node"),
+        label(c.x, c.y, spec.nodes[i]),
+      ]),
+    ]),
   ];
   return svgOf(
     Math.ceil(maxX - minX + (PAD + 1) * 2),
