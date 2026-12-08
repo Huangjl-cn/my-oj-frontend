@@ -22,6 +22,8 @@ import {
 } from "vue";
 
 import codeTabs from "@/components/editor/codeTabs";
+import markdownFigures from "@/components/editor/markdownFigures";
+import "@/components/editor/markdownFigures.css";
 import markdownImages from "@/components/editor/markdownImages";
 import "@/components/editor/markdownImages.css";
 import { copyText } from "@/utils/copyText";
@@ -34,8 +36,17 @@ const props = withDefaults(defineProps<Props>(), {
   value: () => "",
 });
 
+// markdownFigures：图片调大小、画图（tree / list / grid）、相邻的图合成图组、点开看大图，
+// 要在 highlight、codeTabs 之前（画图的代码块先换成图，不被当成代码合并）；
 // codeTabs：相邻的不同语言代码块合成一个带标签页的代码框；markdownImages：图片滚到附近才加载
-const plugins = [gfm(), highlight(), math(), codeTabs(), markdownImages()];
+const plugins = [
+  gfm(),
+  markdownFigures(),
+  highlight(),
+  math(),
+  codeTabs(),
+  markdownImages(),
+];
 
 const viewerRoot = ref<HTMLElement | null>(null);
 const copyTimers = new WeakMap<

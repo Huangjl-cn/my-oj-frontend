@@ -23,6 +23,8 @@ import { computed, withDefaults, defineProps } from "vue";
 
 import codeTabs from "@/components/editor/codeTabs";
 import imageUpload from "@/components/editor/imageUpload";
+import markdownFigures from "@/components/editor/markdownFigures";
+import "@/components/editor/markdownFigures.css";
 import markdownImages from "@/components/editor/markdownImages";
 import "@/components/editor/markdownImages.css";
 import { ImagePurpose, uploadImage } from "@/services/image";
@@ -42,10 +44,12 @@ const props = withDefaults(defineProps<Props>(), {
   imageUsage: undefined,
 });
 
-// 编辑器和 gfm 插件的按钮、提示都用中文；预览和 MdViewer 一样合并代码标签页、处理图片
+// 编辑器和 gfm 插件的按钮、提示都用中文；预览和 MdViewer 一样画图、合图组、合并代码标签页、处理图片。
+// markdownFigures 还在工具栏加「画图」，在预览里拖图片改大小
 const plugins = computed(() => {
   const list = [
     gfm({ locale: gfmZhHans }),
+    markdownFigures(),
     highlight(),
     math({ locale: mathZhHans }),
     codeTabs(),

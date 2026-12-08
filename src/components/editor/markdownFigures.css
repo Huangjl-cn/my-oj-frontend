@@ -1,0 +1,339 @@
+/*
+ * Markdown 里的画图、图组、大图、拖动改大小（markdownFigures 等）。MdViewer 和编辑器的预览都 import；
+ * 大图挂在 body 上，画的图会被复制进去，所以画图的类名不限定在 .markdown-body 里
+ */
+
+/* ===== 画的图（```tree / ```list / ```grid）：颜色全用 token，跟着深浅色走 ===== */
+
+.md-diagram {
+  margin: 12px 0;
+  /* 比栏宽时先缩小到四分之三（svg 上的 min-width），再宽就在这里左右滑动 */
+  overflow-x: auto;
+}
+
+.md-diagram > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.md-diagram figcaption {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.md-dg-edge {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.md-dg-arrow {
+  fill: var(--muted);
+}
+
+.md-dg-node {
+  fill: var(--panel);
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+
+.md-dg-cell {
+  fill: var(--panel);
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.md-dg-cell.is-marked {
+  fill: var(--fill-strong);
+}
+
+.md-dg-text {
+  fill: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 500;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.md-dg-text.is-marked {
+  font-weight: 700;
+}
+
+.md-diagram-failed {
+  margin: 12px 0;
+}
+
+.md-diagram-failed > .md-diagram-error {
+  margin: 6px 0 0;
+  color: var(--danger);
+  font-size: 12.5px;
+}
+
+/* 点开看大图 */
+.markdown-body img,
+.md-diagram > svg,
+.md-gallery-item > svg {
+  cursor: zoom-in;
+}
+
+.markdown-body a img {
+  cursor: pointer;
+}
+
+/* 编辑器预览里不点开大图（点图是为了拖大小） */
+.bytemd-preview .markdown-body img,
+.bytemd-preview .md-diagram > svg,
+.bytemd-preview .md-gallery-item > svg {
+  cursor: default;
+}
+
+/* ===== 图组：一个框里左右切换；框的大小由 markdownGallery 按组里最大的那张定 ===== */
+
+.md-gallery {
+  display: block;
+  margin: 12px 0;
+  outline: none;
+}
+
+.md-gallery-stage {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  height: 240px;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--fill);
+  /* 手机上左右滑切换，上下滑照常滚动页面 */
+  touch-action: pan-y;
+}
+
+.md-gallery:focus-visible .md-gallery-stage {
+  box-shadow: var(--focus-ring);
+}
+
+.md-gallery-item {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  visibility: hidden;
+}
+
+.md-gallery-item.is-active {
+  visibility: visible;
+}
+
+.md-gallery-item > img,
+.md-gallery-item > svg {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.md-gallery-nav {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: var(--shadow-float);
+  transform: translateY(-50%);
+  cursor: pointer;
+  transition: opacity var(--motion-fast) ease,
+    border-color var(--motion-fast) ease;
+}
+
+.md-gallery-nav.is-prev {
+  left: 8px;
+}
+
+.md-gallery-nav.is-next {
+  right: 8px;
+}
+
+.md-gallery-nav:hover:not(:disabled) {
+  border-color: var(--line-strong);
+}
+
+.md-gallery-nav:disabled {
+  opacity: 0.35;
+  cursor: default;
+  box-shadow: none;
+}
+
+.md-gallery-nav svg,
+.md-lightbox svg:not(.md-dg-svg) {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.md-gallery-foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: 100%;
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.md-gallery-caption {
+  min-width: 0;
+  color: var(--muted);
+}
+
+.md-gallery-count {
+  flex: none;
+  margin-left: auto;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ===== 大图：盖住整个窗口 ===== */
+
+.md-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 4000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.84);
+  cursor: zoom-out;
+  animation: md-lightbox-in var(--motion-fast) ease-out;
+}
+
+.md-lightbox-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.md-lightbox-media {
+  display: block;
+  border-radius: var(--radius-sm);
+}
+
+/* 示意图多是透明底黑线，垫白底；画的图垫一块正文的底色，线条和深浅色一致 */
+img.md-lightbox-media {
+  background: #fff;
+}
+
+svg.md-lightbox-media {
+  padding: 16px;
+  background: var(--panel);
+}
+
+.md-lightbox-close,
+.md-lightbox-nav {
+  position: absolute;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  cursor: pointer;
+  transition: background-color var(--motion-fast) ease,
+    opacity var(--motion-fast) ease;
+}
+
+.md-lightbox-close:hover,
+.md-lightbox-nav:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.md-lightbox-close {
+  top: 16px;
+  right: 16px;
+}
+
+.md-lightbox-nav {
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.md-lightbox-nav.is-prev {
+  left: 16px;
+}
+
+.md-lightbox-nav.is-next {
+  right: 16px;
+}
+
+.md-lightbox-nav:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.md-lightbox-foot {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  display: flex;
+  gap: 14px;
+  max-width: 80vw;
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 13px;
+  transform: translateX(-50%);
+}
+
+.md-lightbox-count {
+  color: rgba(255, 255, 255, 0.6);
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes md-lightbox-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .md-lightbox {
+    animation: none;
+  }
+}
+
+/* ===== 编辑器预览：拖图片右下角改大小 ===== */
+
+.bytemd-preview {
+  position: relative;
+}
+
+.md-resize-handle {
+  position: absolute;
+  z-index: 2;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  background: var(--panel);
+  box-shadow: var(--shadow-float);
+  cursor: nwse-resize;
+  touch-action: none;
+}
+
+.md-resize-handle[hidden] {
+  display: none;
+}

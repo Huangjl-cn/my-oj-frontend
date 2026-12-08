@@ -1,11 +1,14 @@
 import type { BytemdPlugin } from "bytemd";
 
+import { insertBlock } from "@/components/editor/markdownFigures";
 import { altFromFileName } from "@/services/image";
 
 /**
  * 编辑器里传图片：粘贴、拖进来、点工具栏的图片按钮都行。
  * 先在光标处插一个「上传中」的占位，传完换成 ![说明](站内地址)；失败就去掉占位并提示，正在写的内容不受影响。
- * 不用 ByteMD 自带的 uploadImages：它没有占位，传完才把图片加在当前段落后面
+ * 不用 ByteMD 自带的 uploadImages：它没有占位，传完才把图片加在当前段落后面。
+ * - 「图组」按钮：选的几张图紧挨着放（不空行），显示成一个左右切换的框（markdownFigures）；
+ * - 粘贴截图：屏幕缩放 150% 时截图的像素是显示大小的 1.5 倍，按缩放比例写上宽度（`|宽`），截图多大就显示多大
  */
 
 /** 只用到 CodeMirror 的这几样 */
@@ -39,6 +42,9 @@ export interface ImageUploadOptions {
 const IMAGE_ICON =
   '<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" fill="none" viewBox="0 0 48 48"><rect width="36" height="32" x="6" y="8" stroke="currentColor" stroke-linejoin="round" stroke-width="4" rx="3"/><circle cx="17" cy="19" r="3" stroke="currentColor" stroke-width="4"/><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="4" d="m6 34 10-8 8 6 8-10 10 10"/></svg>';
 
+const GROUP_ICON =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><rect x="7" y="3" width="14" height="12" rx="2"/><path d="M17 19H5a2 2 0 0 1-2-2V7"/><path d="m7 12 4-3 3 2 3-3 4 4"/></svg>';
+
 let placeholderCount = 0;
 
 /** 文件里的图片（粘贴的内容里可能同时有文字和图片，只取图片） */
@@ -51,34 +57,55 @@ export const placeholderFor = (): string => {
   return `![上传中…](uploading-${Date.now()}-${placeholderCount})`;
 };
 
+export interface InsertOptions {
+  /** 几张图紧挨着放（合成图组）；默认每张之间空一行，各自单独显示 */
+  group?: boolean;
+  /** 屏幕缩放比例（粘贴截图时传 devicePixelRatio）：大于 1 时按它写上显示宽度 */
+  scale?: number;
+}
+
+/** 截图的显示宽度：像素宽 ÷ 屏幕缩放；读不出来、不用缩放时返回 null */
+export const displayWidth = async (
+  file: File,
+  scale: number | undefined
+): Promise<number | null> => {
+  if (!scale || scale <= 1 || typeof createImageBitmap !== "function") {
+    return null;
+  }
+  try {
+    const bitmap = await createImageBitmap(file);
+    const width = Math.round(bitmap.width / scale);
+    bitmap.close();
+    return width > 0 ? width : null;
+  } catch {
+    return null;
+  }
+};
+
 /**
- * 在光标处插入占位（单独成行），逐张上传，传完替换。用户在上传期间接着写也没关系：
+ * 在光标处插入占位（单独成段），逐张上传，传完替换。用户在上传期间接着写也没关系：
  * 按占位文字找位置；占位被删掉了就不再插入
  */
 export const insertUploads = async (
   editor: CodeMirrorLike,
   files: File[],
-  options: ImageUploadOptions
+  options: ImageUploadOptions,
+  insert: InsertOptions = {}
 ): Promise<void> => {
   if (!files.length) return;
   const placeholders = files.map(() => placeholderFor());
-  // 图片单独成段：光标前有字就换行再空一行；光标在空行上、上一行有字就再空一行
-  const cursor = editor.getCursor();
-  const line = editor.getLine(cursor.line) ?? "";
-  const before = line.slice(0, cursor.ch);
-  const after = line.slice(cursor.ch);
-  const previous = cursor.line > 0 ? editor.getLine(cursor.line - 1) ?? "" : "";
-  const prefix = before.trim() ? "\n\n" : previous.trim() ? "\n" : "";
-  const suffix = after.trim() ? "\n\n" : "\n";
-  editor.replaceSelection(prefix + placeholders.join("\n\n") + suffix);
-  editor.focus();
+  insertBlock(editor, placeholders.join(insert.group ? "\n" : "\n\n"));
 
   for (let i = 0; i < files.length; i += 1) {
     const placeholder = placeholders[i];
     let replacement = "";
     try {
-      const url = await options.upload(files[i]);
-      replacement = `![${altFromFileName(files[i].name)}](${url})`;
+      const [url, width] = await Promise.all([
+        options.upload(files[i]),
+        displayWidth(files[i], insert.scale),
+      ]);
+      const size = width ? `|${width}` : "";
+      replacement = `![${altFromFileName(files[i].name)}${size}](${url})`;
     } catch (error) {
       options.onError(error instanceof Error ? error.message : "上传失败");
     }
@@ -115,7 +142,7 @@ const selectImageFiles = (): Promise<File[]> =>
     input.click();
   });
 
-/** ByteMD 插件：工具栏多一个「图片」按钮，编辑区接住粘贴和拖进来的图片 */
+/** ByteMD 插件：工具栏多「图片」「图组」两个按钮，编辑区接住粘贴和拖进来的图片 */
 export default function imageUpload(options: ImageUploadOptions): BytemdPlugin {
   return {
     actions: [
@@ -134,6 +161,22 @@ export default function imageUpload(options: ImageUploadOptions): BytemdPlugin {
           },
         },
       },
+      {
+        title: "图组：选几张图，放在一个框里左右切换",
+        icon: GROUP_ICON,
+        handler: {
+          type: "action",
+          async click(ctx) {
+            const files = await selectImageFiles();
+            await insertUploads(
+              ctx.editor as unknown as CodeMirrorLike,
+              files,
+              options,
+              { group: true }
+            );
+          },
+        },
+      },
     ],
     editorEffect(ctx) {
       const editor = ctx.editor as unknown as CodeMirrorLike;
@@ -141,7 +184,10 @@ export default function imageUpload(options: ImageUploadOptions): BytemdPlugin {
         const files = pickImageFiles(event.clipboardData?.files);
         if (!files.length) return;
         event.preventDefault();
-        void insertUploads(editor, files, options);
+        // 粘贴的多是截图：按屏幕缩放写上显示宽度
+        void insertUploads(editor, files, options, {
+          scale: window.devicePixelRatio,
+        });
       };
       const onDrop = (_: unknown, event: DragEvent) => {
         const files = pickImageFiles(event.dataTransfer?.files);

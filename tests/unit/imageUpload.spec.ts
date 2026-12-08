@@ -143,3 +143,47 @@ describe("markdown images", () => {
     });
   });
 });
+
+describe("图组和截图的宽度", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("「图组」：几张图紧挨着放（不空行），合成一个框", async () => {
+    const editor = fakeEditor("");
+    const urls = ["/img/check/note/a.webp", "/img/check/note/b.webp"];
+    await insertUploads(
+      editor,
+      [png("一.png"), png("二.png")],
+      { upload: vi.fn(async () => urls.shift() as string), onError: vi.fn() },
+      { group: true }
+    );
+    expect(editor.text).toBe(
+      "![一](/img/check/note/a.webp)\n![二](/img/check/note/b.webp)\n"
+    );
+  });
+
+  it("粘贴截图：按屏幕缩放写上显示宽度；不缩放、读不出尺寸时不写", async () => {
+    const close = vi.fn();
+    vi.stubGlobal(
+      "createImageBitmap",
+      vi.fn(async () => ({ width: 1500, height: 900, close }))
+    );
+    const editor = fakeEditor("");
+    await insertUploads(
+      editor,
+      [png("截图.png")],
+      { upload: async () => "/img/check/note/a.webp", onError: vi.fn() },
+      { scale: 1.5 }
+    );
+    expect(editor.text).toBe("![截图|1000](/img/check/note/a.webp)\n");
+    expect(close).toHaveBeenCalled();
+
+    const plain = fakeEditor("");
+    await insertUploads(
+      plain,
+      [png("截图.png")],
+      { upload: async () => "/img/check/note/b.webp", onError: vi.fn() },
+      { scale: 1 }
+    );
+    expect(plain.text).toBe("![截图](/img/check/note/b.webp)\n");
+  });
+});
