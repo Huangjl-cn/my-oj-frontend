@@ -490,7 +490,9 @@ describe("图组：紧挨着（不空行）的图合成一个框", () => {
       "1. 外层\n   - 里层 `a`\n2. 第二项\n\n![a](/img/a.png)\n![b](/img/b.png)"
     );
     expect(body.querySelectorAll("li")).toHaveLength(3);
-    expect(body.querySelectorAll(".md-gallery .md-gallery-item")).toHaveLength(2);
+    expect(body.querySelectorAll(".md-gallery .md-gallery-item")).toHaveLength(
+      2
+    );
   });
 
   it("相邻几行的图片合成一组，第一张显示，说明和计数在下面", () => {
