@@ -30,10 +30,13 @@ import { copyText } from "@/utils/copyText";
 
 interface Props {
   value: string;
+  /** 点图片、画的图打开大图；卡片里的摘要（点了打开整篇）传 false */
+  zoom?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
   value: () => "",
+  zoom: true,
 });
 
 // markdownFigures：图片调大小、画图（tree / list / grid）、相邻的图合成图组、点开看大图，
@@ -41,7 +44,7 @@ const props = withDefaults(defineProps<Props>(), {
 // codeTabs：相邻的不同语言代码块合成一个带标签页的代码框；markdownImages：图片滚到附近才加载
 const plugins = [
   gfm(),
-  markdownFigures(),
+  markdownFigures({ zoom: props.zoom }),
   highlight(),
   math(),
   codeTabs(),

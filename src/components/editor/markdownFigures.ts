@@ -382,7 +382,15 @@ export const insertBlock = (editor: BlockEditor, block: string) => {
 
 // endregion
 
-export default function markdownFigures(): BytemdPlugin {
+export interface FiguresOptions {
+  /** 点图片、画的图打开大图；卡片里的摘要点了是打开整篇，关掉 */
+  zoom?: boolean;
+}
+
+export default function markdownFigures(
+  options: FiguresOptions = {}
+): BytemdPlugin {
+  const zoom = options.zoom ?? true;
   return {
     remark: (processor) =>
       processor.use(
@@ -394,8 +402,9 @@ export default function markdownFigures(): BytemdPlugin {
       const stopGalleries = setupGalleries(markdownBody);
       // 编辑器的预览里点图是为了拖大小，不点开大图
       const editing = Boolean(markdownBody.closest(".bytemd-preview"));
+      markdownBody.classList.toggle("no-zoom", editing || !zoom);
       const onClick = (event: MouseEvent) => {
-        if (!editing) openLightboxFrom(event, markdownBody);
+        if (!editing && zoom) openLightboxFrom(event, markdownBody);
       };
       markdownBody.addEventListener("click", onClick);
       return () => {

@@ -85,11 +85,11 @@
   cursor: pointer;
 }
 
-/* 编辑器预览里不点开大图（点图是为了拖大小） */
-.bytemd-preview .markdown-body img,
-.bytemd-preview .md-diagram > svg,
-.bytemd-preview .md-gallery-item > svg {
-  cursor: default;
+/* 编辑器预览（点图是为了拖大小）、卡片里的摘要不点开大图 */
+.markdown-body.no-zoom img,
+.markdown-body.no-zoom .md-diagram > svg,
+.markdown-body.no-zoom .md-gallery-item > svg {
+  cursor: inherit;
 }
 
 /* ===== 图组：一个框里左右切换；框的大小由 markdownGallery 按组里最大的那张定 ===== */

@@ -448,6 +448,27 @@ describe("点开看大图", () => {
   });
 });
 
+describe("卡片里的摘要", () => {
+  it("zoom: false 时点图不打开大图（点卡片是打开整篇）", () => {
+    const plugin = markdownFigures({ zoom: false });
+    const body = document.createElement("div");
+    body.innerHTML = getProcessor({ plugins: [plugin] })
+      .processSync(fence("tree", "[1]"))
+      .toString();
+    document.body.appendChild(body);
+    const off = plugin.viewerEffect?.({ markdownBody: body, file: {} as never });
+    cleanups.push(() => {
+      if (typeof off === "function") off();
+      body.remove();
+    });
+    body
+      .querySelector("svg")
+      ?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(isLightboxOpen()).toBe(false);
+    expect(body.classList.contains("no-zoom")).toBe(true);
+  });
+});
+
 describe("拖动改大小：写回源码", () => {
   const editorWith = (initial: string) => {
     let text = initial;
