@@ -69,6 +69,11 @@ describe("notes", () => {
     expect(
       noteSnippet("# 思路\n> 先**排序**，再用 `双指针`。\n```js\nlet a\n```")
     ).toBe("思路 先排序，再用 双指针。 [代码]");
+    expect(
+      noteSnippet(
+        "![宽图|240](/img/a.png) ![方图 | 300x200](/img/b.png) ![a|b](/img/c.png) ![图|](/img/d.png)"
+      )
+    ).toBe("宽图 方图 a|b 图|");
     expect(noteSnippet("一二三四五", 3)).toBe("一二三…");
     expect(noteSnippet("😀😀😀", 2)).toBe("😀😀…");
   });

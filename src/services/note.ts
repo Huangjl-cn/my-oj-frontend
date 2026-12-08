@@ -275,7 +275,11 @@ export const distributeColumns = <T>(items: T[], columns: number): T[][] => {
 export const noteSnippet = (markdown: string, maxLength = 90) => {
   const text = markdown
     .replace(/```[\s\S]*?(```|$)/g, " [代码] ")
-    .replace(/!\[([^\]]*)]\([^)]*\)/g, "$1")
+    // 图片只留说明，说明后面的大小（|300、|300x200）不要
+    .replace(
+      /!\[([^\]]*?)(?:\s*\|\s*\d+(?:\s*[xX×]\s*\d+)?)?\s*]\([^)]*\)/g,
+      "$1"
+    )
     .replace(/\[([^\]]*)]\([^)]*\)/g, "$1")
     .replace(/^\s*([-*_]\s*){3,}$/gm, " ")
     .replace(

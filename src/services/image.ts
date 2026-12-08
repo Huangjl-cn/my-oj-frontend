@@ -107,7 +107,8 @@ export const renameForType = (name: string, type: string): string => {
 export const altFromFileName = (name: string): string => {
   const base = name.replace(/\.[^./\\]*$/, "").trim();
   if (!base || /^image$/i.test(base)) return "图片";
-  return base.replace(/[[\]\\]/g, "");
+  // [ ] \ 会弄坏图片的写法，| 后面跟数字会被当成宽度（|300）
+  return base.replace(/[[\]\\|]/g, "");
 };
 
 const canvasToBlob = (

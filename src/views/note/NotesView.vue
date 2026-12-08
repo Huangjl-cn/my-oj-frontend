@@ -66,6 +66,7 @@
           <MdViewer
             v-if="cardExcerpt(item)"
             class="excerpt"
+            :zoom="false"
             :value="cardExcerpt(item)"
           />
           <p v-else class="blank">空白笔记</p>

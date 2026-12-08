@@ -40,16 +40,6 @@
           autocomplete="new-password"
         />
       </label>
-      <label class="auth-field">
-        <span>确认新密码</span>
-        <UiInput
-          v-model="form.checkPassword"
-          icon="lock"
-          type="password"
-          placeholder="再输入一次"
-          autocomplete="new-password"
-        />
-      </label>
       <button
         class="btn primary auth-submit"
         type="submit"
@@ -93,7 +83,6 @@ const form = reactive({
   account: typeof route.query.account === "string" ? route.query.account : "",
   code: "",
   newPassword: "",
-  checkPassword: "",
 });
 
 const sentTo = ref("");
@@ -134,7 +123,7 @@ const handleSubmit = async () => {
     message.warning("请填邮箱里的 6 位验证码");
     return;
   }
-  const problem = checkNewPassword(form.newPassword, form.checkPassword);
+  const problem = checkNewPassword(form.newPassword);
   if (problem) {
     message.warning(problem);
     return;

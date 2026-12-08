@@ -1,0 +1,522 @@
+import { getProcessor } from "bytemd";
+
+import codeTabs from "@/components/editor/codeTabs";
+import {
+  layoutTree,
+  parseGrid,
+  parseList,
+  parseTree,
+} from "@/components/editor/markdownDiagrams";
+import markdownFigures from "@/components/editor/markdownFigures";
+import {
+  galleryBox,
+  setupGalleries,
+  showGalleryItem,
+} from "@/components/editor/markdownGallery";
+import markdownImages, {
+  parseImageAlt,
+  resizeImageSource,
+} from "@/components/editor/markdownImages";
+import {
+  closeLightbox,
+  fitSize,
+  isLightboxOpen,
+  openLightbox,
+} from "@/components/editor/markdownLightbox";
+import { writeImageWidth } from "@/components/editor/markdownResize";
+
+const cleanups: (() => void)[] = [];
+
+afterEach(() => {
+  closeLightbox();
+  cleanups.splice(0).forEach((cleanup) => cleanup());
+});
+
+/** 和 MdViewer 一样的顺序走 ByteMD 真实的处理流程（含净化 HTML），再放进页面 */
+const render = (markdown: string, withEffects = false) => {
+  const plugins = [markdownFigures(), codeTabs(), markdownImages()];
+  const body = document.createElement("div");
+  body.className = "markdown-body";
+  body.innerHTML = getProcessor({ plugins }).processSync(markdown).toString();
+  document.body.appendChild(body);
+  const offs = withEffects
+    ? plugins.map((plugin) =>
+        plugin.viewerEffect?.({ markdownBody: body, file: {} as never })
+      )
+    : [];
+  cleanups.push(() => {
+    offs.forEach((off) => typeof off === "function" && off());
+    body.remove();
+  });
+  return body;
+};
+
+const fence = (language: string, code: string) =>
+  `\`\`\`${language}\n${code}\n\`\`\``;
+
+describe("图片大小（Obsidian 的写法）", () => {
+  it("说明后面的 |宽、|宽x高", () => {
+    expect(parseImageAlt("树|300")).toEqual({
+      alt: "树",
+      width: 300,
+      height: null,
+    });
+    expect(parseImageAlt("树 | 300x200")).toEqual({
+      alt: "树",
+      width: 300,
+      height: 200,
+    });
+    expect(parseImageAlt("|240")).toEqual({
+      alt: "",
+      width: 240,
+      height: null,
+    });
+    expect(parseImageAlt("a|b")).toEqual({
+      alt: "a|b",
+      width: null,
+      height: null,
+    });
+    // 太小、太大的不认，当说明
+    expect(parseImageAlt("x|5").width).toBeNull();
+    expect(parseImageAlt("x|99999").width).toBeNull();
+  });
+
+  it("改源码里的一张图：只动说明里的宽度，地址和标题不动", () => {
+    const source = '前面\n![树|300](/img/a.png "标题")\n后面';
+    const start = source.indexOf("!");
+    const end = source.indexOf("\n后面");
+    expect(resizeImageSource(source, start, end, 180.4)).toBe(
+      '![树|180](/img/a.png "标题")'
+    );
+    expect(resizeImageSource(source, start, end, null)).toBe(
+      '![树](/img/a.png "标题")'
+    );
+    // 位置已经对不上（预览还没跟上编辑）就不改
+    expect(resizeImageSource(source, 0, 5, 100)).toBeNull();
+  });
+
+  it("渲染：宽度写到 img 上，说明里不显示 |300，记下在源码里的位置", () => {
+    const body = render("看图：\n\n![树|300](/img/a.png)");
+    const img = body.querySelector("img") as HTMLImageElement;
+    expect(img.getAttribute("alt")).toBe("树");
+    expect(img.getAttribute("width")).toBe("300");
+    expect(img.dataset.srcStart).toBe(String("看图：\n\n".length));
+    expect(img.dataset.srcEnd).toBe(
+      String("看图：\n\n![树|300](/img/a.png)".length)
+    );
+    expect(img.getAttribute("loading")).toBe("lazy");
+  });
+
+  it("宽高都写了：按写的比例占位，不变形", () => {
+    const img = render("![a|300x150](/img/a.png)").querySelector(
+      "img"
+    ) as HTMLImageElement;
+    expect(img.getAttribute("height")).toBe("150");
+    expect(img.getAttribute("style")).toContain("aspect-ratio: 300 / 150");
+  });
+});
+
+describe("画图：读写法", () => {
+  it("tree：力扣的层序数组，也认 root = 和 Python 的 None", () => {
+    expect(parseTree("[3,9,20,null,null,15,7]")).toEqual({
+      spec: { kind: "tree", values: ["3", "9", "20", null, null, "15", "7"] },
+    });
+    expect(parseTree("root = [1,None,2]")).toEqual({
+      spec: { kind: "tree", values: ["1", null, "2"] },
+    });
+    expect(parseTree("[]")).toEqual({ error: "树是空的" });
+    expect(parseTree("1,2,3")).toHaveProperty("error");
+    expect(parseTree("[[1],[2]]")).toHaveProperty("error");
+  });
+
+  it("list：pos 可以另起一行，也可以和数组写在一行", () => {
+    expect(parseList("[3,2,0,-4]\npos = 1")).toEqual({
+      spec: { kind: "list", values: ["3", "2", "0", "-4"], cycleAt: 1 },
+    });
+    expect(parseList("head = [3,2,0,-4], pos = 1")).toEqual({
+      spec: { kind: "list", values: ["3", "2", "0", "-4"], cycleAt: 1 },
+    });
+    expect(parseList("[1,2]\npos = -1")).toEqual({
+      spec: { kind: "list", values: ["1", "2"], cycleAt: null },
+    });
+    expect(parseList("[1,2]\npos = 2")).toEqual({ error: "pos 最大是 1" });
+    expect(parseList("[1,2]\npos = x")).toEqual({ error: "pos 要写一个整数" });
+    expect(parseList("[1,null]")).toHaveProperty("error");
+  });
+
+  it("grid：二维数组或一行一行写，mark 是高亮的格子", () => {
+    const json = parseGrid(
+      '[["1","1","0"],["0","1","0"]]\nmark = [[0,0],[1,1]]'
+    );
+    expect(json).toEqual({
+      spec: {
+        kind: "grid",
+        rows: [
+          ["1", "1", "0"],
+          ["0", "1", "0"],
+        ],
+        marks: new Set(["0,0", "1,1"]),
+      },
+    });
+    const plain = parseGrid("1 1 0\n0 1 0");
+    expect(
+      "spec" in plain && plain.spec.kind === "grid" && plain.spec.rows
+    ).toEqual([
+      ["1", "1", "0"],
+      ["0", "1", "0"],
+    ]);
+    expect(parseGrid("[[1]]\nmark = [1,2]")).toEqual({
+      error: "mark 要写成 [[行,列], ...]",
+    });
+  });
+
+  it("太长的值显示时截短", () => {
+    const parsed = parseTree('["abcdefghijklmnop"]');
+    expect(
+      "spec" in parsed && parsed.spec.kind === "tree" && parsed.spec.values[0]
+    ).toBe("abcdefghijk…");
+  });
+});
+
+describe("画图：二叉树排位置", () => {
+  it("父节点在两个孩子正中，同一层的节点不重叠", () => {
+    const { nodes } = layoutTree(["1", "2", "3", "4", "5", "6", "7", "8"]);
+    const byLabel = Object.fromEntries(nodes.map((node) => [node.label, node]));
+    expect(byLabel["1"].x).toBeCloseTo((byLabel["2"].x + byLabel["3"].x) / 2);
+    expect(byLabel["2"].y).toBe(byLabel["3"].y);
+    const levels = new Map<number, typeof nodes>();
+    nodes.forEach((node) =>
+      levels.set(node.y, [...(levels.get(node.y) ?? []), node])
+    );
+    levels.forEach((level) => {
+      const sorted = [...level].sort((a, b) => a.x - b.x);
+      for (let i = 1; i < sorted.length; i += 1) {
+        const gap =
+          sorted[i].x -
+          sorted[i].width / 2 -
+          (sorted[i - 1].x + sorted[i - 1].width / 2);
+        expect(gap).toBeGreaterThanOrEqual(10);
+      }
+    });
+    // 所有节点都在画布里
+    const { width } = layoutTree(["1", "2", "3", "4", "5", "6", "7", "8"]);
+    nodes.forEach((node) => {
+      expect(node.x - node.width / 2).toBeGreaterThanOrEqual(0);
+      expect(node.x + node.width / 2).toBeLessThanOrEqual(width);
+    });
+  });
+
+  it("只有一个孩子：偏向那一边；中间的空位跳过", () => {
+    const { nodes } = layoutTree(["1", null, "2", "3"]);
+    // 节点按先根的顺序给：1，1 的右孩子 2，2 的左孩子 3
+    const [root, right, leftOfRight] = nodes;
+    expect(nodes.map((node) => node.label)).toEqual(["1", "2", "3"]);
+    expect(right.x).toBeGreaterThan(root.x);
+    expect(leftOfRight.x).toBeLessThan(right.x);
+    expect(leftOfRight.parent).toBe(1);
+  });
+});
+
+describe("画图：渲染", () => {
+  it("```tree 画成 SVG：一个节点一个圆、一条边一根线，说明写在代码块语言后面", () => {
+    const body = render(fence("tree 示例 1", "[3,9,20,null,null,15,7]"));
+    const figure = body.querySelector("figure.md-diagram") as HTMLElement;
+    expect(figure.dataset.kind).toBe("tree");
+    expect(figure.querySelectorAll("circle")).toHaveLength(5);
+    expect(figure.querySelectorAll("line.md-dg-edge")).toHaveLength(4);
+    expect(figure.querySelector("figcaption")?.textContent).toBe("示例 1");
+    expect(body.querySelector("pre")).toBeNull();
+  });
+
+  it("链表画箭头，成环时多一条绕回去的线；网格高亮标出来的格子", () => {
+    const list = render(fence("list", "[3,2,0,-4]\npos = 1"));
+    expect(list.querySelectorAll("rect.md-dg-node")).toHaveLength(4);
+    expect(list.querySelectorAll("path.md-dg-arrow")).toHaveLength(4);
+    const grid = render(fence("grid", "1 0\n0 1\nmark = [[0,0]]"));
+    expect(grid.querySelectorAll("rect.md-dg-cell")).toHaveLength(4);
+    expect(grid.querySelectorAll("rect.is-marked")).toHaveLength(1);
+  });
+
+  it("画不出来：照旧显示代码，下面说原因", () => {
+    const body = render(fence("tree", "[]"));
+    expect(body.querySelector("pre code")?.textContent).toContain("[]");
+    expect(body.querySelector(".md-diagram-error")?.textContent).toBe(
+      "画不出来：树是空的"
+    );
+  });
+
+  it("相邻的两个画图代码块合成图组，不被当成代码标签页", () => {
+    const body = render(`${fence("tree", "[1,2]")}\n${fence("list", "[1,2]")}`);
+    expect(body.querySelector(".markdown-code-tabs")).toBeNull();
+    expect(
+      body.querySelectorAll(".md-gallery .md-gallery-item svg")
+    ).toHaveLength(2);
+  });
+});
+
+describe("图组：紧挨着（不空行）的图合成一个框", () => {
+  it("相邻几行的图片合成一组，第一张显示，说明和计数在下面", () => {
+    const body = render(
+      "![第一张](/img/a.png)\n![第二张|300](/img/b.png)\n![](/img/c.png)"
+    );
+    const gallery = body.querySelector(".md-gallery") as HTMLElement;
+    expect(gallery.getAttribute("aria-label")).toBe("图组，共 3 张");
+    const items = gallery.querySelectorAll(".md-gallery-item");
+    expect(items).toHaveLength(3);
+    expect(items[0].classList.contains("is-active")).toBe(true);
+    expect(items[1].getAttribute("aria-hidden")).toBe("true");
+    expect(gallery.querySelector(".md-gallery-caption")?.textContent).toBe(
+      "第一张"
+    );
+    expect(gallery.querySelector(".md-gallery-count")?.textContent).toBe(
+      "1 / 3"
+    );
+    // 框里没显示的图也要早点加载，才能定框的大小
+    expect(items[1].querySelector("img")?.getAttribute("loading")).toBe(
+      "eager"
+    );
+    expect(
+      (gallery.querySelector(".md-gallery-nav.is-prev") as HTMLButtonElement)
+        .disabled
+    ).toBe(true);
+  });
+
+  it("空了行的照样单独显示；夹着文字的段落不算", () => {
+    expect(
+      render("![a](/img/a.png)\n\n![b](/img/b.png)").querySelector(
+        ".md-gallery"
+      )
+    ).toBeNull();
+    expect(
+      render("看 ![a](/img/a.png)\n![b](/img/b.png)").querySelector(
+        ".md-gallery"
+      )
+    ).toBeNull();
+  });
+
+  it("图片和画的图可以混在一组，说明各自带着", () => {
+    const body = render(
+      `![截图](/img/a.png)\n${fence("tree 示例", "[1,2,3]")}`
+    );
+    const items = Array.from(
+      body.querySelectorAll<HTMLElement>(".md-gallery-item")
+    );
+    expect(items.map((item) => item.dataset.caption)).toEqual(["截图", "示例"]);
+    expect(items[1].querySelector("svg.md-dg-svg")).not.toBeNull();
+  });
+
+  it("框的大小：按最宽、最高的那张定，矮的居中缩放，不超过限高", () => {
+    const box = galleryBox(
+      600,
+      [{ width: 400, ratio: 2 }, { width: 300, ratio: 0.5 }, null],
+      500
+    );
+    expect(box.width).toBe(400);
+    // 第二张 300 宽、600 高，被 500 的限高压住
+    expect(box.height).toBe(500);
+    expect(box.items[0]).toEqual({ width: 400, height: 200 });
+    expect(box.items[1]).toEqual({ width: 250, height: 500 });
+    // 都比正文宽：宽取正文宽
+    expect(galleryBox(320, [{ width: 1200, ratio: 4 }], 500).width).toBe(320);
+  });
+
+  it("左右切换：按钮、键盘；两头的按钮变灰，框的大小不变", () => {
+    const body = render(
+      `${fence("tree", "[1,2,3]")}\n${fence("list", "[1,2,3]")}\n${fence(
+        "grid",
+        "1 0"
+      )}`,
+      true
+    );
+    const gallery = body.querySelector(".md-gallery") as HTMLElement;
+    const stage = gallery.querySelector(".md-gallery-stage") as HTMLElement;
+    const prev = gallery.querySelector(
+      ".md-gallery-nav.is-prev"
+    ) as HTMLButtonElement;
+    const next = gallery.querySelector(
+      ".md-gallery-nav.is-next"
+    ) as HTMLButtonElement;
+    const sizeBefore = stage.style.height;
+
+    next.click();
+    expect(gallery.querySelector(".md-gallery-count")?.textContent).toBe(
+      "2 / 3"
+    );
+    expect(prev.disabled).toBe(false);
+    gallery.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })
+    );
+    expect(gallery.querySelector(".md-gallery-count")?.textContent).toBe(
+      "3 / 3"
+    );
+    expect(next.disabled).toBe(true);
+    next.click();
+    expect(gallery.querySelector(".md-gallery-count")?.textContent).toBe(
+      "3 / 3"
+    );
+    showGalleryItem(gallery, 0);
+    expect(gallery.querySelector(".md-gallery-count")?.textContent).toBe(
+      "1 / 3"
+    );
+    expect(stage.style.height).toBe(sizeBefore);
+    // 点切换按钮不会打开大图
+    expect(isLightboxOpen()).toBe(false);
+  });
+
+  it("setupGalleries 返回的清理函数解开事件", () => {
+    const body = render(`${fence("tree", "[1]")}\n${fence("tree", "[2]")}`);
+    const stop = setupGalleries(body);
+    stop();
+    const next = body.querySelector(
+      ".md-gallery-nav.is-next"
+    ) as HTMLButtonElement;
+    next.click();
+    expect(body.querySelector(".md-gallery-count")?.textContent).toBe("1 / 2");
+  });
+});
+
+describe("点开看大图", () => {
+  it("等比缩放到窗口里，最多放大几倍", () => {
+    expect(fitSize(400, 200, 800, 800, 3)).toEqual({ width: 800, height: 400 });
+    expect(fitSize(100, 100, 800, 800, 2)).toEqual({ width: 200, height: 200 });
+    expect(fitSize(2000, 1000, 1000, 1000, 2)).toEqual({
+      width: 1000,
+      height: 500,
+    });
+  });
+
+  it("点画的图打开，图组里的可以接着切；Esc 关掉，页面恢复滚动", () => {
+    const body = render(
+      `${fence("tree 甲", "[1,2]")}\n${fence("list 乙", "[1,2]")}`,
+      true
+    );
+    const svg = body.querySelector(".md-gallery-item svg") as SVGSVGElement;
+    svg.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    const overlay = document.querySelector(".md-lightbox") as HTMLElement;
+    expect(overlay).not.toBeNull();
+    expect(document.documentElement.style.overflow).toBe("hidden");
+    expect(overlay.querySelector(".md-lightbox-caption")?.textContent).toBe(
+      "甲"
+    );
+    expect(overlay.querySelector(".md-lightbox-count")?.textContent).toBe(
+      "1 / 2"
+    );
+
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }));
+    expect(overlay.querySelector(".md-lightbox-caption")?.textContent).toBe(
+      "乙"
+    );
+
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    expect(document.querySelector(".md-lightbox")).toBeNull();
+    expect(document.documentElement.style.overflow).toBe("");
+  });
+
+  it("单独一张：没有切换按钮和计数；点任意处关掉", () => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 100 50");
+    openLightbox([{ media: svg, caption: "" }], 0);
+    const overlay = document.querySelector(".md-lightbox") as HTMLElement;
+    expect(overlay.querySelector(".md-lightbox-nav")).toBeNull();
+    expect(
+      (overlay.querySelector(".md-lightbox-foot") as HTMLElement).hidden
+    ).toBe(true);
+    overlay.click();
+    expect(isLightboxOpen()).toBe(false);
+  });
+
+  it("编辑器预览里点图不打开（点图是为了拖大小）", () => {
+    const preview = document.createElement("div");
+    preview.className = "bytemd-preview";
+    document.body.appendChild(preview);
+    cleanups.push(() => preview.remove());
+    const plugin = markdownFigures();
+    const body = document.createElement("div");
+    body.innerHTML = getProcessor({ plugins: [plugin] })
+      .processSync(fence("tree", "[1]"))
+      .toString();
+    preview.appendChild(body);
+    const off = plugin.viewerEffect?.({
+      markdownBody: body,
+      file: {} as never,
+    });
+    cleanups.push(() => typeof off === "function" && off());
+    body
+      .querySelector("svg")
+      ?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(isLightboxOpen()).toBe(false);
+  });
+});
+
+describe("卡片里的摘要", () => {
+  it("zoom: false 时点图不打开大图（点卡片是打开整篇）", () => {
+    const plugin = markdownFigures({ zoom: false });
+    const body = document.createElement("div");
+    body.innerHTML = getProcessor({ plugins: [plugin] })
+      .processSync(fence("tree", "[1]"))
+      .toString();
+    document.body.appendChild(body);
+    const off = plugin.viewerEffect?.({
+      markdownBody: body,
+      file: {} as never,
+    });
+    cleanups.push(() => {
+      if (typeof off === "function") off();
+      body.remove();
+    });
+    body
+      .querySelector("svg")
+      ?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(isLightboxOpen()).toBe(false);
+    expect(body.classList.contains("no-zoom")).toBe(true);
+  });
+});
+
+describe("拖动改大小：写回源码", () => {
+  const editorWith = (initial: string) => {
+    let text = initial;
+    const toPos = (index: number) => {
+      const before = text.slice(0, index).split("\n");
+      return { line: before.length - 1, ch: before[before.length - 1].length };
+    };
+    const toIndex = (pos: { line: number; ch: number }) =>
+      text
+        .split("\n")
+        .slice(0, pos.line)
+        .reduce((sum, line) => sum + line.length + 1, 0) + pos.ch;
+    return {
+      get text() {
+        return text;
+      },
+      getValue: () => text,
+      posFromIndex: toPos,
+      replaceRange(
+        value: string,
+        from: { line: number; ch: number },
+        to?: { line: number; ch: number }
+      ) {
+        const start = toIndex(from);
+        text =
+          text.slice(0, start) + value + text.slice(to ? toIndex(to) : start);
+      },
+    };
+  };
+
+  it("按图上记的位置改宽度；双击去掉宽度；对不上时不动", () => {
+    const source = "一段话\n\n![树](/img/a.png)\n";
+    const img = render(source).querySelector("img") as HTMLImageElement;
+    const editor = editorWith(source);
+    expect(writeImageWidth(editor, img, 240)).toBe(true);
+    expect(editor.text).toBe("一段话\n\n![树|240](/img/a.png)\n");
+
+    const resized = render(editor.text).querySelector(
+      "img"
+    ) as HTMLImageElement;
+    expect(writeImageWidth(editor, resized, null)).toBe(true);
+    expect(editor.text).toBe(source);
+
+    const stale = editorWith("改过了");
+    expect(writeImageWidth(stale, img, 100)).toBe(false);
+    expect(stale.text).toBe("改过了");
+  });
+});

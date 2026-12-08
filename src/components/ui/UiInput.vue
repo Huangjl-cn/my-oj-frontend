@@ -4,7 +4,7 @@
     <input
       ref="inputRef"
       :value="modelValue"
-      :type="type"
+      :type="shownType"
       :placeholder="placeholder"
       :disabled="disabled"
       :readonly="readonly"
@@ -24,16 +24,33 @@
     >
       <AppIcon name="close" :size="13" />
     </button>
+    <button
+      v-if="type === 'password' && !disabled"
+      class="ui-input-reveal"
+      type="button"
+      :aria-label="revealed ? '隐藏密码' : '显示密码'"
+      :aria-pressed="revealed"
+      @click="revealed = !revealed"
+    >
+      <AppIcon :name="revealed ? 'eye-off' : 'eye'" :size="15" />
+    </button>
   </label>
 </template>
 
 <script setup lang="ts">
-import { defineEmits, defineExpose, defineProps, PropType, ref } from "vue";
+import {
+  computed,
+  defineEmits,
+  defineExpose,
+  defineProps,
+  PropType,
+  ref,
+} from "vue";
 
 import AppIcon from "@/components/ui/AppIcon.vue";
 import { AppIconName } from "@/components/ui/icons";
 
-defineProps({
+const props = defineProps({
   modelValue: { type: [String, Number], default: "" },
   placeholder: { type: String, default: "" },
   type: { type: String, default: "text" },
@@ -57,6 +74,13 @@ const emit = defineEmits<{
 }>();
 
 const inputRef = ref<HTMLInputElement | null>(null);
+
+/** 密码框右边的眼睛：显示出来看看有没有输错（所以设密码时不用输两遍） */
+const revealed = ref(false);
+
+const shownType = computed(() =>
+  props.type === "password" && revealed.value ? "text" : props.type
+);
 
 const onInput = (event: Event) =>
   emit("update:modelValue", (event.target as HTMLInputElement).value);
@@ -122,7 +146,8 @@ defineExpose({ focus: () => inputRef.value?.focus() });
   font-variant-numeric: tabular-nums;
 }
 
-.ui-input-clear {
+.ui-input-clear,
+.ui-input-reveal {
   width: 24px;
   height: 24px;
   display: grid;
@@ -135,7 +160,8 @@ defineExpose({ focus: () => inputRef.value?.focus() });
   cursor: pointer;
 }
 
-.ui-input-clear:hover {
+.ui-input-clear:hover,
+.ui-input-reveal:hover {
   background: var(--fill-strong);
   color: var(--ink);
 }
