@@ -385,7 +385,9 @@ export const insertBlock = (editor: BlockEditor, block: string) => {
 export default function markdownFigures(): BytemdPlugin {
   return {
     remark: (processor) =>
-      processor.use(() => (tree: unknown) => keepDiagramMeta(tree as MdastNode)),
+      processor.use(
+        () => (tree: unknown) => keepDiagramMeta(tree as MdastNode)
+      ),
     rehype: (processor) =>
       processor.use(() => (tree: unknown) => transformFigures(tree)),
     viewerEffect({ markdownBody }) {
