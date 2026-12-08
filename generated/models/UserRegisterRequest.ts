@@ -8,4 +8,6 @@ export type UserRegisterRequest = {
     userPassword?: string;
     checkPassword?: string;
     userName?: string;
+    email?: string;
+    emailCode?: string;
 };

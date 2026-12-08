@@ -6,19 +6,17 @@ import type { BaseResponseAdminUserVO } from '../models/BaseResponseAdminUserVO'
 import type { BaseResponseBoolean } from '../models/BaseResponseBoolean';
 import type { BaseResponseListUserRoleVO } from '../models/BaseResponseListUserRoleVO';
 import type { BaseResponseLoginUserVO } from '../models/BaseResponseLoginUserVO';
-import type { BaseResponseLong } from '../models/BaseResponseLong';
 import type { BaseResponsePageAdminUserVO } from '../models/BaseResponsePageAdminUserVO';
 import type { BaseResponsePageCompareQuestionVO } from '../models/BaseResponsePageCompareQuestionVO';
 import type { BaseResponsePageUserVO } from '../models/BaseResponsePageUserVO';
+import type { BaseResponseTempPasswordVO } from '../models/BaseResponseTempPasswordVO';
 import type { BaseResponseUserCardVO } from '../models/BaseResponseUserCardVO';
 import type { BaseResponseUserHomeVO } from '../models/BaseResponseUserHomeVO';
 import type { BaseResponseUserVO } from '../models/BaseResponseUserVO';
 import type { DeleteRequest } from '../models/DeleteRequest';
 import type { UserAddRequest } from '../models/UserAddRequest';
-import type { UserLoginRequest } from '../models/UserLoginRequest';
 import type { UserPasswordUpdateRequest } from '../models/UserPasswordUpdateRequest';
 import type { UserQueryRequest } from '../models/UserQueryRequest';
-import type { UserRegisterRequest } from '../models/UserRegisterRequest';
 import type { UserUpdateMyRequest } from '../models/UserUpdateMyRequest';
 import type { UserUpdateRequest } from '../models/UserUpdateRequest';
 
@@ -77,22 +75,6 @@ requestBody: UserUpdateMyRequest,
     }
 
     /**
-     * @param requestBody 
-     * @returns BaseResponseLong OK
-     * @throws ApiError
-     */
-    public static userRegister(
-requestBody: UserRegisterRequest,
-): CancelablePromise<BaseResponseLong> {
-        return __request(OpenAPI, {
-            method: 'POST',
-            url: '/user/register',
-            body: requestBody,
-            mediaType: 'application/json',
-        });
-    }
-
-    /**
      * @returns BaseResponseBoolean OK
      * @throws ApiError
      */
@@ -100,22 +82,6 @@ requestBody: UserRegisterRequest,
         return __request(OpenAPI, {
             method: 'POST',
             url: '/user/logout',
-        });
-    }
-
-    /**
-     * @param requestBody 
-     * @returns BaseResponseLoginUserVO OK
-     * @throws ApiError
-     */
-    public static userLogin(
-requestBody: UserLoginRequest,
-): CancelablePromise<BaseResponseLoginUserVO> {
-        return __request(OpenAPI, {
-            method: 'POST',
-            url: '/user/login',
-            body: requestBody,
-            mediaType: 'application/json',
         });
     }
 
@@ -169,12 +135,12 @@ requestBody: DeleteRequest,
 
     /**
      * @param requestBody 
-     * @returns BaseResponseLong OK
+     * @returns BaseResponseTempPasswordVO OK
      * @throws ApiError
      */
     public static addUser(
 requestBody: UserAddRequest,
-): CancelablePromise<BaseResponseLong> {
+): CancelablePromise<BaseResponseTempPasswordVO> {
         return __request(OpenAPI, {
             method: 'POST',
             url: '/user/add',

@@ -70,9 +70,7 @@
             </div>
 
             <p v-if="formError" class="form-error">{{ formError }}</p>
-            <p v-if="!isEditing" class="field-hint">
-              新用户的默认密码是 12345678
-            </p>
+            <p v-if="!isEditing" class="field-hint">密码随机生成，保存后显示</p>
 
             <footer class="dialog-actions">
               <button class="btn sm" type="button" @click="close">取消</button>

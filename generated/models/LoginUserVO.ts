@@ -12,6 +12,9 @@ export type LoginUserVO = {
     userRole?: string;
     messagePermission?: string;
     showSolved?: boolean;
+    email?: string;
+    lastLoginTime?: string;
+    lastLoginIp?: string;
     createTime?: string;
     updateTime?: string;
 };

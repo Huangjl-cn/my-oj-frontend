@@ -10,6 +10,7 @@
       :readonly="readonly"
       :autocomplete="autocomplete"
       :maxlength="maxlength"
+      :inputmode="inputmode"
       :aria-label="ariaLabel || placeholder"
       @input="onInput"
       @keydown.enter="emit('enter')"
@@ -43,6 +44,11 @@ defineProps({
   autocomplete: { type: String, default: undefined },
   maxlength: { type: Number, default: undefined },
   ariaLabel: { type: String, default: undefined },
+  /** 手机键盘：numeric 弹数字键盘（验证码） */
+  inputmode: {
+    type: String as PropType<"text" | "numeric" | "email">,
+    default: undefined,
+  },
 });
 
 const emit = defineEmits<{

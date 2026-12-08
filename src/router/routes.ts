@@ -4,6 +4,7 @@ import ACCESS_ENUM from "@/access/accessEnum";
 const UserLayout = () => import("@/layouts/UserLayout.vue");
 const UserLoginView = () => import("@/views/user/UserLoginView.vue");
 const UserRegisterView = () => import("@/views/user/UserRegisterView.vue");
+const UserForgotView = () => import("@/views/user/UserForgotView.vue");
 const NoAuthView = () => import("@/views/NoAuthView.vue");
 const AddQuestionView = () => import("@/views/question/AddQuestionView.vue");
 const ManageQuestionView = () =>
@@ -39,6 +40,11 @@ export const routes: Array<RouteRecordRaw> = [
         path: "/user/register",
         name: "用户注册",
         component: UserRegisterView,
+      },
+      {
+        path: "/user/forgot",
+        name: "找回密码",
+        component: UserForgotView,
       },
     ],
     // layout: "bare"：不套 AppLayout（没有左侧图标栏和页脚），页面自己铺满窗口
