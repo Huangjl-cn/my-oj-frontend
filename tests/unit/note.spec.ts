@@ -5,6 +5,8 @@ import {
   appendMarkdown,
   appendToNote,
   buildObsidianMarkdown,
+  CARD_CAPS,
+  cardCap,
   distributeColumns,
   noteExcerpt,
   stripTitleHeading,
@@ -228,6 +230,23 @@ describe("note card wall", () => {
     expect(stripTitleHeading("# 复盘\n\n内容", "复盘")).toBe("内容");
     expect(stripTitleHeading("## 思路\n内容", "复盘")).toBe("## 思路\n内容");
     expect(stripTitleHeading("复盘", "复盘")).toBe("复盘");
+  });
+
+  it("gives every note a fixed height tier, spread over all four", () => {
+    // 雪花 id 一个挨着一个，只差后几位
+    const ids = Array.from({ length: 400 }, (_, i) =>
+      (2087098032809971713n + BigInt(i) * 4097n).toString()
+    );
+    const caps = ids.map(cardCap);
+    expect(ids.map(cardCap)).toEqual(caps);
+    expect(cardCap(Number(42))).toBe(cardCap("42"));
+    for (const cap of CARD_CAPS) {
+      const share = caps.filter((c) => c === cap).length / caps.length;
+      expect(share).toBeGreaterThan(0.15);
+      expect(share).toBeLessThan(0.35);
+    }
+    // 相邻的笔记不会都落在同一档
+    expect(new Set(caps.slice(0, 8)).size).toBeGreaterThanOrEqual(3);
   });
 
   it("deals cards into columns so the newest fill the first row", () => {
