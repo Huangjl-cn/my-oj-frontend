@@ -67,8 +67,8 @@ const sizeImage = (node: HastNode) => {
     // 宽高都写了：按写的比例占位，图片在里面完整显示，不变形
     next.style = `${next.style}; aspect-ratio: ${size.width} / ${size.height}; object-fit: contain`;
   }
-  const start = node.position?.start.offset;
-  const end = node.position?.end.offset;
+  const start = node.position?.start?.offset;
+  const end = node.position?.end?.offset;
   if (start !== undefined && end !== undefined) {
     next.dataSrcStart = start;
     next.dataSrcEnd = end;
@@ -308,7 +308,7 @@ interface Run {
 
 /** 下一块紧接着上一块的下一行开始（中间没有空行） */
 const follows = (run: Run, node: HastNode) =>
-  node.position?.start.line === run.endLine + 1;
+  node.position?.start?.line === run.endLine + 1;
 
 const group = (parent: HastNode) => {
   const children = parent.children ?? [];
@@ -332,7 +332,7 @@ const group = (parent: HastNode) => {
       continue;
     }
     const items = itemsOf(child);
-    const endLine = child.position?.end.line;
+    const endLine = child.position?.end?.line;
     if (!items || endLine === undefined) {
       flush();
       if (
