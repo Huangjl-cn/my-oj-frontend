@@ -40,16 +40,19 @@ const tick = () => {
   if (left.value <= 0) window.clearInterval(timer);
 };
 
+/** 刚发过：倒数 seconds 秒才能重发（页面别处发的也用它，比如注册第一步的「下一步」） */
+const start = (seconds = CODE_COOLDOWN_SECONDS) => {
+  sentOnce.value = true;
+  left.value = Math.max(0, Math.ceil(seconds));
+  window.clearInterval(timer);
+  if (left.value > 0) timer = window.setInterval(tick, 1000);
+};
+
 const run = async () => {
   if (busy.value || left.value > 0) return;
   busy.value = true;
   try {
-    if (await props.send()) {
-      sentOnce.value = true;
-      left.value = CODE_COOLDOWN_SECONDS;
-      window.clearInterval(timer);
-      timer = window.setInterval(tick, 1000);
-    }
+    if (await props.send()) start();
   } finally {
     busy.value = false;
   }
@@ -62,7 +65,7 @@ const reset = () => {
   sentOnce.value = false;
 };
 
-defineExpose({ reset });
+defineExpose({ reset, start });
 
 onBeforeUnmount(() => window.clearInterval(timer));
 </script>

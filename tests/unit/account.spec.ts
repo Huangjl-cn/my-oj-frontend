@@ -1,13 +1,18 @@
 import { createHash } from "node:crypto";
 
 import {
+  ACCOUNT_RATE_LIMITED,
   checkNewPassword,
   checkRegisterForm,
+  checkRegisterStep,
   CHALLENGE_REQUIRED,
   formatLastLogin,
   isEmail,
   login,
   RegisterForm,
+  register,
+  registerStepOf,
+  resetPassword,
   sendEmailCode,
 } from "@/services/account";
 import { leadingZeroBits, sha256, solveChallenge } from "@/services/pow";
@@ -16,6 +21,8 @@ const mocks = vi.hoisted(() => ({
   getChallenge: vi.fn(),
   userLogin: vi.fn(),
   sendEmailCode: vi.fn(),
+  userRegister: vi.fn(),
+  resetPassword: vi.fn(),
   solve: vi.fn(),
 }));
 
@@ -24,6 +31,8 @@ vi.mock("../../generated", () => ({
     getChallenge: mocks.getChallenge,
     userLogin: mocks.userLogin,
     sendEmailCode: mocks.sendEmailCode,
+    userRegister: mocks.userRegister,
+    resetPassword: mocks.resetPassword,
   },
 }));
 
@@ -104,12 +113,10 @@ describe("人机校验：找答案", () => {
 
 describe("账号：表单检查", () => {
   const form = (patch: Partial<RegisterForm> = {}): RegisterForm => ({
-    userAccount: "alice_01",
-    userName: "小A",
     email: "alice@qq.com",
-    emailCode: "123456",
+    userAccount: "alice_01",
     userPassword: "password-1",
-    checkPassword: "password-1",
+    emailCode: "123456",
     ...patch,
   });
 
@@ -120,33 +127,54 @@ describe("账号：表单检查", () => {
     expect(isEmail("a..b@qq.com")).toBe(false);
   });
 
-  it("新密码", () => {
-    expect(checkNewPassword("1234567", "1234567")).toBe("密码至少 8 位");
-    expect(checkNewPassword("x".repeat(65), "x".repeat(65))).toBe(
-      "密码最多 64 位"
-    );
-    expect(checkNewPassword("password-1", "password-2")).toBe(
-      "两次输入的密码不一样"
-    );
-    expect(checkNewPassword("password-1", "password-1")).toBe("");
+  it("新密码：只查长度，不用输两遍", () => {
+    expect(checkNewPassword("1234567")).toBe("密码至少 8 位");
+    expect(checkNewPassword("x".repeat(65))).toBe("密码最多 64 位");
+    expect(checkNewPassword("password-1")).toBe("");
   });
 
-  it("注册：按从上到下的顺序报第一个问题", () => {
-    expect(checkRegisterForm(form())).toBe("");
-    expect(checkRegisterForm(form({ userAccount: "ab" }))).toContain(
+  it("注册第一步：按从上到下的顺序报第一个问题，不管验证码", () => {
+    expect(checkRegisterStep(form({ emailCode: "" }))).toBe("");
+    expect(checkRegisterStep(form({ email: "x", userAccount: "ab" }))).toBe(
+      "邮箱格式不对"
+    );
+    expect(checkRegisterStep(form({ userAccount: "ab" }))).toContain(
       "4 到 20 位"
     );
-    expect(checkRegisterForm(form({ userAccount: "小明小明" }))).toContain(
+    expect(checkRegisterStep(form({ userAccount: "小明小明" }))).toContain(
       "字母、数字和下划线"
     );
-    expect(checkRegisterForm(form({ userName: " " }))).toBe("请填昵称");
-    expect(checkRegisterForm(form({ email: "x" }))).toBe("邮箱格式不对");
+    expect(checkRegisterStep(form({ userPassword: "short" }))).toBe(
+      "密码至少 8 位"
+    );
+  });
+
+  it("注册第二步：再查验证码", () => {
+    expect(checkRegisterForm(form())).toBe("");
     expect(checkRegisterForm(form({ emailCode: "12345" }))).toBe(
       "请填邮箱里的 6 位验证码"
     );
-    expect(checkRegisterForm(form({ checkPassword: "other-pass" }))).toBe(
-      "两次输入的密码不一样"
+    expect(checkRegisterForm(form({ userAccount: "ab" }))).toContain(
+      "4 到 20 位"
     );
+  });
+
+  it("注册没成功：账号、邮箱、密码的问题回第一步，验证码和限频留在第二步", () => {
+    expect(registerStepOf({ code: 40000, message: "账号已被使用" })).toBe(1);
+    expect(
+      registerStepOf({ code: 40000, message: "这个邮箱已经绑定了别的账号" })
+    ).toBe(1);
+    expect(registerStepOf({ code: 40000, message: "验证码不对" })).toBe(2);
+    expect(
+      registerStepOf({ code: 40000, message: "验证码已失效，请重新获取" })
+    ).toBe(2);
+    expect(
+      registerStepOf({
+        code: ACCOUNT_RATE_LIMITED,
+        message: "这个网络今天注册的账号太多了，明天再试",
+      })
+    ).toBe(2);
+    expect(registerStepOf({ code: 50000 })).toBe(2);
   });
 
   it("上次登录", () => {
@@ -222,5 +250,40 @@ describe("账号：要验证时自动算一次", () => {
     expect(res.code).toBe(-1);
     expect(res.message).toBe("验证没加载出来，稍后再试");
     expect(mocks.sendEmailCode).not.toHaveBeenCalled();
+  });
+});
+
+describe("账号：不再输两遍密码，后端要的字段照样带上", () => {
+  it("注册：昵称先用账号，确认密码就是密码", async () => {
+    mocks.userRegister.mockResolvedValue({ code: 0 });
+    await register({
+      email: " a@qq.com ",
+      userAccount: " alice_01 ",
+      userPassword: "password-1",
+      emailCode: " 123456 ",
+    });
+    expect(mocks.userRegister).toHaveBeenCalledWith({
+      userAccount: "alice_01",
+      userName: "alice_01",
+      email: "a@qq.com",
+      emailCode: "123456",
+      userPassword: "password-1",
+      checkPassword: "password-1",
+    });
+  });
+
+  it("找回密码：确认密码就是新密码", async () => {
+    mocks.resetPassword.mockResolvedValue({ code: 0 });
+    await resetPassword({
+      account: " alice_01 ",
+      code: " 123456 ",
+      newPassword: "password-2",
+    });
+    expect(mocks.resetPassword).toHaveBeenCalledWith({
+      account: "alice_01",
+      code: "123456",
+      newPassword: "password-2",
+      checkPassword: "password-2",
+    });
   });
 });

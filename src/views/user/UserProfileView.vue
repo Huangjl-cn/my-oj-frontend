@@ -136,8 +136,13 @@
           </dl>
           <h3 class="sub-title">修改密码</h3>
           <form class="password-form" @submit.prevent="savePassword">
-            <label class="field">
-              <span class="field-label">旧密码</span>
+            <div class="field">
+              <span class="field-label label-row">
+                旧密码
+                <router-link class="label-link" :to="forgotLink">
+                  忘记密码？
+                </router-link>
+              </span>
               <UiInput
                 v-model="passwordForm.oldPassword"
                 icon="lock"
@@ -145,7 +150,7 @@
                 autocomplete="current-password"
                 placeholder="现在的密码"
               />
-            </label>
+            </div>
             <label class="field">
               <span class="field-label">新密码</span>
               <UiInput
@@ -154,16 +159,6 @@
                 type="password"
                 autocomplete="new-password"
                 placeholder="至少 8 位"
-              />
-            </label>
-            <label class="field">
-              <span class="field-label">确认新密码</span>
-              <UiInput
-                v-model="passwordForm.checkPassword"
-                icon="lock"
-                type="password"
-                autocomplete="new-password"
-                placeholder="再输入一次"
               />
             </label>
             <footer class="form-actions">
@@ -206,7 +201,7 @@ import {
   DEFAULT_USER_AVATAR,
   normalizeUserAvatar,
 } from "@/constants/userAvatars";
-import { formatLastLogin } from "@/services/account";
+import { checkNewPassword, formatLastLogin } from "@/services/account";
 import { formatDateTime } from "@/utils/dateTime";
 import { formatUserRole } from "@/utils/userRole";
 import { UserControllerService } from "../../../generated";
@@ -247,8 +242,15 @@ const onEmailBound = () => {
 const passwordForm = reactive({
   oldPassword: "",
   newPassword: "",
-  checkPassword: "",
 });
+
+/** 忘了旧密码：去找回密码页，账号帮他填好（找回后要重新登录） */
+const forgotLink = computed(() => ({
+  path: "/user/forgot",
+  query: loginUser.value.userAccount
+    ? { account: loginUser.value.userAccount }
+    : {},
+}));
 
 watch(
   loginUser,
@@ -305,12 +307,9 @@ const savePassword = async () => {
     passwordError.value = "请输入旧密码";
     return;
   }
-  if (passwordForm.newPassword.length < 8) {
-    passwordError.value = "新密码不能少于 8 位";
-    return;
-  }
-  if (passwordForm.newPassword !== passwordForm.checkPassword) {
-    passwordError.value = "两次输入的新密码不一致";
+  const problem = checkNewPassword(passwordForm.newPassword);
+  if (problem) {
+    passwordError.value = problem;
     return;
   }
 
@@ -319,17 +318,13 @@ const savePassword = async () => {
     const response = await UserControllerService.updateMyPassword({
       oldPassword: passwordForm.oldPassword,
       newPassword: passwordForm.newPassword,
-      checkPassword: passwordForm.checkPassword,
+      checkPassword: passwordForm.newPassword,
     });
     if (response.code !== 0) {
       passwordError.value = response.message || "修改密码失败";
       return;
     }
-    Object.assign(passwordForm, {
-      oldPassword: "",
-      newPassword: "",
-      checkPassword: "",
-    });
+    Object.assign(passwordForm, { oldPassword: "", newPassword: "" });
     message.success("密码已修改");
   } catch {
     passwordError.value = "修改密码失败";
@@ -460,7 +455,7 @@ const savePassword = async () => {
 
 .password-form {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px 14px;
 }
 
@@ -472,6 +467,27 @@ const savePassword = async () => {
 
 .password-form .form-actions {
   grid-column: 1 / -1;
+}
+
+/* 标签一行右边放个链接（忘记密码？），和登录页一样 */
+.label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.label-link {
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 400;
+  text-decoration: none;
+}
+
+.label-link:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 .form-actions {
