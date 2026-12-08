@@ -25,6 +25,7 @@ import ReportDialog from "@/components/chat/ReportDialog.vue";
 import ShareDialog from "@/components/chat/ShareDialog.vue";
 import { initChat, resetChat, useChat } from "@/composables/useChat";
 import { resetFriends } from "@/composables/useFriends";
+import { initPresence, resetPresence } from "@/composables/usePresence";
 import { start, stop } from "@/composables/useRealtime";
 import { closeReport } from "@/composables/useReport";
 import { closeShare } from "@/composables/useShare";
@@ -54,11 +55,13 @@ watch(
   (id) => {
     if (id) {
       initChat(id);
+      initPresence(id);
       start();
     } else {
       stop();
       resetChat();
       resetFriends();
+      resetPresence();
       closeShare();
       closeReport();
     }

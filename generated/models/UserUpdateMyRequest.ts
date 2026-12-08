@@ -9,4 +9,5 @@ export type UserUpdateMyRequest = {
     userProfile?: string;
     messagePermission?: string;
     showSolved?: boolean;
+    showOnline?: boolean;
 };

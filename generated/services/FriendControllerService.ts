@@ -4,6 +4,7 @@
 /* eslint-disable */
 import type { BaseResponseBoolean } from '../models/BaseResponseBoolean';
 import type { BaseResponseListChatUserVO } from '../models/BaseResponseListChatUserVO';
+import type { BaseResponseListFriendPresenceVO } from '../models/BaseResponseListFriendPresenceVO';
 import type { BaseResponseListFriendRequestVO } from '../models/BaseResponseListFriendRequestVO';
 import type { BaseResponseListFriendVO } from '../models/BaseResponseListFriendVO';
 import type { BaseResponseString } from '../models/BaseResponseString';
@@ -147,6 +148,18 @@ account: string,
         return __request(OpenAPI, {
             method: 'GET',
             url: '/friend/request/list',
+        });
+    }
+
+    /**
+     * 好友的在线状态（我关了在线状态时为空）；之后的变化走推送的 presence 事件
+     * @returns BaseResponseListFriendPresenceVO OK
+     * @throws ApiError
+     */
+    public static listFriendPresence(): CancelablePromise<BaseResponseListFriendPresenceVO> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/friend/presence',
         });
     }
 

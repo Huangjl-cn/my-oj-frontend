@@ -6,6 +6,7 @@
         :name="name"
         :size="40"
       />
+      <PresenceDot :user-id="conversation.peer?.id" />
       <span
         v-if="conversation.unread && !conversation.muted"
         class="count corner num"
@@ -48,6 +49,7 @@
 <script setup lang="ts">
 import { computed, defineProps, PropType } from "vue";
 
+import PresenceDot from "@/components/chat/PresenceDot.vue";
 import AppIcon from "@/components/ui/AppIcon.vue";
 import UserAvatar from "@/components/user/UserAvatar.vue";
 import {
@@ -59,7 +61,7 @@ import {
 } from "@/services/chat";
 
 /**
- * 会话列表里的一行：头像（角上未读数，免打扰时是小圆点）、名字、置顶 / 免打扰、时间、摘要或草稿
+ * 会话列表里的一行：头像（右上角未读数，免打扰时是小圆点；右下角好友在线的绿点）、名字、置顶 / 免打扰、时间、摘要或草稿
  */
 const props = defineProps({
   conversation: { type: Object as PropType<Conversation>, required: true },
