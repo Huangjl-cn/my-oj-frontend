@@ -115,9 +115,7 @@
               <dd v-if="loginUser.email" class="security-value">
                 {{ loginUser.email }}
               </dd>
-              <dd v-else class="security-value warn">
-                还没绑定，忘了密码就找不回来
-              </dd>
+              <dd v-else class="security-value warn">还没绑定</dd>
               <dd>
                 <button
                   :class="['btn', 'sm', { primary: !loginUser.email }]"

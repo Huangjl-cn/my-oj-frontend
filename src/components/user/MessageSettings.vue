@@ -18,6 +18,18 @@
         @update:model-value="saveShowSolved"
       />
     </div>
+    <div class="field inline">
+      <span class="label-stack">
+        <span class="field-label">显示在线状态</span>
+        <span class="hint">关了也看不到好友的</span>
+      </span>
+      <UiSwitch
+        :model-value="showOnline"
+        label="显示在线状态"
+        :disabled="saving"
+        @update:model-value="saveShowOnline"
+      />
+    </div>
     <div class="field">
       <span class="field-label">黑名单</span>
       <div v-if="blocked.length" class="blocked">
@@ -47,10 +59,12 @@ import UiSegmented from "@/components/ui/UiSegmented.vue";
 import UiSwitch from "@/components/ui/UiSwitch.vue";
 import UserAvatar from "@/components/user/UserAvatar.vue";
 import { useFriends } from "@/composables/useFriends";
+import { usePresence } from "@/composables/usePresence";
 import { UserControllerService } from "../../../generated";
 
 /**
- * 个人中心「消息和主页」：谁能给我发消息（所有人 / 只有好友），主页显示不显示做题记录，黑名单
+ * 个人中心「消息和主页」：谁能给我发消息（所有人 / 只有好友），主页显示不显示做题记录，
+ * 显示不显示在线状态（关了也看不到好友的），黑名单
  */
 const OPTIONS = [
   { value: "all", label: "所有人" },
@@ -73,15 +87,24 @@ const showSolved = computed(
   () => store.state.user.loginUser?.showSolved !== false
 );
 
+/** 没设过（老账号）也是显示 */
+const showOnline = computed(
+  () => store.state.user.loginUser?.showOnline !== false
+);
+
+const presence = usePresence();
+
 const update = async (change: {
   messagePermission?: string;
   showSolved?: boolean;
+  showOnline?: boolean;
 }) => {
   saving.value = true;
   try {
     const response = await UserControllerService.updateMyUser(change);
     if (response.code !== 0) throw new Error(response.message || "保存失败");
     await store.dispatch("user/getLoginUser");
+    if (change.showOnline !== undefined) void presence.reload();
     message.success("已保存");
   } catch (error) {
     message.error(error instanceof Error ? error.message : "保存失败");
@@ -98,6 +121,11 @@ const save = (value: string) => {
 const saveShowSolved = (value: boolean) => {
   if (saving.value) return;
   void update({ showSolved: value });
+};
+
+const saveShowOnline = (value: boolean) => {
+  if (saving.value) return;
+  void update({ showOnline: value });
 };
 
 const unblock = (userId: string) => friends.unblock(userId);
@@ -117,6 +145,22 @@ onMounted(() => void friends.loadBlocked());
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+
+.label-stack {
+  display: grid;
+  gap: 2px;
+}
+
+.label-stack .field-label {
+  color: var(--body);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.hint {
+  color: var(--faint);
+  font-size: 12.5px;
 }
 
 .blocked {

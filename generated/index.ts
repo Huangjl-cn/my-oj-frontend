@@ -39,6 +39,7 @@ export type { BaseResponseListChatUserVO } from './models/BaseResponseListChatUs
 export type { BaseResponseListCompanionConversationVO } from './models/BaseResponseListCompanionConversationVO';
 export type { BaseResponseListCompanionMessageVO } from './models/BaseResponseListCompanionMessageVO';
 export type { BaseResponseListConversationVO } from './models/BaseResponseListConversationVO';
+export type { BaseResponseListFriendPresenceVO } from './models/BaseResponseListFriendPresenceVO';
 export type { BaseResponseListFriendRequestVO } from './models/BaseResponseListFriendRequestVO';
 export type { BaseResponseListFriendVO } from './models/BaseResponseListFriendVO';
 export type { BaseResponseListImageCleanupRunVO } from './models/BaseResponseListImageCleanupRunVO';
@@ -140,6 +141,7 @@ export type { DifficultyCountVO } from './models/DifficultyCountVO';
 export type { DiffLine } from './models/DiffLine';
 export type { EmailBindRequest } from './models/EmailBindRequest';
 export type { EmailCodeRequest } from './models/EmailCodeRequest';
+export type { FriendPresenceVO } from './models/FriendPresenceVO';
 export type { FriendRemarkRequest } from './models/FriendRemarkRequest';
 export type { FriendRequestHandleRequest } from './models/FriendRequestHandleRequest';
 export type { FriendRequestVO } from './models/FriendRequestVO';

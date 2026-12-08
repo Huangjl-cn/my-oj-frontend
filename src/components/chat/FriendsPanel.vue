@@ -60,11 +60,14 @@
           @click="emit('chat', friend.userId)"
           @keydown.enter.self="emit('chat', friend.userId)"
         >
-          <UserAvatar
-            :avatar="friend.userAvatar"
-            :name="friend.userName"
-            :size="40"
-          />
+          <span class="avatar-wrap">
+            <UserAvatar
+              :avatar="friend.userAvatar"
+              :name="friend.userName"
+              :size="40"
+            />
+            <PresenceDot :user-id="friend.userId" />
+          </span>
           <div class="text">
             <strong :title="friendName(friend)">{{
               friendName(friend)
@@ -177,6 +180,7 @@
 <script setup lang="ts">
 import { computed, defineEmits, onBeforeUnmount, onMounted, ref } from "vue";
 
+import PresenceDot from "@/components/chat/PresenceDot.vue";
 import ConfirmDialog from "@/components/common/ConfirmDialog.vue";
 import AppIcon from "@/components/ui/AppIcon.vue";
 import UiInput from "@/components/ui/UiInput.vue";
@@ -326,6 +330,12 @@ h3 {
   min-height: 60px;
   padding: 8px 10px;
   border-radius: var(--radius-md);
+}
+
+.avatar-wrap {
+  position: relative;
+  flex: none;
+  display: grid;
 }
 
 .row.friend {

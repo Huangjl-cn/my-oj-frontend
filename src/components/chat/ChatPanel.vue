@@ -17,6 +17,7 @@
         <UserAvatar :name="name" :size="32" />
         <strong :title="name">{{ name }}</strong>
       </div>
+      <PresenceText :user-id="peerId" />
       <span v-if="stateLabel" class="state-tag">{{ stateLabel }}</span>
       <div class="head-end">
         <button
@@ -245,6 +246,7 @@ import { useRouter } from "vue-router";
 
 import CardPicker from "@/components/chat/CardPicker.vue";
 import CardViewer from "@/components/chat/CardViewer.vue";
+import PresenceText from "@/components/chat/PresenceText.vue";
 import ChatComposer from "@/components/chat/ChatComposer.vue";
 import ChatMessages from "@/components/chat/ChatMessages.vue";
 import SharedPanel from "@/components/chat/SharedPanel.vue";

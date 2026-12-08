@@ -25,6 +25,7 @@
             <span v-else-if="card.friend" class="chip">好友</span>
             <span v-if="card.userRole === 'admin'" class="chip">管理员</span>
             <span v-if="card.blocked" class="chip danger">已拉黑</span>
+            <PresenceText v-if="!card.self" :user-id="card.id" />
           </p>
           <p class="bio">{{ card.userProfile || "还没有写简介" }}</p>
           <p v-if="joined" class="joined">
@@ -318,6 +319,7 @@ import {
 } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
+import PresenceText from "@/components/chat/PresenceText.vue";
 import ConfirmDialog from "@/components/common/ConfirmDialog.vue";
 import DifficultyLabel from "@/components/problem/DifficultyLabel.vue";
 import AppIcon from "@/components/ui/AppIcon.vue";

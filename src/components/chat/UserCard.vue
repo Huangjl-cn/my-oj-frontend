@@ -8,6 +8,7 @@
         }}</strong>
         <span v-if="card.remark" class="sub">{{ card.userName }}</span>
         <span class="sub num">通过 {{ card.solvedCount }} 题</span>
+        <PresenceText v-if="!card.self" :user-id="card.id" />
       </div>
     </div>
     <p v-if="card.userProfile" class="bio">{{ card.userProfile }}</p>
@@ -65,6 +66,7 @@
 import { defineEmits, defineProps, PropType, ref } from "vue";
 import { useRouter } from "vue-router";
 
+import PresenceText from "@/components/chat/PresenceText.vue";
 import AppIcon from "@/components/ui/AppIcon.vue";
 import UserAvatar from "@/components/user/UserAvatar.vue";
 import { useFriends } from "@/composables/useFriends";
