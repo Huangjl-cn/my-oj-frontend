@@ -1,18 +1,28 @@
 <!DOCTYPE html>
-<html lang="">
+<html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
     <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+    <!-- 搜索结果里标题下面那段介绍；改了这里，下面 noscript 里的同一段也一起改 -->
+    <meta
+      name="description"
+      content="MyOJ 是在线编程练习与评测平台。算法题库支持 Java、C++、Go、Python、JavaScript 在线评测，AI 陪练按需提示；提供图文题解、Markdown 笔记、题单与学习统计，可加好友私信、分享题目和笔记，也可投稿出题。"
+    />
     <link rel="icon" href="/favicon.svg" />
-    <title>MyOJ</title>
+    <!-- 整站标题，和 src/router/pageTitle.ts 的 SITE_TITLE 一致 -->
+    <title>MyOJ · 在线编程练习与评测平台</title>
   </head>
   <body>
+    <!-- 不运行 JS 的搜索引擎（百度）只读得到这一段 -->
     <noscript>
-      <strong
-        >We're sorry but MyOJ doesn't work properly without JavaScript enabled.
-        Please enable it to continue.</strong
-      >
+      <p>
+        MyOJ 是在线编程练习与评测平台。算法题库支持
+        Java、C++、Go、Python、JavaScript 在线评测，AI
+        陪练按需提示；提供图文题解、Markdown
+        笔记、题单与学习统计，可加好友私信、分享题目和笔记，也可投稿出题。
+      </p>
+      <p>请开启 JavaScript 后访问。</p>
     </noscript>
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
