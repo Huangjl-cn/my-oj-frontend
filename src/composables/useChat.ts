@@ -52,6 +52,7 @@ const emptyUnread = (): ChatUnread => ({
   quiet: false,
   strangers: 0,
   friendRequests: 0,
+  notifications: 0,
   mutedUntil: "",
   paused: false,
 });
@@ -164,6 +165,28 @@ const setMuted = async (id: string, muted: boolean) => {
   }
 };
 
+/** 标为完成（收进「已完成」，同时读完）/ 移回消息列表 */
+const setDone = async (id: string, done: boolean) => {
+  const conversation = conversationOf(id);
+  const before = conversation ? { ...conversation } : undefined;
+  if (conversation) {
+    conversation.done = done;
+    if (done) conversation.unread = 0;
+  }
+  try {
+    await updateConversationSetting(id, { done });
+    refreshUnread();
+    return true;
+  } catch (error) {
+    if (conversation && before) {
+      conversation.done = before.done;
+      conversation.unread = before.unread;
+    }
+    toastError(error, "设置失败");
+    return false;
+  }
+};
+
 const deleteConversation = async (id: string) => {
   await removeConversation(id);
   conversations.value = conversations.value.filter((item) => item.id !== id);
@@ -265,6 +288,8 @@ const applyMessage = (incoming: ChatMessage) => {
   if (!lastId || !incoming.id || !isAfter(lastId, incoming.id)) {
     conversation.lastMessage = incoming;
     conversation.lastMessageTime = incoming.createTime;
+    // 有新消息就不算完成了（后端也这么算），回到消息列表
+    if (incoming.id) conversation.done = false;
   }
   const mine = incoming.senderId === me.value;
   if (
@@ -524,6 +549,9 @@ const subscribe = () => {
       if (conversationsLoaded.value) void loadConversations();
       refreshUnread();
     }),
+    // 通知的列表在 useNotifications，这里只管侧栏的数字
+    onRealtime("notification", () => refreshUnread()),
+    onRealtime("notification-state", () => refreshUnread()),
   ];
 };
 
@@ -582,6 +610,7 @@ export function useChat() {
     openWith,
     setPinned,
     setMuted,
+    setDone,
     deleteConversation,
     loadLatest,
     loadOlder,

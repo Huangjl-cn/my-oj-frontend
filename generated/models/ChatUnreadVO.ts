@@ -24,6 +24,10 @@ export type ChatUnreadVO = {
      */
     friendRequests?: number;
     /**
+     * 没读的通知条数
+     */
+    notifications?: number;
+    /**
      * 我被禁止私信到什么时候；没禁为空
      */
     mutedUntil?: string;

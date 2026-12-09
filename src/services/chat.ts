@@ -64,6 +64,8 @@ export type Conversation = {
   state: ConversationState;
   pinned: boolean;
   muted: boolean;
+  /** 标为完成了（之后没有新消息）：收在「已完成」里 */
+  done: boolean;
   unread: number;
   lastReadId: string;
   lastMessage: ChatMessage | null;
@@ -79,6 +81,8 @@ export type ChatUnread = {
   quiet: boolean;
   strangers: number;
   friendRequests: number;
+  /** 没读的通知 */
+  notifications: number;
   /** 我被禁止私信到什么时候；没禁为空 */
   mutedUntil: string;
   /** 我被多人举报、还没处理完：不能给陌生人发消息 */
@@ -149,6 +153,7 @@ export const normalizeConversation = (raw: ConversationVO): Conversation => {
     state,
     pinned: Boolean(raw.pinned),
     muted: Boolean(raw.muted),
+    done: Boolean(raw.done),
     unread: Math.max(0, Number(raw.unread) || 0),
     lastReadId: text(raw.lastReadId) || "0",
     lastMessage: raw.lastMessage ? normalizeMessage(raw.lastMessage) : null,
@@ -163,6 +168,7 @@ export const normalizeUnread = (raw?: ChatUnreadVO | null): ChatUnread => ({
   quiet: Boolean(raw?.quiet),
   strangers: Math.max(0, Number(raw?.strangers) || 0),
   friendRequests: Math.max(0, Number(raw?.friendRequests) || 0),
+  notifications: Math.max(0, Number(raw?.notifications) || 0),
   mutedUntil: text(raw?.mutedUntil),
   paused: Boolean(raw?.paused),
 });
@@ -182,9 +188,9 @@ export const newClientId = () =>
 export const conversationName = (conversation: Conversation) =>
   conversation.remark || conversation.peer?.userName || "已注销用户";
 
-/** 侧栏红点：数字是未读消息加好友申请；没数字但有免打扰、陌生人的未读时只亮小圆点 */
+/** 侧栏红点：数字是未读消息、好友申请和没读的通知；没数字但有免打扰、陌生人的未读时只亮小圆点 */
 export const unreadBadge = (unread: ChatUnread) => {
-  const count = unread.messages + unread.friendRequests;
+  const count = unread.messages + unread.friendRequests + unread.notifications;
   return { count, dot: count === 0 && unread.quiet };
 };
 
@@ -212,14 +218,29 @@ export const messagePreview = (
     .trim();
 };
 
+/** 按最后一条消息的时间，新的在前 */
+const byTime = (a: Conversation, b: Conversation) => {
+  const ta = Date.parse(a.lastMessageTime) || 0;
+  const tb = Date.parse(b.lastMessageTime) || 0;
+  return tb - ta || compareIds(b.id, a.id);
+};
+
+/**
+ * 消息页左边的三堆：消息列表、陌生人消息（对方先发、我还没回）、已完成。
+ * 完成的不管是不是陌生人都只在「已完成」里；来了新消息后端就不再算完成
+ */
+export const splitConversations = (list: Conversation[]) => ({
+  main: list.filter((item) => !item.done && item.state !== "request"),
+  strangers: list.filter((item) => !item.done && item.state === "request"),
+  // 已完成里不管置顶，只按时间
+  done: list.filter((item) => item.done).sort(byTime),
+});
+
 /** 置顶的在前，其余按最后一条消息的时间，新的在前 */
 export const sortConversations = (list: Conversation[]) =>
-  [...list].sort((a, b) => {
-    if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
-    const ta = Date.parse(a.lastMessageTime) || 0;
-    const tb = Date.parse(b.lastMessageTime) || 0;
-    return tb - ta || compareIds(b.id, a.id);
-  });
+  [...list].sort((a, b) =>
+    a.pinned !== b.pinned ? (a.pinned ? -1 : 1) : byTime(a, b)
+  );
 
 const formatUntil = (value: string) => {
   const date = new Date(value);
@@ -586,7 +607,7 @@ export const openConversationWith = async (userId: ApiId) =>
 
 export const updateConversationSetting = async (
   conversationId: ApiId,
-  setting: { pinned?: boolean; muted?: boolean }
+  setting: { pinned?: boolean; muted?: boolean; done?: boolean }
 ) =>
   unwrap(
     await ChatControllerService.updateChatConversation({

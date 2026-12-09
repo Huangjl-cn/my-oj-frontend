@@ -84,6 +84,18 @@
               {{ conversation.muted ? "取消免打扰" : "免打扰" }}
             </button>
             <button
+              class="menu-item"
+              type="button"
+              role="menuitem"
+              @click="choose(toggleDone)"
+            >
+              <AppIcon
+                :name="conversation.done ? 'undo' : 'check'"
+                :size="16"
+              />
+              {{ conversation.done ? "移回消息" : "完成" }}
+            </button>
+            <button
               v-if="conversation.state === 'friend'"
               class="menu-item"
               type="button"
@@ -429,6 +441,8 @@ const togglePin = () =>
   chat.setPinned(props.conversation.id, !props.conversation.pinned);
 const toggleMute = () =>
   chat.setMuted(props.conversation.id, !props.conversation.muted);
+const toggleDone = () =>
+  chat.setDone(props.conversation.id, !props.conversation.done);
 
 /** 举报他的昵称、头像、简介（举报某条消息在消息上） */
 const reportPeer = () => {

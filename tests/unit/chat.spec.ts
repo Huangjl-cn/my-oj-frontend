@@ -11,9 +11,11 @@ import {
   mergeMessages,
   messagePreview,
   normalizeConversation,
+  normalizeUnread,
   parseMessageText,
   saveDraft,
   sortConversations,
+  splitConversations,
   unreadBadge,
 } from "@/services/chat";
 import { withCount } from "@/utils/titleBadge";
@@ -65,6 +67,13 @@ describe("normalizing", () => {
   it("has no peer when the account is gone", () => {
     expect(normalizeConversation({ state: "gone" }).peer).toBeNull();
   });
+
+  it("reads done and the notification count", () => {
+    expect(normalizeConversation({ done: true }).done).toBe(true);
+    expect(normalizeConversation({}).done).toBe(false);
+    expect(normalizeUnread({ notifications: 2 }).notifications).toBe(2);
+    expect(normalizeUnread(null).notifications).toBe(0);
+  });
 });
 
 describe("ids", () => {
@@ -76,17 +85,18 @@ describe("ids", () => {
 });
 
 describe("badge", () => {
-  it("counts messages and friend requests", () => {
+  it("counts messages, friend requests and notifications", () => {
     expect(
       unreadBadge({
         messages: 3,
         quiet: true,
         strangers: 1,
         friendRequests: 2,
+        notifications: 1,
         mutedUntil: "",
         paused: false,
       })
-    ).toEqual({ count: 5, dot: false });
+    ).toEqual({ count: 6, dot: false });
   });
 
   it("shows only a dot for muted chats and strangers", () => {
@@ -96,6 +106,7 @@ describe("badge", () => {
         quiet: true,
         strangers: 1,
         friendRequests: 0,
+        notifications: 0,
         mutedUntil: "",
         paused: false,
       })
@@ -106,6 +117,41 @@ describe("badge", () => {
     expect(withCount("MyOJ", 3)).toBe("(3) MyOJ");
     expect(withCount("(3) MyOJ", 120)).toBe("(99+) MyOJ");
     expect(withCount("(3) 两数之和 · MyOJ", 0)).toBe("两数之和 · MyOJ");
+  });
+});
+
+describe("done", () => {
+  it("keeps done chats, strangers included, only in 已完成, newest first", () => {
+    const at = (minute: number) =>
+      new Date(2026, 11, 9, 10, minute).toISOString();
+    const list = sortConversations([
+      conversation({ id: "1", state: "friend", lastMessageTime: at(1) }),
+      conversation({ id: "2", state: "request", lastMessageTime: at(2) }),
+      conversation({
+        id: "3",
+        state: "request",
+        done: true,
+        lastMessageTime: at(3),
+      }),
+      conversation({
+        id: "4",
+        state: "friend",
+        done: true,
+        pinned: true,
+        lastMessageTime: at(0),
+      }),
+      conversation({
+        id: "5",
+        state: "friend",
+        done: true,
+        lastMessageTime: at(5),
+      }),
+    ]);
+    const groups = splitConversations(list);
+    expect(groups.main.map((item) => item.id)).toEqual(["1"]);
+    expect(groups.strangers.map((item) => item.id)).toEqual(["2"]);
+    // 已完成里不管置顶，只按时间
+    expect(groups.done.map((item) => item.id)).toEqual(["5", "3", "4"]);
   });
 });
 
