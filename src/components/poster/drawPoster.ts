@@ -1,7 +1,7 @@
 /**
  * 把海报画到画布上：上面是介绍页那片海（同一个渲染器画一帧静止的），下面一块面板放内容，
  * 底部是头像、名字、日期和二维码。颜色、字体都从 tokens.css 取，跟着当前的浅色 / 深色主题。
- * 尺寸固定 1080 × 1440（3:4），手机上看、发朋友圈都合适。
+ * 尺寸固定 1080 × 1440（3:4），手机上看、发朋友圈都合适；面板按内容的高度往下收，内容少就多露一点海。
  */
 import sloganFontUrl from "@/assets/fonts/slogan-serif.woff2";
 import {
@@ -24,26 +24,51 @@ import {
   qrMatrix,
   wrapLines,
 } from "@/services/poster";
-import { DIFFICULTY_LABELS, Difficulty } from "@/utils/difficulty";
 import {
-  formatJudgeMemory,
   formatBeatPercent,
+  formatJudgeMemory,
 } from "@/services/questionSubmit";
+import { DIFFICULTY_LABELS, Difficulty } from "@/utils/difficulty";
 
 export const POSTER_WIDTH = 1080;
 export const POSTER_HEIGHT = 1440;
 
-const SLOGAN = "在题海里，慢慢游。";
+/** 标语按逗号分两段画：中文标点要半宽（同介绍页的 halt），画布做不到，自己算位置 */
+const SLOGAN = ["在题海里，", "慢慢游。"] as const;
 const SLOGAN_BASELINE = 262;
-/** 海的高度；面板压住它底下的 60px */
-const SEA_HEIGHT = 620;
-const PANEL = { x: 48, y: 560, w: 984, h: 832, r: 44, pad: 64 };
-const INNER_X = PANEL.x + PANEL.pad;
-const INNER_W = PANEL.w - PANEL.pad * 2;
-const CONTENT_TOP = PANEL.y + PANEL.pad;
+const SLOGAN_SIZE = 64;
+
+const PANEL_X = 48;
+const PANEL_W = 984;
+const PANEL_BOTTOM = 1392;
+const PANEL_R = 44;
+const PAD = 64;
+const INNER_X = PANEL_X + PAD;
+const INNER_W = PANEL_W - PAD * 2;
 const QR_SIZE = 140;
-const QR_Y = PANEL.y + PANEL.h - 56 - 30 - QR_SIZE;
+const QR_Y = PANEL_BOTTOM - 56 - 30 - QR_SIZE;
 const FOOT_LINE_Y = QR_Y - 40;
+/** 内容的底边：分隔线上方留 44px */
+const CONTENT_BOTTOM = FOOT_LINE_Y - 44;
+/** 面板压住海的下沿这么多 */
+const SEA_OVERLAP = 60;
+/** 面板顶边的范围 */
+const PANEL_TOP_MIN = 500;
+const PANEL_TOP_MAX = 700;
+
+// 竖直方向：都从内容的顶边算
+const KICKER_BASELINE = 30;
+const TITLE_BASELINE = 126;
+const TITLE_LINE = 78;
+const META_GAP = 62;
+const TITLE_SIZE = 60;
+/** 大数字（128px）的基线离上一行的基线 */
+const BIG_NUMBER_GAP = 150;
+/** 日历格子 */
+const CELL = 22;
+const CELL_GAP = 5;
+const CALENDAR_HEIGHT = 7 * CELL + 6 * CELL_GAP;
+
 /** 海里的时间点：静止的一帧，浪和鸭鸭的样子固定 */
 const SEA_TIME = 3;
 
@@ -63,6 +88,9 @@ type Colors = Record<
 >;
 
 type Theme = { dark: boolean; colors: Colors; sans: string; mono: string };
+
+/** 排好的版面：面板顶边、内容顶边、题目折好的行 */
+type Layout = { panelTop: number; top: number; titleLines: string[] };
 
 const readTheme = (): Theme => {
   const style = getComputedStyle(document.documentElement);
@@ -145,20 +173,57 @@ const roundRect = (
   ctx.roundRect(x, y, w, h, r);
 };
 
+// ===== 排版 =====
+
+/** 内容有多高（从内容顶边到最后一行字的底下） */
+const contentHeight = (poster: Poster, titleLines: number) => {
+  const extra = TITLE_LINE * Math.max(0, titleLines - 1);
+  if (poster.kind === "submission") {
+    // 标题、一行小字、三个数（名字 + 数字）
+    return TITLE_BASELINE + extra + META_GAP + 100 + 66 + 14;
+  }
+  if (poster.kind === "list") {
+    // 标题、大数字、难度条和图例
+    return TITLE_BASELINE + extra + BIG_NUMBER_GAP + 34 + 16 + 44 + 12;
+  }
+  // 大数字、难度条和图例、日历
+  return 162 + 34 + 16 + 44 + 34 + CALENDAR_HEIGHT + 10;
+};
+
+const layoutPoster = (
+  ctx: CanvasRenderingContext2D,
+  theme: Theme,
+  poster: Poster
+): Layout => {
+  ctx.font = font(700, TITLE_SIZE, theme.sans);
+  const titleLines =
+    poster.kind === "stats"
+      ? []
+      : wrapLines(poster.title, INNER_W, (v) => ctx.measureText(v).width, 2);
+  const wanted =
+    CONTENT_BOTTOM - contentHeight(poster, titleLines.length) - PAD;
+  const panelTop = Math.min(PANEL_TOP_MAX, Math.max(PANEL_TOP_MIN, wanted));
+  return { panelTop, top: panelTop + PAD, titleLines };
+};
+
 // ===== 上半部分：海、标语 =====
 
-const drawSea = async (ctx: CanvasRenderingContext2D, theme: Theme) => {
+const drawSea = async (
+  ctx: CanvasRenderingContext2D,
+  theme: Theme,
+  height: number
+) => {
   const sea = document.createElement("canvas");
   try {
     const renderer = new SeaRenderer(sea);
     renderer.setPalette(readScenePalette(theme.dark), theme.dark);
-    renderer.resize(POSTER_WIDTH, SEA_HEIGHT);
+    renderer.resize(POSTER_WIDTH, height);
     // 标语的顶边：月亮 / 太阳要在它上方
-    renderer.setTextTop(SLOGAN_BASELINE - 64);
+    renderer.setTextTop(SLOGAN_BASELINE - SLOGAN_SIZE);
     renderer.render(SEA_TIME);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(sea, 0, 0, POSTER_WIDTH, SEA_HEIGHT);
+    ctx.drawImage(sea, 0, 0, POSTER_WIDTH, height);
   } catch {
     // 画不了海就只剩底色
   }
@@ -167,15 +232,15 @@ const drawSea = async (ctx: CanvasRenderingContext2D, theme: Theme) => {
     const pattern = ctx.createPattern(await loadImage(grain), "repeat");
     if (pattern) {
       ctx.fillStyle = pattern;
-      ctx.fillRect(0, 0, POSTER_WIDTH, SEA_HEIGHT);
+      ctx.fillRect(0, 0, POSTER_WIDTH, height);
     }
   }
   // 海的下沿淡进底色
-  const fade = ctx.createLinearGradient(0, SEA_HEIGHT - 140, 0, SEA_HEIGHT);
+  const fade = ctx.createLinearGradient(0, height - 140, 0, height);
   fade.addColorStop(0, withAlpha(theme.colors.bg, 0));
   fade.addColorStop(1, withAlpha(theme.colors.bg, 1));
   ctx.fillStyle = fade;
-  ctx.fillRect(0, SEA_HEIGHT - 140, POSTER_WIDTH, 140);
+  ctx.fillRect(0, height - 140, POSTER_WIDTH, 140);
 };
 
 const drawHeading = (ctx: CanvasRenderingContext2D, theme: Theme) => {
@@ -188,27 +253,39 @@ const drawHeading = (ctx: CanvasRenderingContext2D, theme: Theme) => {
   ctx.font = font(600, 36, theme.sans);
   ctx.textAlign = "left";
   ctx.fillText("MyOJ", 64, 92);
-  ctx.font = `400 64px "MyOJ Slogan", "Noto Serif SC", "Songti SC", serif`;
-  ctx.textAlign = "center";
-  ctx.fillText(SLOGAN, POSTER_WIDTH / 2, SLOGAN_BASELINE);
+
+  ctx.font = `400 ${SLOGAN_SIZE}px "MyOJ Slogan", "Noto Serif SC", "Songti SC", serif`;
+  const [first, second] = SLOGAN;
+  // 逗号、句号只占半个字：第二段往左挪半个逗号，居中时也不算句号的后半
+  const half = (mark: string) => ctx.measureText(mark).width / 2;
+  const firstWidth = ctx.measureText(first).width - half("，");
+  const total = firstWidth + ctx.measureText(second).width - half("。");
+  const x = (POSTER_WIDTH - total) / 2;
+  ctx.fillText(first, x, SLOGAN_BASELINE);
+  ctx.fillText(second, x + firstWidth, SLOGAN_BASELINE);
   ctx.restore();
 };
 
 // ===== 面板 =====
 
-const drawPanel = (ctx: CanvasRenderingContext2D, theme: Theme) => {
+const drawPanel = (
+  ctx: CanvasRenderingContext2D,
+  theme: Theme,
+  top: number
+) => {
+  const height = PANEL_BOTTOM - top;
   ctx.save();
   ctx.shadowColor = theme.dark ? "rgb(0 0 0 / 55%)" : "rgb(24 24 27 / 14%)";
   ctx.shadowBlur = 48;
   ctx.shadowOffsetY = 12;
   ctx.fillStyle = theme.colors.panel;
-  roundRect(ctx, PANEL.x, PANEL.y, PANEL.w, PANEL.h, PANEL.r);
+  roundRect(ctx, PANEL_X, top, PANEL_W, height, PANEL_R);
   ctx.fill();
   ctx.restore();
   if (theme.dark) {
     ctx.strokeStyle = theme.colors.line;
     ctx.lineWidth = 2;
-    roundRect(ctx, PANEL.x + 1, PANEL.y + 1, PANEL.w - 2, PANEL.h - 2, PANEL.r);
+    roundRect(ctx, PANEL_X + 1, top + 1, PANEL_W - 2, height - 2, PANEL_R);
     ctx.stroke();
   }
 };
@@ -218,9 +295,10 @@ const drawKicker = (
   ctx: CanvasRenderingContext2D,
   theme: Theme,
   poster: Poster,
+  top: number,
   right?: string
 ) => {
-  const y = CONTENT_TOP + 30;
+  const y = top + KICKER_BASELINE;
   const done = poster.kind !== "stats";
   let x = INNER_X;
   if (done) {
@@ -257,25 +335,25 @@ const drawKicker = (
   }
 };
 
-/** 大标题：最多两行；返回最后一行的基线 */
+/** 大标题（已经折好行）；返回最后一行的基线 */
 const drawTitle = (
   ctx: CanvasRenderingContext2D,
   theme: Theme,
-  title: string
+  lines: string[],
+  top: number
 ) => {
   ctx.textAlign = "left";
   ctx.fillStyle = theme.colors.ink;
-  ctx.font = font(700, 60, theme.sans);
-  const lines = wrapLines(title, INNER_W, (v) => ctx.measureText(v).width, 2);
-  let y = CONTENT_TOP + 30 + 96;
+  ctx.font = font(700, TITLE_SIZE, theme.sans);
+  let y = top + TITLE_BASELINE;
   lines.forEach((line, index) => {
-    if (index > 0) y += 78;
+    if (index > 0) y += TITLE_LINE;
     ctx.fillText(line, INNER_X, y);
   });
   return y;
 };
 
-/** 一行淡色的小字，几段之间用「·」隔开；第一段可以带颜色（难度） */
+/** 一行淡色的小字，几段之间用「·」隔开；某一段可以带颜色（难度） */
 const drawMeta = (
   ctx: CanvasRenderingContext2D,
   theme: Theme,
@@ -305,35 +383,34 @@ const drawMeta = (
   });
 };
 
-/** 难度条和下面的图例；返回图例的基线 */
+/** 难度条（top 是条的顶边）和下面的图例；返回图例的基线 */
 const drawDifficulty = (
   ctx: CanvasRenderingContext2D,
   theme: Theme,
-  y: number,
-  counts: DifficultyCounts,
-  width = INNER_W
+  top: number,
+  counts: DifficultyCounts
 ) => {
   const height = 16;
-  roundRect(ctx, INNER_X, y, width, height, height / 2);
+  roundRect(ctx, INNER_X, top, INNER_W, height, height / 2);
   ctx.fillStyle = theme.colors.fillStrong;
   ctx.fill();
   ctx.save();
-  roundRect(ctx, INNER_X, y, width, height, height / 2);
+  roundRect(ctx, INNER_X, top, INNER_W, height, height / 2);
   ctx.clip();
   for (const segment of difficultySegments(counts)) {
     ctx.fillStyle = theme.colors[segment.key];
-    const from = INNER_X + segment.from * width;
+    const from = INNER_X + segment.from * INNER_W;
     // 段与段之间留 3px 缝
     ctx.fillRect(
       from,
-      y,
-      Math.max(0, (segment.to - segment.from) * width - 3),
+      top,
+      Math.max(0, (segment.to - segment.from) * INNER_W - 3),
       height
     );
   }
   ctx.restore();
 
-  const baseline = y + height + 44;
+  const baseline = top + height + 44;
   let x = INNER_X;
   ctx.textAlign = "left";
   (["easy", "medium", "hard"] as Difficulty[]).forEach((key) => {
@@ -381,13 +458,14 @@ const drawMetric = (
   x: number,
   y: number,
   label: string,
-  value: string
+  value: string,
+  color = theme.colors.ink
 ) => {
   ctx.textAlign = "left";
   ctx.fillStyle = theme.colors.faint;
   ctx.font = font(500, 26, theme.sans);
   ctx.fillText(label, x, y);
-  ctx.fillStyle = theme.colors.ink;
+  ctx.fillStyle = color;
   ctx.font = font(600, 50, theme.mono);
   ctx.fillText(value, x, y + 66);
 };
@@ -395,10 +473,11 @@ const drawMetric = (
 const drawSubmission = (
   ctx: CanvasRenderingContext2D,
   theme: Theme,
-  poster: Extract<Poster, { kind: "submission" }>
+  poster: Extract<Poster, { kind: "submission" }>,
+  layout: Layout
 ) => {
-  drawKicker(ctx, theme, poster);
-  const titleBottom = drawTitle(ctx, theme, poster.title);
+  drawKicker(ctx, theme, poster, layout.top);
+  const titleBottom = drawTitle(ctx, theme, layout.titleLines, layout.top);
   const meta: { text: string; color?: string }[] = [];
   if (poster.difficulty) {
     meta.push({
@@ -408,24 +487,30 @@ const drawSubmission = (
   }
   meta.push(...poster.tags.slice(0, 2).map((text) => ({ text })));
   if (poster.language) meta.push({ text: poster.language });
-  drawMeta(ctx, theme, titleBottom + 62, meta);
+  const metaBaseline = titleBottom + META_GAP;
+  drawMeta(ctx, theme, metaBaseline, meta);
 
-  const metrics: [string, string][] = [
+  const metrics: [string, string, string?][] = [
     ["用时", poster.time != null ? `${poster.time} ms` : "--"],
     ["内存", formatJudgeMemory(poster.memory)],
   ];
   if (poster.beatPercent != null) {
-    metrics.push(["超过", formatBeatPercent(poster.beatPercent)]);
+    metrics.push([
+      "超过",
+      formatBeatPercent(poster.beatPercent),
+      theme.colors.success,
+    ]);
   }
-  const column = INNER_W / metrics.length;
-  metrics.forEach(([label, value], index) =>
+  const column = INNER_W / 3;
+  metrics.forEach(([label, value, color], index) =>
     drawMetric(
       ctx,
       theme,
       INNER_X + column * index,
-      FOOT_LINE_Y - 116,
+      metaBaseline + 100,
       label,
-      value
+      value,
+      color
     )
   );
 };
@@ -435,37 +520,38 @@ const LIST_KIND = { official: "官方题单", own: "我的题单" };
 const drawList = (
   ctx: CanvasRenderingContext2D,
   theme: Theme,
-  poster: Extract<Poster, { kind: "list" }>
+  poster: Extract<Poster, { kind: "list" }>,
+  layout: Layout
 ) => {
   drawKicker(
     ctx,
     theme,
     poster,
+    layout.top,
     poster.official ? LIST_KIND.official : LIST_KIND.own
   );
-  drawTitle(ctx, theme, poster.title);
-  const legend = FOOT_LINE_Y - 56;
-  drawDifficulty(ctx, theme, legend - 60, poster.difficulty);
-  drawBigNumber(ctx, theme, legend - 104, poster.count, "道题全部通过");
+  const titleBottom = drawTitle(ctx, theme, layout.titleLines, layout.top);
+  const numberBaseline = titleBottom + BIG_NUMBER_GAP;
+  drawBigNumber(ctx, theme, numberBaseline, poster.count, "道题全部通过");
+  drawDifficulty(ctx, theme, numberBaseline + 34, poster.difficulty);
 };
-
-const CELL = 22;
-const CELL_GAP = 5;
 
 const drawStats = (
   ctx: CanvasRenderingContext2D,
   theme: Theme,
-  poster: Extract<Poster, { kind: "stats" }>
+  poster: Extract<Poster, { kind: "stats" }>,
+  layout: Layout
 ) => {
   drawKicker(
     ctx,
     theme,
     poster,
+    layout.top,
     poster.tags.length
       ? `擅长 ${poster.tags.slice(0, 3).join(" · ")}`
       : undefined
   );
-  const numberBaseline = CONTENT_TOP + 30 + 132;
+  const numberBaseline = layout.top + 162;
   drawBigNumber(ctx, theme, numberBaseline, poster.solved, "题");
   const legend = drawDifficulty(
     ctx,
@@ -578,20 +664,20 @@ const drawFooter = async (
     ctx.stroke();
   }
   const modules = qrMatrix(posterLink(poster));
-  const inner = QR_SIZE - 20;
-  const cell = Math.floor(inner / modules.length);
-  const offset = qrX + (QR_SIZE - cell * modules.length) / 2;
+  const cell = Math.floor((QR_SIZE - 20) / modules.length);
+  const offsetX = qrX + (QR_SIZE - cell * modules.length) / 2;
   const offsetY = QR_Y + (QR_SIZE - cell * modules.length) / 2;
   ctx.fillStyle = "#18181b";
   modules.forEach((row, r) =>
     row.forEach((dark, c) => {
-      if (dark) ctx.fillRect(offset + c * cell, offsetY + r * cell, cell, cell);
+      if (dark)
+        ctx.fillRect(offsetX + c * cell, offsetY + r * cell, cell, cell);
     })
   );
-  ctx.textAlign = "center";
+  ctx.textAlign = "right";
   ctx.fillStyle = theme.colors.faint;
   ctx.font = font(500, 22, theme.sans);
-  ctx.fillText(posterCaption(poster), qrX + QR_SIZE / 2, QR_Y + QR_SIZE + 34);
+  ctx.fillText(posterCaption(poster), qrX + QR_SIZE, QR_Y + QR_SIZE + 34);
 };
 
 /** 画一张海报，返回 PNG */
@@ -603,14 +689,15 @@ export const drawPoster = async (poster: Poster): Promise<Blob> => {
   canvas.height = POSTER_HEIGHT;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("浏览器画不了图");
+  const layout = layoutPoster(ctx, theme, poster);
   ctx.fillStyle = theme.colors.bg;
   ctx.fillRect(0, 0, POSTER_WIDTH, POSTER_HEIGHT);
-  await drawSea(ctx, theme);
+  await drawSea(ctx, theme, layout.panelTop + SEA_OVERLAP);
   drawHeading(ctx, theme);
-  drawPanel(ctx, theme);
-  if (poster.kind === "submission") drawSubmission(ctx, theme, poster);
-  else if (poster.kind === "list") drawList(ctx, theme, poster);
-  else drawStats(ctx, theme, poster);
+  drawPanel(ctx, theme, layout.panelTop);
+  if (poster.kind === "submission") drawSubmission(ctx, theme, poster, layout);
+  else if (poster.kind === "list") drawList(ctx, theme, poster, layout);
+  else drawStats(ctx, theme, poster, layout);
   await drawFooter(ctx, theme, poster);
   return new Promise((resolve, reject) =>
     canvas.toBlob(
