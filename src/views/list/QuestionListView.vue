@@ -25,6 +25,16 @@
           >已通过 {{ solvedCount }} / {{ detail.questions.length }}</span
         >
         <button
+          v-if="allSolved"
+          class="icon-btn tip-down"
+          type="button"
+          data-tip="生成海报"
+          aria-label="生成海报"
+          @click="poster"
+        >
+          <AppIcon name="image" :size="17" />
+        </button>
+        <button
           v-if="!mine"
           class="btn sm"
           type="button"
@@ -201,7 +211,9 @@ import ProblemStatusIcon from "@/components/problem/ProblemStatusIcon.vue";
 import ListFormDialog from "@/components/questionList/ListFormDialog.vue";
 import AppIcon from "@/components/ui/AppIcon.vue";
 import { useMyProgress } from "@/composables/useMyProgress";
+import { openOwnPoster } from "@/composables/usePoster";
 import { openShare } from "@/composables/useShare";
+import { countDifficulty } from "@/services/poster";
 import { setListContext } from "@/services/problemNavigation";
 import { formatAcceptanceRate } from "@/services/questionProgress";
 import {
@@ -273,6 +285,27 @@ const solvedCount = computed(
       (item) => statusOf(item.questionId) === "passed"
     ).length ?? 0
 );
+
+/** 全部通过了：可以生成「刷完题单」的海报 */
+const allSolved = computed(
+  () =>
+    detail.value != null &&
+    detail.value.questions.length > 0 &&
+    solvedCount.value === detail.value.questions.length
+);
+
+const poster = () => {
+  if (!detail.value) return;
+  const { list, questions } = detail.value;
+  openOwnPoster({
+    kind: "list",
+    listId: list.id,
+    title: list.title,
+    official: list.type === "official",
+    count: questions.length,
+    difficulty: countDifficulty(questions.map((item) => item.tags)),
+  });
+};
 
 const load = async () => {
   loading.value = true;

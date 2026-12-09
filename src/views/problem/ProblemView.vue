@@ -176,8 +176,24 @@
               >
                 <AppIcon name="share" :size="18" />
               </button>
+              <button
+                class="icon-btn tip-down tip-end"
+                type="button"
+                data-tip="反馈问题"
+                aria-label="反馈问题"
+                @click="feedbackOpen = true"
+              >
+                <AppIcon name="message-alert" :size="18" />
+              </button>
             </template>
           </ProblemStatement>
+          <FeedbackDialog
+            v-if="isLoggedIn && questionId != null"
+            v-model:visible="feedbackOpen"
+            :question-id="questionId"
+            :question-title="question.title || ''"
+            :language="editor.language"
+          />
           <div v-else-if="tab === 'solution'" class="solution">
             <div v-if="solution.text && shareable" class="solution-bar">
               <button
@@ -216,7 +232,9 @@
             :tab="activeDetailTab"
             :language-options="editor.languageOptions"
             :shareable="shareable"
+            :posterable="shareable"
             :question-title="question.title || ''"
+            :question-tags="question.tags || []"
           />
         </template>
         <div v-else-if="loadError" class="missing">
@@ -350,7 +368,12 @@
         </p>
       </div>
 
-      <VerdictDock v-if="judge.visible" :judge="judge" />
+      <VerdictDock
+        v-if="judge.visible"
+        :judge="judge"
+        :posterable="shareable"
+        @poster="openJudgePoster"
+      />
 
       <CompanionPet
         v-if="
@@ -430,6 +453,7 @@ import DuckFlight from "@/components/companion/DuckFlight.vue";
 import { useDuckFlight } from "@/composables/useDuckFlight";
 import { PetActivity, usePetBehavior } from "@/composables/usePetBehavior";
 import SelectionAskBox from "@/components/companion/SelectionAskBox.vue";
+import FeedbackDialog from "@/components/problem/FeedbackDialog.vue";
 import MySubmissionList from "@/components/problem/MySubmissionList.vue";
 import PaneResizer from "@/components/problem/PaneResizer.vue";
 import ProblemListDrawer from "@/components/problem/ProblemListDrawer.vue";
@@ -453,6 +477,7 @@ import { useProblemLayout } from "@/composables/problem/useProblemLayout";
 import { useCompanion } from "@/composables/useCompanion";
 import { useFavorites } from "@/composables/useFavorites";
 import { useMyProgress } from "@/composables/useMyProgress";
+import { openSubmissionPoster } from "@/composables/usePoster";
 import { openShare } from "@/composables/useShare";
 import { ApiId, parseRouteApiId, toGeneratedApiId } from "@/services/apiId";
 import {
@@ -462,6 +487,7 @@ import {
 } from "@/services/problemNavigation";
 import { getQuestionProgressState } from "@/services/questionProgress";
 import { reviewStatusOf } from "@/services/questionReview";
+import { getLanguageShortText } from "@/services/questionStarterCode";
 import {
   getJudgeResultPresentation,
   isJudging,
@@ -516,6 +542,26 @@ const shareable = computed(
     question.value != null &&
     reviewStatusOf(question.value.reviewStatus) === "approved"
 );
+// 题目有问题：反馈给管理员
+const feedbackOpen = ref(false);
+
+// 刚通过的这次提交：生成海报
+const openJudgePoster = () => {
+  if (!question.value || questionId.value == null) return;
+  const info = judge.result?.judgeInfo;
+  openSubmissionPoster({
+    questionId: String(questionId.value),
+    title: question.value.title || "",
+    tags: question.value.tags,
+    language: getLanguageShortText(
+      judge.rank?.language ?? editor.language,
+      editor.languageOptions
+    ),
+    time: info?.time,
+    memory: info?.memory,
+    beatPercent: judge.timeBeatPercent,
+  });
+};
 const shareQuestion = (type: "question" | "solution") => {
   if (!question.value || questionId.value == null) return;
   openShare({

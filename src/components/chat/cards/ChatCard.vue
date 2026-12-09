@@ -67,9 +67,11 @@ const emit = defineEmits<{
 const meta = computed(() => CARD_META[props.card.type]);
 const body = computed(() => BODIES[props.card.type]);
 
-/** 战绩只是一张图，点了没有去处 */
+/** 战绩点开去对方主页的「和我比」；很早的战绩卡片不知道是谁的，不能点 */
 const clickable = computed(
-  () => props.card.available && props.card.type !== "stats"
+  () =>
+    props.card.available &&
+    (props.card.type !== "stats" || !!props.card.authorId)
 );
 
 const goneText = computed(() =>

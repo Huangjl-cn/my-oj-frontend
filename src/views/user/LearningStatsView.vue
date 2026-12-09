@@ -11,6 +11,15 @@
           分享战绩
         </button>
         <button
+          class="icon-btn tip-down"
+          type="button"
+          data-tip="生成海报"
+          aria-label="生成海报"
+          @click="poster"
+        >
+          <AppIcon name="image" :size="18" />
+        </button>
+        <button
           class="icon-btn tip-down tip-end"
           type="button"
           data-tip="刷新"
@@ -334,6 +343,7 @@ import AppIcon from "@/components/ui/AppIcon.vue";
 import DifficultyBars from "@/components/user/DifficultyBars.vue";
 import SubmitCalendar from "@/components/user/SubmitCalendar.vue";
 import { useMyProgress } from "@/composables/useMyProgress";
+import { openOwnPoster } from "@/composables/usePoster";
 import { openShare } from "@/composables/useShare";
 import { useSubmitCalendar } from "@/composables/useSubmitCalendar";
 import {
@@ -460,6 +470,26 @@ onBeforeUnmount(() => {
 /** 战绩发给好友：数字由后端按现在算好存下来 */
 const shareStats = () =>
   openShare({ type: "stats", id: null, title: "我的做题战绩" });
+
+/** 战绩海报：通过数、难度、最近半年的日历、活跃和连续天数、通过最多的几个标签 */
+const poster = () =>
+  openOwnPoster({
+    kind: "stats",
+    solved: solved.value.all,
+    difficulty: {
+      easy: solved.value.easy,
+      medium: solved.value.medium,
+      hard: solved.value.hard,
+    },
+    activeDays: streaks.value.activeDays,
+    streak: streaks.value.current,
+    tags: [...stats.value.tags]
+      .filter((item) => item.solved > 0)
+      .sort((a, b) => b.solved - a.solved)
+      .slice(0, 3)
+      .map((item) => item.tag),
+    days: days.value,
+  });
 </script>
 
 <style scoped>
