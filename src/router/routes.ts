@@ -61,6 +61,8 @@ export const routes: Array<RouteRecordRaw> = [
     meta: {
       hideInMenu: true,
       layout: "bare",
+      // 空：标题用整站标题（pageTitle.ts）
+      title: "",
     },
   },
   {
@@ -78,6 +80,7 @@ export const routes: Array<RouteRecordRaw> = [
     meta: {
       hideInMenu: true,
       queryState: true,
+      title: "题库",
     },
   },
   {

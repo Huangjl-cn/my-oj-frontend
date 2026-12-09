@@ -1003,7 +1003,6 @@ onBeforeUnmount(() => {
   submissions.reset();
   if (formattedTimer) clearTimeout(formattedTimer);
   window.clearTimeout(animatingTimer);
-  document.title = "MyOJ";
 });
 </script>
 

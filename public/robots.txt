@@ -1,0 +1,16 @@
+# 搜索引擎只收录介绍页、题库和题目页；要登录的页面和后台不用抓。
+# /api/ 不能挡：谷歌渲染题目页时要靠它取题面。
+User-agent: *
+Disallow: /user/
+Disallow: /manage/
+Disallow: /my/
+Disallow: /add/
+Disallow: /update/
+Disallow: /profile
+Disallow: /noAuth
+Disallow: /lists
+Disallow: /notes
+Disallow: /messages
+Disallow: /stats
+Disallow: /u/
+Disallow: /question_submit
