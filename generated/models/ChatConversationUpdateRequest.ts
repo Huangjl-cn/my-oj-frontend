@@ -19,4 +19,8 @@ export type ChatConversationUpdateRequest = {
      * 免打扰
      */
     muted?: boolean;
+    /**
+     * 标为完成（收进「已完成」，同时读完）/ 移回消息列表；来了新消息自动回到列表
+     */
+    done?: boolean;
 };

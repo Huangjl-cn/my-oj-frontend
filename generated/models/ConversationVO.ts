@@ -32,6 +32,10 @@ export type ConversationVO = {
      */
     muted?: boolean;
     /**
+     * 标为完成了（之后没有新消息）：不在消息列表里，在「已完成」里
+     */
+    done?: boolean;
+    /**
      * 未读条数
      */
     unread?: number;
