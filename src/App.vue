@@ -7,6 +7,7 @@
       <template v-if="loggedInId">
         <ShareDialog />
         <ReportDialog />
+        <PosterDialog />
       </template>
     </template>
     <DiveTransition />
@@ -23,10 +24,12 @@ import checkAccess from "@/access/checkAccess";
 import DiveTransition from "@/components/brand/DiveTransition.vue";
 import ReportDialog from "@/components/chat/ReportDialog.vue";
 import ShareDialog from "@/components/chat/ShareDialog.vue";
+import PosterDialog from "@/components/poster/PosterDialog.vue";
 import { initChat, resetChat, useChat } from "@/composables/useChat";
 import { resetFriends } from "@/composables/useFriends";
 import { initPresence, resetPresence } from "@/composables/usePresence";
 import { start, stop } from "@/composables/useRealtime";
+import { closePoster } from "@/composables/usePoster";
 import { closeReport } from "@/composables/useReport";
 import { closeShare } from "@/composables/useShare";
 import { useTheme } from "@/composables/useTheme";
@@ -64,6 +67,7 @@ watch(
       resetPresence();
       closeShare();
       closeReport();
+      closePoster();
     }
   },
   { immediate: true }

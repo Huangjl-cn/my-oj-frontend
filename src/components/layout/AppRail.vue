@@ -167,6 +167,7 @@ import { RailMenuItem } from "@/components/layout/railMenu";
 import AppIcon from "@/components/ui/AppIcon.vue";
 import UserAvatar from "@/components/user/UserAvatar.vue";
 import { useChat } from "@/composables/useChat";
+import { usePendingFeedback } from "@/composables/usePendingFeedback";
 import { usePendingReports } from "@/composables/usePendingReports";
 import { usePendingReviews } from "@/composables/usePendingReviews";
 import { useSubmitCalendar } from "@/composables/useSubmitCalendar";
@@ -251,9 +252,11 @@ const authorItems: RailMenuItem[] = [
   { label: "我的题目", icon: "files", to: "/my/question" },
 ];
 
-// 管理员：「题目管理」上显示待审核的题数，有待审核的直接打开待审核列表；「举报处理」上是待处理的举报数
+// 管理员：「题目管理」上显示待审核的题数，有待审核的直接打开待审核列表；「题目反馈」「举报处理」上是待处理的条数
 const { count: pendingReviews, refresh: refreshPendingReviews } =
   usePendingReviews();
+const { count: pendingFeedback, refresh: refreshPendingFeedback } =
+  usePendingFeedback();
 const { count: pendingReports, refresh: refreshPendingReports } =
   usePendingReports();
 watch(
@@ -261,6 +264,7 @@ watch(
   (admin) => {
     if (admin) {
       void refreshPendingReviews();
+      void refreshPendingFeedback();
       void refreshPendingReports();
     }
   },
@@ -275,6 +279,12 @@ const adminItems = computed<RailMenuItem[]>(() => [
       ? "/manage/question/?review=pending"
       : "/manage/question/",
     badge: pendingReviews.value,
+  },
+  {
+    label: "题目反馈",
+    icon: "message-alert",
+    to: "/manage/feedback",
+    badge: pendingFeedback.value,
   },
   { label: "用户管理", icon: "users", to: "/manage/user" },
   { label: "图片管理", icon: "image", to: "/manage/image" },

@@ -21,6 +21,16 @@
       </span>
       <span class="actions">
         <button
+          v-if="posterable && tone === 'passed'"
+          class="icon-btn sm tip-up"
+          type="button"
+          data-tip="生成海报"
+          aria-label="生成海报"
+          @click="emit('poster')"
+        >
+          <AppIcon name="image" :size="15" />
+        </button>
+        <button
           v-if="hasDetails"
           class="icon-btn sm tip-up"
           type="button"
@@ -66,7 +76,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineProps, PropType } from "vue";
+import { computed, defineEmits, defineProps, PropType } from "vue";
 
 import FailedCaseDownload from "@/components/question/FailedCaseDownload.vue";
 import AppIcon from "@/components/ui/AppIcon.vue";
@@ -83,7 +93,11 @@ type JudgeState = {
 // 用运行时声明：Judge 是推导出来的复杂类型，避免 SFC 编译器去解析它
 const props = defineProps({
   judge: { type: Object as PropType<JudgeState>, required: true },
+  /** 通过后显示「生成海报」 */
+  posterable: { type: Boolean, default: false },
 });
+
+const emit = defineEmits<{ (event: "poster"): void }>();
 
 const tone = computed(() => props.judge.presentation.tone);
 

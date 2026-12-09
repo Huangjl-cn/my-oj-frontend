@@ -243,6 +243,7 @@
 import message from "@arco-design/web-vue/es/message";
 import { computed, defineEmits, defineProps, PropType, ref } from "vue";
 import { useRouter } from "vue-router";
+import { useStore } from "vuex";
 
 import CardPicker from "@/components/chat/CardPicker.vue";
 import CardViewer from "@/components/chat/CardViewer.vue";
@@ -265,6 +266,7 @@ import {
   cardRefusal,
   ChatCard,
   findCardLink,
+  statsCardLink,
 } from "@/services/chatCards";
 import { shareTo } from "@/services/share";
 
@@ -312,6 +314,11 @@ const refresh = () => chat.refreshConversation(props.conversation.id);
 // ===== 发卡片：「+」挑的，或者一条只有一个站内链接的消息 =====
 
 const router = useRouter();
+const store = useStore();
+const myId = computed(() => {
+  const id = store.state.user.loginUser?.id;
+  return id == null ? null : String(id);
+});
 const picking = ref(false);
 const sharingCard = ref(false);
 
@@ -381,6 +388,9 @@ const openCard = (card: ChatCard) => {
   else if (card.type === "solution") spoiler.value = card;
   else if (card.type === "note" || card.type === "submission") {
     viewing.value = card;
+  } else if (card.type === "stats") {
+    const link = statsCardLink(card, myId.value);
+    if (link) void router.push(link);
   }
 };
 

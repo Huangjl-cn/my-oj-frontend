@@ -12,6 +12,7 @@ import {
   findCardLink,
   normalizeChatCard,
   questionStatusLine,
+  statsCardLink,
   weekBars,
 } from "@/services/chatCards";
 import { Friend } from "@/services/friend";
@@ -40,6 +41,37 @@ describe("chat cards", () => {
     expect(normalizeChatCard({ title: "x" }, "note")?.type).toBe("note");
     // 没写 available 当作能打开
     expect(normalizeChatCard({ type: "list" })?.available).toBe(true);
+  });
+
+  it("reads the newer stats fields and keeps old stats cards as they were", () => {
+    const card = normalizeChatCard({
+      type: "stats",
+      authorId: 7 as unknown as number,
+      solved: 12,
+      solvedByDifficulty: { all: 12, easy: 7, medium: 4, hard: 1 },
+      statsDate: "2026-12-09",
+      calendarDays: [0, 2, -1],
+    });
+    expect(card?.solvedByDifficulty).toEqual({ easy: 7, medium: 4, hard: 1 });
+    expect(card?.statsDate).toBe("2026-12-09");
+    expect(card?.calendarDays).toEqual([0, 2, 0]);
+
+    const old = normalizeChatCard({ type: "stats", solved: 3, weekDays: [1] });
+    expect(old?.solvedByDifficulty).toBeNull();
+    expect(old?.statsDate).toBe("");
+    expect(old?.calendarDays).toEqual([]);
+    expect(
+      normalizeChatCard({ type: "stats", statsDate: "昨天" })?.statsDate
+    ).toBe("");
+  });
+
+  it("opens someone's stats on their compare tab and mine on the stats page", () => {
+    const card = normalizeChatCard({ type: "stats", authorId: 7 as never });
+    expect(card && statsCardLink(card, "1")).toBe("/u/7?tab=compare");
+    expect(card && statsCardLink(card, "7")).toBe("/stats");
+    // 很早的战绩卡片不知道是谁的
+    const unknown = normalizeChatCard({ type: "stats" });
+    expect(unknown && statsCardLink(unknown, "1")).toBe("");
   });
 
   it("turns card messages into cards and previews them", () => {

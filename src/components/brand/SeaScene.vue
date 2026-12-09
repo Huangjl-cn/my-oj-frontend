@@ -34,9 +34,7 @@ import {
 
 import {
   DuckBox,
-  parseHexColor,
-  RGB,
-  ScenePalette,
+  readScenePalette,
   SeaRenderer,
 } from "@/components/brand/seaScene";
 import { grainImage, grainOffset } from "@/components/brand/grain";
@@ -67,27 +65,6 @@ const duckRef = ref<HTMLElement | null>(null);
 const hovering = ref(false);
 const { isDark } = useTheme();
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-
-// 颜色全部来自 tokens.css：深色 = --bg 到 --ink，天空顶上 --fill；浅色 = --ink 到 --panel，天空顶上 --line
-const readPalette = (dark: boolean): ScenePalette => {
-  const style = getComputedStyle(document.documentElement);
-  const token = (name: string, fallback: RGB) =>
-    parseHexColor(style.getPropertyValue(name), fallback);
-  const ink = style.getPropertyValue("--ink").trim();
-  return dark
-    ? {
-        lo: token("--bg", [9, 9, 11]),
-        hi: token("--ink", [237, 237, 239]),
-        skyTop: token("--fill", [28, 28, 31]),
-        line: ink || "#ededef",
-      }
-    : {
-        lo: token("--ink", [24, 24, 27]),
-        hi: token("--panel", [255, 255, 255]),
-        skyTop: token("--line", [233, 233, 235]),
-        line: ink || "#18181b",
-      };
-};
 
 type Renderer = Pick<
   SeaRenderer,
@@ -160,7 +137,7 @@ const onResize = () => {
 };
 
 watch(isDark, (dark) => {
-  renderer?.setPalette(readPalette(dark), dark);
+  renderer?.setPalette(readScenePalette(dark), dark);
   if (reduceMotion.matches) draw(STILL_TIME);
 });
 
@@ -175,7 +152,7 @@ onMounted(() => {
   }
   renderer = createRenderer();
   if (!renderer) return;
-  renderer.setPalette(readPalette(isDark.value), isDark.value);
+  renderer.setPalette(readScenePalette(isDark.value), isDark.value);
   layout();
   start();
   window.addEventListener("resize", onResize);

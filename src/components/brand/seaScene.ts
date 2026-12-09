@@ -42,6 +42,30 @@ export const parseHexColor = (value: string, fallback: RGB): RGB => {
   return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
 };
 
+/**
+ * 海的颜色全部来自 tokens.css：深色 = --bg 到 --ink，天空顶上 --fill；浅色 = --ink 到 --panel，天空顶上 --line。
+ * 介绍页的海（SeaScene.vue）和分享海报共用
+ */
+export const readScenePalette = (dark: boolean): ScenePalette => {
+  const style = getComputedStyle(document.documentElement);
+  const token = (name: string, fallback: RGB) =>
+    parseHexColor(style.getPropertyValue(name), fallback);
+  const ink = style.getPropertyValue("--ink").trim();
+  return dark
+    ? {
+        lo: token("--bg", [9, 9, 11]),
+        hi: token("--ink", [237, 237, 239]),
+        skyTop: token("--fill", [28, 28, 31]),
+        line: ink || "#ededef",
+      }
+    : {
+        lo: token("--ink", [24, 24, 27]),
+        hi: token("--panel", [255, 255, 255]),
+        skyTop: token("--line", [233, 233, 235]),
+        line: ink || "#18181b",
+      };
+};
+
 export const smooth = (e0: number, e1: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
   return t * t * (3 - 2 * t);

@@ -73,6 +73,12 @@ export type ChatCard = {
   weekSolved: number;
   weekSubmits: number;
   weekDays: number[];
+  /** 按难度的通过数；2026-12 之前分享的没有 */
+  solvedByDifficulty: { easy: number; medium: number; hard: number } | null;
+  /** 分享那天 yyyy-MM-dd，日历的最后一天 */
+  statsDate: string;
+  /** 最近 84 天每天的提交次数（最后一天是 statsDate）；旧卡片为空 */
+  calendarDays: number[];
 };
 
 const text = (value: unknown) =>
@@ -131,7 +137,26 @@ export const normalizeChatCard = (
     weekSolved: count(raw?.weekSolved),
     weekSubmits: count(raw?.weekSubmits),
     weekDays: (raw?.weekDays ?? []).map(count),
+    solvedByDifficulty: raw?.solvedByDifficulty
+      ? {
+          easy: count(raw.solvedByDifficulty.easy),
+          medium: count(raw.solvedByDifficulty.medium),
+          hard: count(raw.solvedByDifficulty.hard),
+        }
+      : null,
+    statsDate: /^\d{4}-\d{2}-\d{2}$/.test(text(raw?.statsDate))
+      ? text(raw?.statsDate)
+      : "",
+    calendarDays: (raw?.calendarDays ?? []).map(count),
   };
+};
+
+/**
+ * 点战绩卡片去哪：别人的去他主页的「和我比」，自己的去学习统计；不知道是谁的（很早的卡片）不能点
+ */
+export const statsCardLink = (card: ChatCard, myId?: string | null) => {
+  if (!card.authorId) return "";
+  return card.authorId === myId ? "/stats" : `/u/${card.authorId}?tab=compare`;
 };
 
 /** 会话列表里的摘要：[题目] 两数之和 */

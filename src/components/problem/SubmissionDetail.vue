@@ -11,16 +11,31 @@
           getLanguageText(tab.detail.language, languageOptions)
         }}</span>
         <time class="num">{{ formatDateTime(tab.detail.createTime) }}</time>
-        <button
-          v-if="shareable && finished"
-          class="icon-btn share tip-down tip-end"
-          type="button"
-          data-tip="发给好友"
-          aria-label="发给好友"
-          @click="share"
+        <span
+          v-if="(posterable && passed) || (shareable && finished)"
+          class="head-actions"
         >
-          <AppIcon name="share" :size="17" />
-        </button>
+          <button
+            v-if="posterable && passed"
+            class="icon-btn tip-down tip-end"
+            type="button"
+            data-tip="生成海报"
+            aria-label="生成海报"
+            @click="poster"
+          >
+            <AppIcon name="image" :size="17" />
+          </button>
+          <button
+            v-if="shareable && finished"
+            class="icon-btn tip-down tip-end"
+            type="button"
+            data-tip="发给好友"
+            aria-label="发给好友"
+            @click="share"
+          >
+            <AppIcon name="share" :size="17" />
+          </button>
+        </span>
       </header>
 
       <div class="metrics">
@@ -78,13 +93,16 @@ import FailedCaseDownload from "@/components/question/FailedCaseDownload.vue";
 import AppIcon from "@/components/ui/AppIcon.vue";
 import SubmissionRankRings from "@/components/question/SubmissionRankRings.vue";
 import { SubmissionTab } from "@/composables/problem/useMySubmissions";
+import { openSubmissionPoster } from "@/composables/usePoster";
 import { openShare } from "@/composables/useShare";
 import {
   formatJudgeMemory,
   getJudgeResultPresentation,
+  getSubmissionRankPercent,
   splitJudgeMessage,
 } from "@/services/questionSubmit";
 import {
+  getLanguageShortText,
   getLanguageText,
   LanguageOption,
 } from "@/services/questionStarterCode";
@@ -104,6 +122,10 @@ const props = defineProps({
   shareable: { type: Boolean, default: false },
   /** 分享卡片上的题目名 */
   questionTitle: { type: String, default: "" },
+  /** 显示「生成海报」（自己通过的提交才有） */
+  posterable: { type: Boolean, default: false },
+  /** 海报上的难度和标签 */
+  questionTags: { type: Array as PropType<string[]>, default: () => [] },
 });
 
 const finished = computed(
@@ -116,9 +138,28 @@ const share = () =>
     title: props.questionTitle || "提交",
   });
 
+const poster = () => {
+  const detail = props.tab.detail;
+  if (!detail) return;
+  openSubmissionPoster({
+    questionId: String(detail.questionId),
+    title: props.questionTitle,
+    tags: props.questionTags,
+    language: getLanguageShortText(detail.language, props.languageOptions),
+    time: detail.judgeInfo?.time,
+    memory: detail.judgeInfo?.memory,
+    beatPercent: getSubmissionRankPercent(
+      props.tab.rank?.timeBeaten,
+      props.tab.rank?.timeTotal
+    ),
+    date: detail.createTime ? new Date(detail.createTime) : new Date(),
+  });
+};
+
 const presentation = computed(() =>
   getJudgeResultPresentation(props.tab.detail ?? undefined)
 );
+const passed = computed(() => presentation.value.tone === "passed");
 const messageParts = computed(() =>
   splitJudgeMessage(presentation.value.message)
 );
@@ -146,7 +187,8 @@ header {
   gap: 12px;
 }
 
-header .share {
+header .head-actions {
+  display: flex;
   align-self: center;
   margin: -6px -8px -6px auto;
 }

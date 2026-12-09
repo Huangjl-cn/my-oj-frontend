@@ -18,7 +18,7 @@ import type {
  */
 
 /** note 笔记 / question 题面、题解 / avatar 头像 */
-export type ImagePurpose = "note" | "question" | "avatar";
+export type ImagePurpose = "note" | "question" | "avatar" | "feedback";
 
 /** 系统上限：任何人单张都不能超过（和后端 image.hard-max-bytes 一致） */
 export const HARD_MAX_BYTES = 10 * 1024 * 1024;

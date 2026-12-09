@@ -23,6 +23,8 @@ const MessagesView = () => import("@/views/message/MessagesView.vue");
 const UserProfileView = () => import("@/views/user/UserProfileView.vue");
 const UserHomeView = () => import("@/views/user/UserHomeView.vue");
 const ReportManageView = () => import("@/views/chat/ReportManageView.vue");
+const FeedbackManageView = () =>
+  import("@/views/question/FeedbackManageView.vue");
 const WelcomeView = () => import("@/views/welcome/WelcomeView.vue");
 
 export const routes: Array<RouteRecordRaw> = [
@@ -194,6 +196,16 @@ export const routes: Array<RouteRecordRaw> = [
     component: ImageManageView,
     meta: {
       access: ACCESS_ENUM.ADMIN,
+    },
+  },
+  {
+    path: "/manage/feedback",
+    name: "题目反馈",
+    component: FeedbackManageView,
+    meta: {
+      access: ACCESS_ENUM.ADMIN,
+      // 看哪一栏在 ?status= 里
+      queryState: true,
     },
   },
   {
