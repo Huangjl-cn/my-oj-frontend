@@ -81,7 +81,7 @@
               {{ selected.user?.userName || "已注销用户" }} ·
               {{ selected.typeText }}
               <template v-if="selected.language">
-                · {{ selected.language }}
+                · {{ getLanguageShortText(selected.language, languages) }}
               </template>
               · {{ formatListTime(selected.createTime) }}
             </span>
@@ -168,6 +168,11 @@ import {
   handleFeedback,
   loadFeedbackPage,
 } from "@/services/feedback";
+import {
+  getLanguageShortText,
+  getSupportedLanguageOptions,
+  LanguageOption,
+} from "@/services/questionStarterCode";
 
 /**
  * 题目反馈（管理员）：左边按状态列出，右边看一条（题目、谁反馈的、说明、截图），
@@ -277,7 +282,15 @@ const submit = async () => {
   }
 };
 
-onMounted(refresh);
+/** 反馈里存的是语言的取值（java），显示成名字（Java） */
+const languages = ref<LanguageOption[]>([]);
+
+onMounted(() => {
+  refresh();
+  getSupportedLanguageOptions()
+    .then((options) => (languages.value = options))
+    .catch(() => undefined);
+});
 </script>
 
 <style scoped>

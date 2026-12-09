@@ -166,8 +166,10 @@ const bars = computed(() => weekBars(props.card.weekDays));
   background: var(--hard);
 }
 
-/* 12 周 × 7 天，格子随卡片宽度伸缩 */
+/* 12 周 × 7 天；卡片在气泡里会缩到内容的宽度，日历给一个宽度把它撑开 */
 .calendar {
+  width: 228px;
+  max-width: 100%;
   display: grid;
   grid-template-columns: repeat(12, 1fr);
   grid-template-rows: repeat(7, auto);
