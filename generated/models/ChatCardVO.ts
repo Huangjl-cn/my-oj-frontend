@@ -3,6 +3,8 @@
 /* tslint:disable */
 /* eslint-disable */
 
+import type { DifficultyCountVO } from './DifficultyCountVO';
+
 /**
  * 聊天卡片
  */
@@ -105,4 +107,13 @@ export type ChatCardVO = {
      * 最近 7 天每天的提交次数，从 6 天前到今天
      */
     weekDays?: Array<number>;
+    solvedByDifficulty?: DifficultyCountVO;
+    /**
+     * 分享的那天 yyyy-MM-dd（2026-12 之后分享的才有）
+     */
+    statsDate?: string;
+    /**
+     * 最近 84 天（12 周）每天的提交次数，从 83 天前到分享那天（2026-12 之后分享的才有）
+     */
+    calendarDays?: Array<number>;
 };
