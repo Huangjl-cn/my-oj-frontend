@@ -162,6 +162,14 @@
 
       <div class="pane-body">
         <template v-if="question">
+          <!-- 弹窗挂到 body 上，放在下面这串 v-if / v-else-if 之外：插在中间会把后面几栏接到它的 v-else 上 -->
+          <FeedbackDialog
+            v-if="isLoggedIn && questionId != null"
+            v-model:visible="feedbackOpen"
+            :question-id="questionId"
+            :question-title="question.title || ''"
+            :language="editor.language"
+          />
           <ProblemStatement v-if="tab === 'question'" :question="question">
             <template v-if="isLoggedIn && questionId != null" #actions>
               <FavoriteButton :question-id="questionId" />
@@ -187,13 +195,6 @@
               </button>
             </template>
           </ProblemStatement>
-          <FeedbackDialog
-            v-if="isLoggedIn && questionId != null"
-            v-model:visible="feedbackOpen"
-            :question-id="questionId"
-            :question-title="question.title || ''"
-            :language="editor.language"
-          />
           <div v-else-if="tab === 'solution'" class="solution">
             <div v-if="solution.text && shareable" class="solution-bar">
               <button
