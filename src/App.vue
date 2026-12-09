@@ -27,6 +27,10 @@ import ShareDialog from "@/components/chat/ShareDialog.vue";
 import PosterDialog from "@/components/poster/PosterDialog.vue";
 import { initChat, resetChat, useChat } from "@/composables/useChat";
 import { resetFriends } from "@/composables/useFriends";
+import {
+  initNotifications,
+  resetNotifications,
+} from "@/composables/useNotifications";
 import { initPresence, resetPresence } from "@/composables/usePresence";
 import { start, stop } from "@/composables/useRealtime";
 import { closePoster } from "@/composables/usePoster";
@@ -58,11 +62,13 @@ watch(
   (id) => {
     if (id) {
       initChat(id);
+      initNotifications();
       initPresence(id);
       start();
     } else {
       stop();
       resetChat();
+      resetNotifications();
       resetFriends();
       resetPresence();
       closeShare();

@@ -10,6 +10,10 @@
     @confirm="submit"
   >
     <div class="feedback-form">
+      <p v-if="pending" class="pending">
+        <AppIcon name="clock" :size="14" />
+        你反馈过这道题，正在处理
+      </p>
       <div class="types" role="radiogroup" aria-label="哪里有问题">
         <button
           v-for="item in FEEDBACK_TYPES"
@@ -66,21 +70,6 @@
           @change="onPick"
         />
       </div>
-
-      <div v-if="history.length" class="history">
-        <h3>我的反馈</h3>
-        <div v-for="item in history" :key="item.id" class="past">
-          <div class="past-top">
-            <span class="chip">{{ item.typeText }}</span>
-            <span :class="['state', `s${item.status}`]">
-              {{ FEEDBACK_STATUS_TEXT[item.status] }}
-            </span>
-            <time>{{ formatListTime(item.createTime) }}</time>
-          </div>
-          <p class="past-content">{{ item.content }}</p>
-          <p v-if="item.reply" class="past-reply">{{ item.reply }}</p>
-        </div>
-      </div>
     </div>
   </ConfirmDialog>
 </template>
@@ -92,12 +81,9 @@ import { computed, defineEmits, defineProps, reactive, ref, watch } from "vue";
 import ConfirmDialog from "@/components/common/ConfirmDialog.vue";
 import AppIcon from "@/components/ui/AppIcon.vue";
 import { ApiId } from "@/services/apiId";
-import { formatListTime } from "@/services/chat";
 import {
-  Feedback,
   FEEDBACK_CONTENT_MAX,
   FEEDBACK_IMAGES_MAX,
-  FEEDBACK_STATUS_TEXT,
   FEEDBACK_TYPES,
   FeedbackDraft,
   feedbackProblem,
@@ -106,7 +92,10 @@ import {
 } from "@/services/feedback";
 import { uploadImage } from "@/services/image";
 
-/** 题目反馈：选类型、写说明、带最多 3 张截图；下面是我以前对这道题的反馈和回复 */
+/**
+ * 题目反馈：选类型、写说明、带最多 3 张截图。我对这道题还有没处理的反馈时上面提示一行；
+ * 处理结果走通知（消息页的「通知」），这里不列以前的反馈
+ */
 const props = defineProps({
   visible: { type: Boolean, required: true },
   questionId: { type: [String, Number], required: true },
@@ -120,7 +109,8 @@ const emit = defineEmits<{ (event: "update:visible", value: boolean): void }>();
 const draft = reactive<FeedbackDraft>({ type: "", content: "", images: [] });
 const uploading = ref(0);
 const sending = ref(false);
-const history = ref<Feedback[]>([]);
+/** 我对这道题还有没处理的反馈 */
+const pending = ref(false);
 const fileInput = ref<HTMLInputElement | null>(null);
 
 const problem = computed(() => feedbackProblem(draft));
@@ -132,14 +122,12 @@ watch(
     draft.type = "";
     draft.content = "";
     draft.images = [];
-    history.value = [];
+    pending.value = false;
     try {
-      history.value = (await loadMyFeedback(props.questionId as ApiId)).slice(
-        0,
-        3
-      );
+      const mine = await loadMyFeedback(props.questionId as ApiId);
+      pending.value = mine.some((item) => item.status === 0);
     } catch {
-      // 看不到以前的反馈不影响这次反馈
+      // 拉不到不影响这次反馈
     }
   },
   { immediate: true }
@@ -182,7 +170,7 @@ const submit = async () => {
   sending.value = true;
   try {
     await submitFeedback(props.questionId as ApiId, draft, props.language);
-    message.success("已反馈，谢谢");
+    message.success("已反馈，处理后通知你");
     emit("update:visible", false);
   } catch (error) {
     message.error(error instanceof Error ? error.message : "反馈失败");
@@ -307,69 +295,13 @@ const submit = async () => {
   }
 }
 
-.history {
-  display: grid;
-  gap: 8px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
-}
-
-.history h3 {
-  margin: 0;
-  color: var(--muted);
-  font-size: 12.5px;
-  font-weight: 600;
-}
-
-.past {
-  display: grid;
-  gap: 4px;
-}
-
-.past-top {
+.pending {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 12px;
-}
-
-.past-top time {
-  margin-left: auto;
-  color: var(--faint);
-}
-
-.chip {
-  padding: 0 7px;
-  border-radius: var(--radius-pill);
-  background: var(--fill);
-  color: var(--muted);
-  font-size: 11.5px;
-  line-height: 18px;
-}
-
-.state {
-  color: var(--muted);
-}
-
-.state.s1 {
-  color: var(--success);
-}
-
-.past-content,
-.past-reply {
+  gap: 6px;
   margin: 0;
-  overflow: hidden;
-  color: var(--body);
-  font-size: 12.5px;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.past-reply {
-  padding-left: 8px;
-  border-left: 2px solid var(--line-strong);
   color: var(--muted);
-  white-space: normal;
+  font-size: 12.5px;
 }
 
 @media (prefers-reduced-motion: reduce) {

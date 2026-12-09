@@ -3,7 +3,7 @@
     <aside class="panel chat-list">
       <header class="list-head">
         <button
-          v-if="inFolder"
+          v-if="folder"
           class="back tip-down tip-start"
           type="button"
           data-tip="返回"
@@ -12,16 +12,28 @@
         >
           <AppIcon name="chevron-left" :size="18" />
         </button>
-        <h1>{{ inFolder ? "陌生人消息" : "消息" }}</h1>
-        <button
-          class="icon-btn find tip-down tip-end"
-          type="button"
-          data-tip="找人"
-          aria-label="找人"
-          @click="finding = true"
-        >
-          <AppIcon name="user-plus" :size="18" />
-        </button>
+        <h1>{{ FOLDER_TITLES[folder] }}</h1>
+        <span class="head-end">
+          <button
+            v-if="!folder"
+            class="icon-btn tip-down tip-end"
+            type="button"
+            data-tip="已完成"
+            aria-label="已完成"
+            @click="setQuery({ folder: 'done' })"
+          >
+            <AppIcon name="check-circle" :size="18" />
+          </button>
+          <button
+            class="icon-btn tip-down tip-end"
+            type="button"
+            data-tip="找人"
+            aria-label="找人"
+            @click="finding = true"
+          >
+            <AppIcon name="user-plus" :size="18" />
+          </button>
+        </span>
       </header>
       <UiInput
         v-model="keyword"
@@ -35,6 +47,16 @@
       <div class="items">
         <!-- 搜索：好友和聊天分两组 -->
         <template v-if="searching">
+          <template v-if="noticeFound">
+            <p class="group-label">通知</p>
+            <NoticeRow
+              :latest="notices.latest.value"
+              :unread="notices.unread.value"
+              :active="panel === 'notices'"
+              :done-flag="notices.done.value"
+              @open="openNotices"
+            />
+          </template>
           <template v-if="foundFriends.length">
             <p class="group-label">好友</p>
             <button
@@ -68,11 +90,14 @@
               :me="me"
               :active="conversation.id === selectedId && !panel"
               :draft="draftFor(conversation.id)"
-              @click="select(conversation.id)"
+              done-flag
+              @open="select(conversation.id)"
             />
           </template>
           <p
-            v-if="!foundFriends.length && !foundConversations.length"
+            v-if="
+              !noticeFound && !foundFriends.length && !foundConversations.length
+            "
             class="hint"
           >
             没找到
@@ -80,22 +105,69 @@
         </template>
 
         <!-- 陌生人消息 -->
-        <template v-else-if="inFolder">
+        <template v-else-if="folder === 'strangers'">
           <ConversationRow
-            v-for="conversation in strangerList"
+            v-for="conversation in groups.strangers"
             :key="conversation.id"
             :conversation="conversation"
             :me="me"
             :active="conversation.id === selectedId && !panel"
             :draft="draftFor(conversation.id)"
-            @click="select(conversation.id)"
+            action="done"
+            @open="select(conversation.id)"
+            @action="markDone(conversation.id)"
           />
-          <p v-if="conversationsLoaded && !strangerList.length" class="hint">
+          <p
+            v-if="conversationsLoaded && !groups.strangers.length"
+            class="hint"
+          >
             没有陌生人消息
           </p>
         </template>
 
+        <!-- 已完成：来了新消息、新通知就回到消息列表 -->
+        <template v-else-if="folder === 'done'">
+          <NoticeRow
+            v-if="notices.done.value && notices.latest.value"
+            :latest="notices.latest.value"
+            :active="panel === 'notices'"
+            action="undone"
+            @open="openNotices"
+            @action="notices.setDone(false)"
+          />
+          <ConversationRow
+            v-for="conversation in groups.done"
+            :key="conversation.id"
+            :conversation="conversation"
+            :me="me"
+            :active="conversation.id === selectedId && !panel"
+            :draft="draftFor(conversation.id)"
+            action="undone"
+            @open="select(conversation.id)"
+            @action="chat.setDone(conversation.id, false)"
+          />
+          <p
+            v-if="
+              conversationsLoaded &&
+              !groups.done.length &&
+              !(notices.done.value && notices.latest.value)
+            "
+            class="hint"
+          >
+            没有已完成的会话
+          </p>
+        </template>
+
         <template v-else>
+          <NoticeRow
+            v-if="showNoticeRow"
+            :latest="notices.latest.value"
+            :unread="notices.unread.value"
+            :active="panel === 'notices'"
+            action="done"
+            @open="openNotices"
+            @action="markNoticesDone"
+          />
           <button
             :class="['item', 'special', { on: panel === 'friends' }]"
             type="button"
@@ -113,7 +185,7 @@
             >
           </button>
           <button
-            v-if="strangerList.length"
+            v-if="groups.strangers.length"
             class="item special"
             type="button"
             @click="setQuery({ folder: 'strangers' })"
@@ -123,19 +195,23 @@
             /></span>
             <span class="item-main">
               <span class="item-name">陌生人消息</span>
-              <span class="item-preview">{{ strangerList.length }} 个人</span>
+              <span class="item-preview"
+                >{{ groups.strangers.length }} 个人</span
+              >
             </span>
             <span v-if="strangerUnread" class="dot" aria-label="有未读" />
           </button>
 
           <ConversationRow
-            v-for="conversation in mainList"
+            v-for="conversation in groups.main"
             :key="conversation.id"
             :conversation="conversation"
             :me="me"
             :active="conversation.id === selectedId && !panel"
             :draft="draftFor(conversation.id)"
-            @click="select(conversation.id)"
+            action="done"
+            @open="select(conversation.id)"
+            @action="markDone(conversation.id)"
           />
           <p v-if="conversationsError" class="hint">
             {{ conversationsError }}
@@ -143,7 +219,12 @@
               重试
             </button>
           </p>
-          <p v-else-if="conversationsLoaded && !mainList.length" class="hint">
+          <p
+            v-else-if="
+              conversationsLoaded && !groups.main.length && !showNoticeRow
+            "
+            class="hint"
+          >
             还没有消息
           </p>
         </template>
@@ -166,6 +247,7 @@
         @chat="chatWith"
         @find="finding = true"
       />
+      <NotificationsPanel v-else-if="panel === 'notices'" />
       <ChatPanel
         v-else-if="selected"
         :key="selected.id"
@@ -195,6 +277,8 @@ import ChatPanel from "@/components/chat/ChatPanel.vue";
 import ConversationRow from "@/components/chat/ConversationRow.vue";
 import FindUserDialog from "@/components/chat/FindUserDialog.vue";
 import FriendsPanel from "@/components/chat/FriendsPanel.vue";
+import NoticeRow from "@/components/chat/NoticeRow.vue";
+import NotificationsPanel from "@/components/chat/NotificationsPanel.vue";
 import CompanionAvatar from "@/components/companion/CompanionAvatar.vue";
 import PaneResizer from "@/components/problem/PaneResizer.vue";
 import AppIcon from "@/components/ui/AppIcon.vue";
@@ -203,18 +287,36 @@ import UserAvatar from "@/components/user/UserAvatar.vue";
 import { useChat } from "@/composables/useChat";
 import { useFriends } from "@/composables/useFriends";
 import { useListWidth } from "@/composables/useListWidth";
-import { badgeText, conversationName } from "@/services/chat";
+import { useNotifications } from "@/composables/useNotifications";
+import {
+  badgeText,
+  conversationName,
+  splitConversations,
+} from "@/services/chat";
 import { friendName } from "@/services/friend";
+import { noticeMatches } from "@/services/notification";
 
 /**
- * 消息（/messages）：左边会话列表，右边聊天或好友。查询参数：
- * c 打开的会话 / u 和某个人聊（打开后换成 c）/ folder=strangers 陌生人消息 / panel=friends 好友
+ * 消息（/messages）：左边会话列表，右边聊天、好友或通知。查询参数：
+ * c 打开的会话 / u 和某个人聊（打开后换成 c）/ folder=strangers 陌生人消息、done 已完成 /
+ * panel=friends 好友、notices 通知。
+ * 列表最上面是「通知」「好友」「陌生人消息」；会话和「通知」移上去点 ✓ 收进「已完成」（像飞书），
+ * 来了新消息、新通知自动回来；搜索也搜已完成的和陌生人消息
  */
+type Folder = "" | "strangers" | "done";
+
+const FOLDER_TITLES: Record<Folder, string> = {
+  "": "消息",
+  strangers: "陌生人消息",
+  done: "已完成",
+};
+
 const route = useRoute();
 const router = useRouter();
 const store = useStore();
 const chat = useChat();
 const friends = useFriends();
+const notices = useNotifications();
 const {
   me,
   unread,
@@ -243,10 +345,14 @@ const one = (value: unknown) =>
     : "";
 
 const selectedId = computed(() => one(route.query.c));
-const inFolder = computed(() => one(route.query.folder) === "strangers");
-const panel = computed(() =>
-  one(route.query.panel) === "friends" ? "friends" : ""
-);
+const folder = computed<Folder>(() => {
+  const value = one(route.query.folder);
+  return value === "strangers" || value === "done" ? value : "";
+});
+const panel = computed(() => {
+  const value = one(route.query.panel);
+  return value === "friends" || value === "notices" ? value : "";
+});
 
 const setQuery = (patch: Record<string, string | undefined>) => {
   const query: LocationQueryRaw = { ...route.query, ...patch };
@@ -260,19 +366,25 @@ const word = computed(() => keyword.value.trim().toLowerCase());
 const searching = computed(() => word.value.length > 0);
 const matches = (name: string) => name.toLowerCase().includes(word.value);
 
-const strangerList = computed(() =>
-  conversations.value.filter((item) => item.state === "request")
-);
+const groups = computed(() => splitConversations(conversations.value));
 const strangerUnread = computed(() =>
-  strangerList.value.some((item) => item.unread)
-);
-const mainList = computed(() =>
-  conversations.value.filter((item) => item.state !== "request")
+  groups.value.strangers.some((item) => item.unread)
 );
 
-// 搜索时陌生人消息也一起搜
+/** 有通知、没标为完成（列表还没拉到但有没读的也先显示） */
+const showNoticeRow = computed(
+  () =>
+    !notices.done.value && Boolean(notices.latest.value || notices.unread.value)
+);
+
+// 搜索时陌生人消息、已完成的也一起搜；「通知」按两个字或通知里的字找
 const foundConversations = computed(() =>
   conversations.value.filter((item) => matches(conversationName(item)))
+);
+const noticeFound = computed(
+  () =>
+    Boolean(notices.latest.value || notices.unread.value) &&
+    noticeMatches(notices.items.value, word.value)
 );
 const foundFriends = computed(() =>
   friendList.value.filter((item) => matches(friendName(item)))
@@ -287,6 +399,18 @@ const draftFor = (id: string) =>
 
 const select = (id: string) => setQuery({ c: id, panel: undefined });
 
+const openNotices = () => setQuery({ panel: "notices", c: undefined });
+
+const DONE_TOAST = "已移到「已完成」";
+
+const markDone = async (id: string) => {
+  if (await chat.setDone(id, true)) message.success(DONE_TOAST);
+};
+
+const markNoticesDone = async () => {
+  if (await notices.setDone(true)) message.success(DONE_TOAST);
+};
+
 const chatWith = async (userId: string) => {
   try {
     const id = await chat.openWith(userId);
@@ -300,9 +424,13 @@ const chatWith = async (userId: string) => {
 
 // 陌生人消息都回复完（会话移到了正常列表）就回到消息列表
 watch(
-  () => strangerList.value.length,
+  () => groups.value.strangers.length,
   (count) => {
-    if (inFolder.value && conversationsLoaded.value && count === 0) {
+    if (
+      folder.value === "strangers" &&
+      conversationsLoaded.value &&
+      count === 0
+    ) {
       setQuery({ folder: undefined });
     }
   }
@@ -343,6 +471,8 @@ onMounted(() => {
   void loadConversations();
   // 搜索框也搜好友
   void friends.loadFriends();
+  // 「通知」那一行要最新一条的摘要
+  if (panel.value !== "notices") void notices.load();
   chat.refreshUnread();
 });
 onBeforeUnmount(() => {
@@ -404,8 +534,10 @@ onBeforeUnmount(() => {
   color: var(--ink);
 }
 
-.find {
+.head-end {
   margin-left: auto;
+  display: flex;
+  gap: 2px;
 }
 
 .search {
