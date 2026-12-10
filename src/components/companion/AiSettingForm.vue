@@ -8,67 +8,71 @@
     <form v-else class="setting-form" @submit.prevent="save">
       <p v-if="setting?.mockMode" class="note">模拟模式，回复是固定的</p>
 
-      <label class="field">
-        <span class="field-label key-label">
-          DeepSeek API Key
-          <span :class="['key-state', { on: setting?.keyConfigured }]">
-            {{
-              setting?.keyConfigured
-                ? `已配置 ${setting.keyHint || ""}`
-                : "还没配置"
-            }}
+      <div class="key-model">
+        <label class="field">
+          <span class="field-label key-label">
+            DeepSeek API Key
+            <span :class="['key-state', { on: setting?.keyConfigured }]">
+              {{
+                setting?.keyConfigured
+                  ? `已配置 ${setting.keyHint || ""}`
+                  : "还没配置"
+              }}
+            </span>
           </span>
-        </span>
-        <UiInput
-          v-model="apiKey"
-          icon="lock"
-          type="password"
-          autocomplete="off"
-          :placeholder="
-            setting?.keyConfigured ? '留空表示不修改' : '粘贴 sk- 开头的 Key'
-          "
-        />
-        <span class="field-hint">
-          费用走你的 DeepSeek 账户，Key 加密保存。
-          <a
-            href="https://platform.deepseek.com/api_keys"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            去创建 Key
-            <AppIcon name="external-link" :size="12" />
-          </a>
-        </span>
-      </label>
+          <UiInput
+            v-model="apiKey"
+            icon="lock"
+            type="password"
+            autocomplete="off"
+            :placeholder="
+              setting?.keyConfigured ? '留空表示不修改' : '粘贴 sk- 开头的 Key'
+            "
+          />
+          <span class="field-hint">
+            费用走你的 DeepSeek 账户，Key 加密保存。
+            <a
+              href="https://platform.deepseek.com/api_keys"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              去创建 Key
+              <AppIcon name="external-link" :size="12" />
+            </a>
+          </span>
+        </label>
 
-      <label class="field">
-        <span class="field-label">模型</span>
-        <UiSelect v-model="model" :options="modelOptions" aria-label="模型" />
-      </label>
+        <label class="field">
+          <span class="field-label">模型</span>
+          <UiSelect v-model="model" :options="modelOptions" aria-label="模型" />
+        </label>
+      </div>
 
       <div class="field">
         <span class="field-label">提示方式</span>
-        <div class="modes" role="radiogroup" aria-label="提示方式">
-          <button
-            v-for="option in HINT_MODE_OPTIONS"
-            :key="option.value"
-            :class="['mode', { on: hintMode === option.value }]"
-            type="button"
-            role="radio"
-            :aria-checked="hintMode === option.value"
-            @click="hintMode = option.value"
-          >
-            <strong>{{ option.title }}</strong>
-            <small>{{ option.description }}</small>
-          </button>
+        <div class="duck-options">
+          <div class="modes" role="radiogroup" aria-label="提示方式">
+            <button
+              v-for="option in HINT_MODE_OPTIONS"
+              :key="option.value"
+              :class="['mode', { on: hintMode === option.value }]"
+              type="button"
+              role="radio"
+              :aria-checked="hintMode === option.value"
+              @click="hintMode = option.value"
+            >
+              <strong>{{ option.title }}</strong>
+              <small>{{ option.description }}</small>
+            </button>
+          </div>
+          <div class="option-card">
+            <span class="option-text">
+              <strong>提交后点评</strong>
+              <small>判完题鸭鸭说一句</small>
+            </span>
+            <UiSwitch v-model="submitReaction" label="提交后点评" />
+          </div>
         </div>
-      </div>
-      <div class="field inline">
-        <span class="label-stack">
-          <span class="field-label">提交后点评</span>
-          <span class="field-hint">判完题鸭鸭说一句</span>
-        </span>
-        <UiSwitch v-model="submitReaction" label="提交后点评" />
       </div>
 
       <p v-if="saveError" class="hint error">{{ saveError }}</p>
@@ -262,27 +266,56 @@ onMounted(load);
   font-size: 13px;
 }
 
-.field.inline {
+/* 放在宽的地方（个人中心）时 Key 和模型并排，弹窗、窄屏里竖着排 */
+.ai-setting {
+  container: ai-setting / inline-size;
+}
+
+.key-model {
+  display: grid;
+  gap: 18px;
+}
+
+@container ai-setting (min-width: 560px) {
+  .key-model {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 14px;
+  }
+}
+
+/* 提示方式的两张卡片和「提交后点评」是一组：上面两张、下面一张通栏，样子一样 */
+.duck-options {
+  display: grid;
+  gap: 8px;
+}
+
+.option-card {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--fill);
 }
 
-.label-stack {
+.option-text {
   display: grid;
-  gap: 2px;
+  gap: 3px;
+  min-width: 0;
 }
 
-.label-stack .field-label {
-  color: var(--body);
-  font-size: 13px;
-  font-weight: 500;
+.option-text strong {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
 }
 
-.label-stack .field-hint {
-  color: var(--faint);
+.option-text small {
+  color: var(--muted);
   font-size: 12.5px;
+  line-height: 1.5;
 }
 
 .key-label {
