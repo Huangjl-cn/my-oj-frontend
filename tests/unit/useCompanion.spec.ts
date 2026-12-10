@@ -702,6 +702,37 @@ describe("useCompanion", () => {
     ).toHaveLength(1);
   });
 
+  it("only plays the instant mood when 提交后点评 is off", async () => {
+    mockedGetSetting.mockResolvedValue({
+      model: "deepseek-flash",
+      models,
+      submitReaction: false,
+    });
+    const { companion } = setup();
+    await flush();
+
+    await companion.onJudged({ id: "102", status: 2, tone: "failed" });
+
+    expect(mockedReact).not.toHaveBeenCalled();
+    expect(companion.pet.mood).toBe("thoughtful");
+    expect(companion.pet.bubble).toBe("");
+    expect(companion.messages.value).toEqual([]);
+  });
+
+  it("says nothing when the backend has 提交后点评 off", async () => {
+    // 设置还没拿到（或在别的标签页刚关掉）：后端返回 null
+    mockedReact.mockResolvedValue(null);
+    const { companion } = setup();
+    await flush();
+
+    await companion.onJudged({ id: "103", status: 2, tone: "passed" });
+
+    expect(mockedReact).toHaveBeenCalledWith("103");
+    expect(companion.pet.mood).toBe("excited");
+    expect(companion.pet.bubble).toBe("");
+    expect(companion.messages.value).toEqual([]);
+  });
+
   it("does not insert a reaction recorded in another conversation", async () => {
     mockedReact.mockResolvedValue({
       messageId: "41",

@@ -246,6 +246,8 @@ export interface AiSetting {
   models: AiModelOption[];
   hintMode: HintMode;
   thinkingEffort?: ThinkingEffort | null;
+  /** 提交后点评，默认开；关了判完题不调 /companion/react */
+  submitReaction?: boolean | null;
   mockMode: boolean;
 }
 
@@ -254,6 +256,7 @@ export interface AiSettingSaveRequest {
   model?: string;
   hintMode?: HintMode;
   thinkingEffort?: ThinkingEffort;
+  submitReaction?: boolean;
 }
 
 export const COMPANION_ERROR_CODE = {
@@ -393,8 +396,9 @@ export const decideCodeEdit = async (
   );
 };
 
+/** 关了提交后点评时后端返回 null */
 export const reactToSubmission = (submissionId: ApiId) =>
-  unwrap<CompanionReaction>(
+  unwrap<CompanionReaction | null>(
     axios.post(apiUrl("/companion/react"), { submissionId })
   );
 

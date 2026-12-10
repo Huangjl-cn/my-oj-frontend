@@ -63,6 +63,13 @@
           </button>
         </div>
       </div>
+      <div class="field inline">
+        <span class="label-stack">
+          <span class="field-label">提交后点评</span>
+          <span class="field-hint">判完题鸭鸭说一句</span>
+        </span>
+        <UiSwitch v-model="submitReaction" label="提交后点评" />
+      </div>
 
       <p v-if="saveError" class="hint error">{{ saveError }}</p>
 
@@ -112,6 +119,7 @@ import ConfirmDialog from "@/components/common/ConfirmDialog.vue";
 import AppIcon from "@/components/ui/AppIcon.vue";
 import UiInput from "@/components/ui/UiInput.vue";
 import UiSelect from "@/components/ui/UiSelect.vue";
+import UiSwitch from "@/components/ui/UiSwitch.vue";
 import {
   AiSetting,
   deleteAiKey,
@@ -159,6 +167,7 @@ const saveError = ref("");
 const apiKey = ref("");
 const model = ref("");
 const hintMode = ref<HintMode>("guided");
+const submitReaction = ref(true);
 
 const modelOptions = computed(() =>
   (setting.value?.models ?? []).map((option) => ({
@@ -171,6 +180,7 @@ const fill = (value: AiSetting) => {
   setting.value = value;
   model.value = value.model;
   hintMode.value = value.hintMode;
+  submitReaction.value = value.submitReaction !== false;
   apiKey.value = "";
 };
 
@@ -195,6 +205,7 @@ const save = async () => {
       apiKey: key || undefined,
       model: model.value,
       hintMode: hintMode.value,
+      submitReaction: submitReaction.value,
     });
     fill(saved);
     message.success(key ? "Key 校验通过，已保存" : "已保存");
@@ -249,6 +260,29 @@ onMounted(load);
   background: var(--fill);
   color: var(--body);
   font-size: 13px;
+}
+
+.field.inline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.label-stack {
+  display: grid;
+  gap: 2px;
+}
+
+.label-stack .field-label {
+  color: var(--body);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.label-stack .field-hint {
+  color: var(--faint);
+  font-size: 12.5px;
 }
 
 .key-label {

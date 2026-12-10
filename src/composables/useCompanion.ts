@@ -156,6 +156,8 @@ export const useCompanion = (options: UseCompanionOptions) => {
   /** 当前用的模型和可选的模型，来自 AI 设置；拿不到时不显示切换 */
   const aiModel = ref("");
   const aiModels = ref<AiModelOption[]>([]);
+  /** 提交后点评，随 AI 设置一起拿；拿到之前当作开着（后端关了会返回 null） */
+  const submitReaction = ref(true);
 
   const conversationId = computed(() => session.value?.conversationId);
   const steps = computed<HintStep[]>(() => session.value?.hintSteps ?? []);
@@ -238,6 +240,7 @@ export const useCompanion = (options: UseCompanionOptions) => {
   const applyAiSetting = (setting: AiSetting) => {
     aiModel.value = setting.model ?? "";
     aiModels.value = setting.models ?? [];
+    submitReaction.value = setting.submitReaction !== false;
   };
 
   /** 模型是用户级的设置：随会话一起拿，失败了只是不显示切换 */
@@ -816,14 +819,16 @@ export const useCompanion = (options: UseCompanionOptions) => {
 
   // region 提交后的反应
 
-  /** 判题出了终态时调用：先按结果立刻播动作，再换成陪练的反应 */
+  /** 判题出了终态时调用：先按结果立刻播动作，再换成陪练的反应（关了提交后点评就只播动作） */
   const onJudged = async (submission: JudgedSubmission) => {
     if (!session.value) return;
     const current = generation;
     setMood(instantMoodForJudge(submission.tone, submission.status), 2);
+    if (!submitReaction.value) return;
     try {
       const reaction = await reactToSubmission(submission.id);
-      if (current !== generation) return;
+      // 设置还没拿到时就判完了：后端关了点评返回 null
+      if (current !== generation || !reaction) return;
       setMood(reaction.mood, reaction.moodIntensity);
       say(reaction.message);
       // 反应记在后端的当前对话里；不是正在看的这段（比如另一个标签页切过对话）就不插进列表
