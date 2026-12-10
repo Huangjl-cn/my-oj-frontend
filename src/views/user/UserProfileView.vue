@@ -92,20 +92,6 @@
           </form>
         </section>
 
-        <section class="panel form-panel">
-          <h2>消息和主页</h2>
-          <p class="form-hint">陌生人在你回复前只能发一条</p>
-          <MessageSettings />
-        </section>
-      </div>
-
-      <div class="column">
-        <section class="panel form-panel">
-          <h2>AI 陪练</h2>
-          <p class="form-hint">鸭鸭用你自己的 DeepSeek Key</p>
-          <AiSettingForm />
-        </section>
-
         <section class="panel form-panel password-panel">
           <h2>账号安全</h2>
           <p class="form-hint">邮箱用来找回密码</p>
@@ -173,6 +159,20 @@
               </button>
             </footer>
           </form>
+        </section>
+      </div>
+
+      <div class="column">
+        <section class="panel form-panel">
+          <h2>AI 陪练</h2>
+          <p class="form-hint">鸭鸭用你自己的 DeepSeek Key</p>
+          <AiSettingForm />
+        </section>
+
+        <section class="panel form-panel">
+          <h2>消息和主页</h2>
+          <p class="form-hint">陌生人在你回复前只能发一条</p>
+          <MessageSettings />
         </section>
       </div>
     </div>
