@@ -8,27 +8,34 @@
     <form v-else class="setting-form" @submit.prevent="save">
       <p v-if="setting?.mockMode" class="note">模拟模式，回复是固定的</p>
 
-      <label class="field">
-        <span class="field-label key-label">
-          DeepSeek API Key
-          <span :class="['key-state', { on: setting?.keyConfigured }]">
-            {{
-              setting?.keyConfigured
-                ? `已配置 ${setting.keyHint || ""}`
-                : "还没配置"
-            }}
+      <div class="key-model">
+        <label class="field key-field">
+          <span class="field-label key-label">
+            DeepSeek API Key
+            <span :class="['key-state', { on: setting?.keyConfigured }]">
+              {{
+                setting?.keyConfigured
+                  ? `已配置 ${setting.keyHint || ""}`
+                  : "还没配置"
+              }}
+            </span>
           </span>
-        </span>
-        <UiInput
-          v-model="apiKey"
-          icon="lock"
-          type="password"
-          autocomplete="off"
-          :placeholder="
-            setting?.keyConfigured ? '留空表示不修改' : '粘贴 sk- 开头的 Key'
-          "
-        />
-        <span class="field-hint">
+          <UiInput
+            v-model="apiKey"
+            icon="lock"
+            type="password"
+            autocomplete="off"
+            :placeholder="
+              setting?.keyConfigured ? '留空表示不修改' : '粘贴 sk- 开头的 Key'
+            "
+          />
+        </label>
+
+        <label class="field model-field">
+          <span class="field-label">模型</span>
+          <UiSelect v-model="model" :options="modelOptions" aria-label="模型" />
+        </label>
+        <span class="field-hint key-hint">
           费用走你的 DeepSeek 账户，Key 加密保存。
           <a
             href="https://platform.deepseek.com/api_keys"
@@ -39,28 +46,32 @@
             <AppIcon name="external-link" :size="12" />
           </a>
         </span>
-      </label>
-
-      <label class="field">
-        <span class="field-label">模型</span>
-        <UiSelect v-model="model" :options="modelOptions" aria-label="模型" />
-      </label>
+      </div>
 
       <div class="field">
         <span class="field-label">提示方式</span>
-        <div class="modes" role="radiogroup" aria-label="提示方式">
-          <button
-            v-for="option in HINT_MODE_OPTIONS"
-            :key="option.value"
-            :class="['mode', { on: hintMode === option.value }]"
-            type="button"
-            role="radio"
-            :aria-checked="hintMode === option.value"
-            @click="hintMode = option.value"
-          >
-            <strong>{{ option.title }}</strong>
-            <small>{{ option.description }}</small>
-          </button>
+        <div class="duck-options">
+          <div class="modes" role="radiogroup" aria-label="提示方式">
+            <button
+              v-for="option in HINT_MODE_OPTIONS"
+              :key="option.value"
+              :class="['mode', { on: hintMode === option.value }]"
+              type="button"
+              role="radio"
+              :aria-checked="hintMode === option.value"
+              @click="hintMode = option.value"
+            >
+              <strong>{{ option.title }}</strong>
+              <small>{{ option.description }}</small>
+            </button>
+          </div>
+          <div class="option-card">
+            <span class="option-text">
+              <strong>提交后点评</strong>
+              <small>判完题鸭鸭说一句</small>
+            </span>
+            <UiSwitch v-model="submitReaction" label="提交后点评" />
+          </div>
         </div>
       </div>
 
@@ -112,6 +123,7 @@ import ConfirmDialog from "@/components/common/ConfirmDialog.vue";
 import AppIcon from "@/components/ui/AppIcon.vue";
 import UiInput from "@/components/ui/UiInput.vue";
 import UiSelect from "@/components/ui/UiSelect.vue";
+import UiSwitch from "@/components/ui/UiSwitch.vue";
 import {
   AiSetting,
   deleteAiKey,
@@ -159,6 +171,7 @@ const saveError = ref("");
 const apiKey = ref("");
 const model = ref("");
 const hintMode = ref<HintMode>("guided");
+const submitReaction = ref(true);
 
 const modelOptions = computed(() =>
   (setting.value?.models ?? []).map((option) => ({
@@ -171,6 +184,7 @@ const fill = (value: AiSetting) => {
   setting.value = value;
   model.value = value.model;
   hintMode.value = value.hintMode;
+  submitReaction.value = value.submitReaction !== false;
   apiKey.value = "";
 };
 
@@ -195,6 +209,7 @@ const save = async () => {
       apiKey: key || undefined,
       model: model.value,
       hintMode: hintMode.value,
+      submitReaction: submitReaction.value,
     });
     fill(saved);
     message.success(key ? "Key 校验通过，已保存" : "已保存");
@@ -249,6 +264,78 @@ onMounted(load);
   background: var(--fill);
   color: var(--body);
   font-size: 13px;
+}
+
+/* 放在宽的地方（个人中心）时 Key 和模型并排、Key 的说明横跨两栏；弹窗、窄屏里竖着排，说明紧跟在 Key 下面 */
+.ai-setting {
+  container: ai-setting / inline-size;
+}
+
+.key-model {
+  display: grid;
+  grid-template-areas: "key" "hint" "model";
+  gap: 6px 14px;
+}
+
+.key-field {
+  grid-area: key;
+}
+
+.key-hint {
+  grid-area: hint;
+  color: var(--faint);
+  font-size: 12.5px;
+}
+
+.model-field {
+  grid-area: model;
+  margin-top: 12px;
+}
+
+@container ai-setting (min-width: 560px) {
+  .key-model {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: "key model" "hint hint";
+    align-items: start;
+  }
+
+  .model-field {
+    margin-top: 0;
+  }
+}
+
+/* 提示方式的两张卡片和「提交后点评」是一组：上面两张、下面一张通栏，样子一样 */
+.duck-options {
+  display: grid;
+  gap: 8px;
+}
+
+.option-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--fill);
+}
+
+.option-text {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.option-text strong {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.option-text small {
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.5;
 }
 
 .key-label {
