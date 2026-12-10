@@ -9,7 +9,7 @@
       <p v-if="setting?.mockMode" class="note">模拟模式，回复是固定的</p>
 
       <div class="key-model">
-        <label class="field">
+        <label class="field key-field">
           <span class="field-label key-label">
             DeepSeek API Key
             <span :class="['key-state', { on: setting?.keyConfigured }]">
@@ -29,23 +29,23 @@
               setting?.keyConfigured ? '留空表示不修改' : '粘贴 sk- 开头的 Key'
             "
           />
-          <span class="field-hint">
-            费用走你的 DeepSeek 账户，Key 加密保存。
-            <a
-              href="https://platform.deepseek.com/api_keys"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              去创建 Key
-              <AppIcon name="external-link" :size="12" />
-            </a>
-          </span>
         </label>
 
-        <label class="field">
+        <label class="field model-field">
           <span class="field-label">模型</span>
           <UiSelect v-model="model" :options="modelOptions" aria-label="模型" />
         </label>
+        <span class="field-hint key-hint">
+          费用走你的 DeepSeek 账户，Key 加密保存。
+          <a
+            href="https://platform.deepseek.com/api_keys"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            去创建 Key
+            <AppIcon name="external-link" :size="12" />
+          </a>
+        </span>
       </div>
 
       <div class="field">
@@ -266,21 +266,41 @@ onMounted(load);
   font-size: 13px;
 }
 
-/* 放在宽的地方（个人中心）时 Key 和模型并排，弹窗、窄屏里竖着排 */
+/* 放在宽的地方（个人中心）时 Key 和模型并排、Key 的说明横跨两栏；弹窗、窄屏里竖着排，说明紧跟在 Key 下面 */
 .ai-setting {
   container: ai-setting / inline-size;
 }
 
 .key-model {
   display: grid;
-  gap: 18px;
+  grid-template-areas: "key" "hint" "model";
+  gap: 6px 14px;
+}
+
+.key-field {
+  grid-area: key;
+}
+
+.key-hint {
+  grid-area: hint;
+  color: var(--faint);
+  font-size: 12.5px;
+}
+
+.model-field {
+  grid-area: model;
+  margin-top: 12px;
 }
 
 @container ai-setting (min-width: 560px) {
   .key-model {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: "key model" "hint hint";
     align-items: start;
-    gap: 14px;
+  }
+
+  .model-field {
+    margin-top: 0;
   }
 }
 
