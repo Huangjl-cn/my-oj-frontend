@@ -20,6 +20,10 @@ export type ChatSendRequest = {
      */
     sticker?: string;
     /**
+     * 图片地址（自己用 purpose=chat 传的）；有值时发图片，content 不用填
+     */
+    image?: string;
+    /**
      * 页面生成的 id（最长 64）：发送重试时不重复保存
      */
     clientId?: string;

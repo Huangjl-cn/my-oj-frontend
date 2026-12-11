@@ -136,6 +136,10 @@
                     :name="item.content"
                     :size="56"
                   />
+                  <ChatImage
+                    v-else-if="item.image && !item.recalled"
+                    :image="item.image"
+                  />
                   <MessageContent
                     v-else-if="item.type === 'text' && !item.recalled"
                     :content="item.content"
@@ -211,6 +215,7 @@ import message from "@arco-design/web-vue/es/message";
 import { computed, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
+import ChatImage from "@/components/chat/ChatImage.vue";
 import MessageContent from "@/components/chat/MessageContent.vue";
 import StickerImage from "@/components/chat/StickerImage.vue";
 import AppIcon from "@/components/ui/AppIcon.vue";

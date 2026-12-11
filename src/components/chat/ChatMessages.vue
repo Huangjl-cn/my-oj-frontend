@@ -76,6 +76,11 @@
               >
                 <StickerImage :name="row.message.content" />
               </div>
+              <ChatImage
+                v-else-if="row.message.image"
+                :image="row.message.image"
+                :preview="localPreviewOf(row.message.clientId)"
+              />
               <div
                 v-else-if="row.message.type === 'text' && jumboOf(row.message)"
                 :class="['jumbo', `n${jumboOf(row.message)}`]"
@@ -269,6 +274,7 @@ import message from "@arco-design/web-vue/es/message";
 
 import ChatCard from "@/components/chat/cards/ChatCard.vue";
 import ChatEffects from "@/components/chat/ChatEffects.vue";
+import ChatImage from "@/components/chat/ChatImage.vue";
 import EmojiPicker from "@/components/chat/EmojiPicker.vue";
 import MessageContent from "@/components/chat/MessageContent.vue";
 import StickerImage from "@/components/chat/StickerImage.vue";
@@ -307,7 +313,7 @@ const emit = defineEmits<{
 const peerName = computed(() => conversationName(props.conversation));
 
 const chat = useChat();
-const { recalledTexts, retry, discard, recall, react } = chat;
+const { recalledTexts, retry, discard, recall, react, localPreviewOf } = chat;
 // 先建好这个会话的消息缓存，computed 里只读
 chat.threadOf(props.conversation.id);
 const thread = computed(() => chat.threadOf(props.conversation.id));

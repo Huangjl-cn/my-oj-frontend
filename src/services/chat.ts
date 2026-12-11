@@ -1,5 +1,6 @@
 import {
   ChatControllerService,
+  ChatImageVO,
   ChatMessageVO,
   ChatReactionVO,
   ChatUnreadVO,
@@ -38,14 +39,23 @@ export type ConversationState =
 
 export type ChatReaction = { userId: string; emoji: string };
 
+/** 聊天里的一张图；过期了没有地址。宽高是原图的（还没发出去的图不知道时为 0） */
+export type ChatImage = {
+  url: string;
+  width: number;
+  height: number;
+  expired: boolean;
+};
+
 export type ChatMessage = {
   id: string;
   conversationId: string;
   senderId: string;
-  /** card：分享的卡片，content 是附言；sticker：OJ 表情，content 是表情的 key */
-  type: "text" | "system" | "card" | "sticker";
+  /** card：分享的卡片，content 是附言；sticker：OJ 表情，content 是表情的 key；image：图片，看 image */
+  type: "text" | "system" | "card" | "sticker" | "image";
   content: string;
   card: ChatCard | null;
+  image: ChatImage | null;
   recalled: boolean;
   /** 管理员因举报删掉的（recalled 也是 true） */
   removed: boolean;
@@ -113,7 +123,12 @@ export const normalizeChatUser = (raw?: ChatUserVO | null): ChatUser | null =>
         userRole: text(raw.userRole),
       };
 
-const MESSAGE_TYPES: ChatMessage["type"][] = ["system", "card", "sticker"];
+const MESSAGE_TYPES: ChatMessage["type"][] = [
+  "system",
+  "card",
+  "sticker",
+  "image",
+];
 
 const messageType = (raw: ChatMessageVO): ChatMessage["type"] =>
   MESSAGE_TYPES.find((type) => type === raw.type) ?? "text";
@@ -125,6 +140,33 @@ export const normalizeReactions = (
     .filter((item) => item?.userId !== undefined && item?.emoji)
     .map((item) => ({ userId: text(item.userId), emoji: text(item.emoji) }));
 
+export const normalizeChatImage = (
+  raw?: ChatImageVO | null
+): ChatImage | null =>
+  raw
+    ? {
+        url: raw.expired ? "" : text(raw.url),
+        width: Math.max(0, Number(raw.width) || 0),
+        height: Math.max(0, Number(raw.height) || 0),
+        expired: Boolean(raw.expired),
+      }
+    : null;
+
+/** 聊天里的图片在页面上多大：等比缩进 maxSide 见方，不放大；太细长的最窄 minSide */
+export const chatImageBox = (
+  width: number,
+  height: number,
+  maxSide = 260,
+  minSide = 48
+) => {
+  if (width <= 0 || height <= 0) return null;
+  const scale = Math.min(1, maxSide / width, maxSide / height);
+  return {
+    width: Math.max(minSide, Math.round(width * scale)),
+    height: Math.max(minSide, Math.round(height * scale)),
+  };
+};
+
 export const normalizeMessage = (raw: ChatMessageVO): ChatMessage => ({
   id: text(raw.id),
   conversationId: text(raw.conversationId),
@@ -134,6 +176,10 @@ export const normalizeMessage = (raw: ChatMessageVO): ChatMessage => ({
   card:
     raw.type === "card" && !raw.recalled
       ? normalizeChatCard(raw.card, raw.cardType)
+      : null,
+  image:
+    raw.type === "image" && !raw.recalled
+      ? normalizeChatImage(raw.image)
       : null,
   recalled: Boolean(raw.recalled),
   removed: Boolean(raw.removed),
@@ -212,6 +258,7 @@ export const messagePreview = (
   if (message.type === "card")
     return cardPreview(message.card, message.content);
   if (message.type === "sticker") return stickerPreview(message.content);
+  if (message.type === "image") return "[图片]";
   return message.content
     .replace(/```[\s\S]*?(```|$)/g, " [代码] ")
     .replace(/\s+/g, " ")
@@ -641,19 +688,19 @@ export const fetchMessages = async (
     ) ?? []
   ).map(normalizeMessage);
 
-/** 发文字；sticker 有值时发 OJ 表情（content 不用） */
+/** 发一条：文字（content）、OJ 表情（sticker）或图片（image：用 purpose=chat 传好的地址），只给一种 */
 export const postMessage = async (
   conversationId: ApiId,
-  content: string,
   clientId: string,
-  sticker?: string
+  body: { content?: string; sticker?: string; image?: string }
 ) =>
   normalizeMessage(
     unwrap(
       await ChatControllerService.sendChatMessage({
         conversationId: id(conversationId),
-        content: sticker ? undefined : content,
-        sticker,
+        content: body.sticker || body.image ? undefined : body.content,
+        sticker: body.sticker,
+        image: body.image,
         clientId,
       }),
       "发送失败"
