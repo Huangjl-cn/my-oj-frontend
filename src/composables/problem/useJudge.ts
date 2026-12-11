@@ -1,5 +1,7 @@
 import message from "@arco-design/web-vue/es/message";
-import { computed, ref } from "vue";
+import { computed, getCurrentScope, onScopeDispose, ref } from "vue";
+
+import { onRealtime } from "@/composables/useRealtime";
 
 import { ApiId } from "@/services/apiId";
 import {
@@ -7,6 +9,7 @@ import {
   getQuestionSubmitRank,
   getSubmissionRankPercent,
   isJudging,
+  normalizeQuestionSubmitQueueStatus,
   QuestionSubmitQueueStatus,
   requestQuestionSubmitQueueStatus,
   splitJudgeMessage,
@@ -15,6 +18,7 @@ import { createQuestionSubmitPoller } from "@/services/questionSubmitPolling";
 import {
   QuestionControllerService,
   QuestionSubmitAddRequest,
+  QuestionSubmitQueueStatusVO,
   QuestionSubmitRankVO,
   QuestionSubmitSummaryVO,
   QuestionSubmitVO,
@@ -23,8 +27,9 @@ import {
 type Submission = QuestionSubmitVO | QuestionSubmitSummaryVO;
 
 /**
- * 提交和判题：提交代码、按队列状态轮询、判完取同语言排名。
- * 结果显示在编辑器底部的判题结果条里。
+ * 提交和判题：提交代码、等结果、判完取同语言排名。结果显示在编辑器底部的判题结果条里。
+ * 进度主要靠推送（judge：开始判、判完、排队位置变了），收到就马上查一次；
+ * 轮询只是兜底（3、5、10 秒，见 questionSubmitPolling），5 分钟还没判完就只等推送
  */
 export const useJudge = (options: {
   /** 每次状态变化（包括刚提交、判题中、判完） */
@@ -73,10 +78,11 @@ export const useJudge = (options: {
     }
   };
 
+  /** 正在等的提交；轮询超时后还留着，等它的推送 */
+  let watchingId: string | null = null;
+
   const poller = createQuestionSubmitPoller({
     queueRequest: requestQuestionSubmitQueueStatus,
-    // 排队可能比较久，交给队列接口的终态来结束轮询
-    timeout: null,
     onQueueUpdate: (status) => {
       queueStatus.value = status;
     },
@@ -84,6 +90,7 @@ export const useJudge = (options: {
       result.value = submission;
       options.onUpdate?.(submission);
       if (isJudging(submission.status)) return;
+      watchingId = null;
       submitting.value = false;
       detailsOpen.value = true;
       if (getJudgeResultPresentation(submission).tone === "passed") {
@@ -92,17 +99,48 @@ export const useJudge = (options: {
       options.onFinished?.(submission);
     },
     onTimeout: () => {
+      // 不再轮询，但还等着这个提交的推送：判完了照样显示
       submitting.value = false;
-      message.warning("判题太久了，稍后到提交记录看结果");
+      queueStatus.value = null;
+      message.info("排队比较久，判完会自动显示");
     },
     onError: () => undefined,
   });
 
   const stop = () => {
     poller.stop();
+    watchingId = null;
     submitting.value = false;
     queueStatus.value = null;
   };
+
+  // 推送：这个提交的进度变了。排队文字直接用推送里的；判完了才去取结果（还在轮询就马上查一次，
+  // 轮询已经超时就重新开始取一次）
+  const offJudge = onRealtime("judge", (data) => {
+    const status = normalizeQuestionSubmitQueueStatus(
+      data as QuestionSubmitQueueStatusVO
+    );
+    if (!status || watchingId == null) return;
+    if (String(status.submissionId) !== watchingId) return;
+    if (submitting.value) {
+      queueStatus.value = status;
+      if (!isJudging(status.status)) poller.nudge();
+    } else if (!isJudging(status.status)) {
+      submitting.value = true;
+      poller.start(watchingId);
+    }
+  });
+  // 推送通道重连：中间的推送可能丢了，马上查一次
+  const offReady = onRealtime("ready", () => {
+    if (submitting.value) poller.nudge();
+  });
+  if (getCurrentScope()) {
+    onScopeDispose(() => {
+      offJudge();
+      offReady();
+      poller.stop();
+    });
+  }
 
   /** 换题时清空 */
   const reset = () => {
@@ -116,6 +154,7 @@ export const useJudge = (options: {
 
   const startWatching = (submission: Submission) => {
     if (submission.id == null) return;
+    watchingId = String(submission.id);
     visible.value = true;
     detailsOpen.value = true;
     result.value = submission;

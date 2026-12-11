@@ -158,7 +158,7 @@ type CompatibleQuestionSubmitQueueStatusResponse = {
   message?: string;
 };
 
-const normalizeQuestionSubmitQueueStatus = (
+export const normalizeQuestionSubmitQueueStatus = (
   status?: QuestionSubmitQueueStatusVO
 ): QuestionSubmitQueueStatus | undefined => {
   if (!status) return undefined;
