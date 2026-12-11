@@ -49,11 +49,7 @@
               :disabled="running || starting"
               @click="askCleanup"
             >
-              <AppIcon
-                :name="running ? 'spinner' : 'play'"
-                :size="14"
-                :class="{ spin: running }"
-              />
+              <AppIcon :name="running ? 'spinner' : 'play'" :size="14" />
               {{ running ? "清理中" : "立即清理" }}
             </button>
           </div>
@@ -772,16 +768,6 @@ onBeforeUnmount(() => clearTimeout(pollTimer));
   background: var(--muted);
 }
 
-.spin {
-  animation: spin 0.9s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 /* ===== 默认限额 ===== */
 .limit-fields {
   display: grid;
@@ -890,12 +876,6 @@ onBeforeUnmount(() => clearTimeout(pollTimer));
   .user-limit-cols .list-head > :nth-child(6),
   .user-limit-cols .list-row > :nth-child(6) {
     display: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .spin {
-    animation: none;
   }
 }
 </style>

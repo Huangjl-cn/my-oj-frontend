@@ -54,20 +54,4 @@ const STATUS_ICONS: Record<ProblemStatus, AppIconName> = {
 .judging {
   color: var(--muted);
 }
-
-.judging :deep(svg) {
-  animation: status-spin 1s linear infinite;
-}
-
-@keyframes status-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .judging :deep(svg) {
-    animation: none;
-  }
-}
 </style>

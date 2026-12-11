@@ -39,7 +39,7 @@
               <span class="crop-mask" aria-hidden="true" />
               <p v-if="loadError" class="crop-state error">{{ loadError }}</p>
               <span v-else-if="!size" class="crop-state" aria-hidden="true">
-                <AppIcon name="spinner" :size="20" class="spin" />
+                <AppIcon name="spinner" :size="20" />
               </span>
             </div>
 
@@ -439,16 +439,6 @@ onBeforeUnmount(() => {
   color: var(--danger);
 }
 
-.spin {
-  animation: crop-spin 0.9s linear infinite;
-}
-
-@keyframes crop-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 .zoom {
   display: flex;
   align-items: center;
@@ -480,10 +470,6 @@ onBeforeUnmount(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .spin {
-    animation: none;
-  }
-
   .crop-dialog-enter-active .crop-dialog,
   .crop-dialog-leave-active .crop-dialog {
     transition-duration: 120ms;

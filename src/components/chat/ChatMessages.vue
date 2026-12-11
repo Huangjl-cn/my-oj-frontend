@@ -653,10 +653,6 @@ watch(
   color: var(--faint);
 }
 
-.state.sending :deep(svg) {
-  animation: spin 1s linear infinite;
-}
-
 .state.failed {
   background: var(--danger);
   color: #fff;
@@ -910,14 +906,7 @@ watch(
   opacity: 0;
 }
 
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .state.sending :deep(svg),
   .pop-enter-active {
     animation: none;
   }

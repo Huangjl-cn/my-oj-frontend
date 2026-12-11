@@ -49,7 +49,7 @@
           </button>
         </span>
         <span v-for="index in uploading" :key="`up-${index}`" class="shot busy">
-          <AppIcon name="spinner" :size="16" class="spin" />
+          <AppIcon name="spinner" :size="16" />
         </span>
         <button
           v-if="draft.images.length + uploading < FEEDBACK_IMAGES_MAX"
@@ -285,16 +285,6 @@ const submit = async () => {
   cursor: pointer;
 }
 
-.spin {
-  animation: spin 0.9s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 .pending {
   display: flex;
   align-items: center;
@@ -302,11 +292,5 @@ const submit = async () => {
   margin: 0;
   color: var(--muted);
   font-size: 12.5px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .spin {
-    animation: none;
-  }
 }
 </style>
