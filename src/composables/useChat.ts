@@ -30,6 +30,7 @@ import {
   unreadBadge,
   updateConversationSetting,
 } from "@/services/chat";
+import { uploadImage } from "@/services/image";
 import type { ChatMessageVO, ChatReactionVO } from "../../generated";
 
 /**
@@ -66,6 +67,12 @@ const threads = reactive(new Map<string, Thread>());
 const activeId = ref("");
 /** 撤回的消息原文，只在这次打开页面期间留着，给「重新编辑」用 */
 const recalledTexts = reactive(new Map<string, string>());
+/**
+ * 这次打开页面后自己发的图（按 clientId）：原文件（没传上去时重传）、本地预览（发出去以后也用它显示，
+ * 不用再从网上取一遍）、传好的地址
+ */
+type LocalImage = { file: File; preview: string; url: string };
+const localImages = new Map<string, LocalImage>();
 const me = ref("");
 /** 每个会话没发出去的草稿（也存在 localStorage，刷新后还在） */
 const drafts = reactive(new Map<string, string>());
@@ -305,7 +312,7 @@ const applyMessage = (incoming: ChatMessage) => {
 
 const pendingMessage = (
   id: string,
-  type: "text" | "sticker",
+  type: "text" | "sticker" | "image",
   content: string
 ): ChatMessage => ({
   id: "",
@@ -314,6 +321,8 @@ const pendingMessage = (
   type,
   content,
   card: null,
+  image:
+    type === "image" ? { url: "", width: 0, height: 0, expired: false } : null,
   recalled: false,
   removed: false,
   reactions: [],
@@ -322,11 +331,24 @@ const pendingMessage = (
   status: "sending",
 });
 
+/**
+ * 同一个会话里按点发送的顺序一条条发：图片要先传，不排队的话后选的小图、后打的字可能先发出去。
+ * deliver 自己接住错误，前一条失败不影响后面的
+ */
+const queues = new Map<string, Promise<void>>();
+const enqueue = (id: string, task: () => Promise<void>) => {
+  const next = (queues.get(id) ?? Promise.resolve())
+    .catch(() => undefined)
+    .then(task);
+  queues.set(id, next);
+  return next;
+};
+
 const send = async (id: string, content: string) => {
   const thread = threadOf(id);
   const pending = pendingMessage(id, "text", content);
   thread.items = mergeMessages(thread.items, [pending]);
-  await deliver(id, pending);
+  await enqueue(id, () => deliver(id, pending));
 };
 
 /** 发 OJ 表情 */
@@ -334,18 +356,47 @@ const sendSticker = async (id: string, key: string) => {
   const thread = threadOf(id);
   const pending = pendingMessage(id, "sticker", key);
   thread.items = mergeMessages(thread.items, [pending]);
-  await deliver(id, pending);
+  await enqueue(id, () => deliver(id, pending));
+};
+
+/** 发一张图：先显示本地预览，传好再发；一张图一条消息 */
+const sendImage = async (id: string, file: File) => {
+  const thread = threadOf(id);
+  const pending = pendingMessage(id, "image", "");
+  localImages.set(pending.clientId, {
+    file,
+    preview: URL.createObjectURL(file),
+    url: "",
+  });
+  thread.items = mergeMessages(thread.items, [pending]);
+  await enqueue(id, () => deliver(id, pending));
+};
+
+/** 本页发的图的本地预览；不是本页发的为空 */
+const localPreviewOf = (clientId: string) =>
+  (clientId && localImages.get(clientId)?.preview) || "";
+
+/** 要发的内容；图片先传（重发时传过的不再传） */
+const bodyOf = async (pending: ChatMessage) => {
+  if (pending.type === "sticker") return { sticker: pending.content };
+  if (pending.type !== "image") return { content: pending.content };
+  const local = localImages.get(pending.clientId);
+  if (!local) throw new Error("图片没了，删掉再发一次");
+  if (!local.url) local.url = await uploadImage(local.file, "chat");
+  return { image: local.url };
+};
+
+const forgetImage = (clientId: string) => {
+  const local = localImages.get(clientId);
+  if (!local) return;
+  URL.revokeObjectURL(local.preview);
+  localImages.delete(clientId);
 };
 
 const deliver = async (id: string, pending: ChatMessage) => {
   const thread = threadOf(id);
   try {
-    const sent = await postMessage(
-      id,
-      pending.content,
-      pending.clientId,
-      pending.type === "sticker" ? pending.content : undefined
-    );
+    const sent = await postMessage(id, pending.clientId, await bodyOf(pending));
     thread.items = mergeMessages(thread.items, [sent]);
     applyMessage(sent);
   } catch (error) {
@@ -377,6 +428,7 @@ const retry = async (id: string, clientId: string) => {
 
 /** 去掉一条没发出去的 */
 const discard = (id: string, clientId: string) => {
+  forgetImage(clientId);
   const thread = threadOf(id);
   thread.items = thread.items.filter(
     (item) => item.id || item.clientId !== clientId
@@ -395,6 +447,7 @@ const applyRecall = (
     removed: removed || item.removed,
     content: "",
     card: null,
+    image: null,
     reactions: [],
   });
   const thread = threads.get(conversationId);
@@ -578,6 +631,8 @@ export function resetChat() {
   conversationsError.value = "";
   threads.clear();
   recalledTexts.clear();
+  [...localImages.keys()].forEach(forgetImage);
+  queues.clear();
   drafts.clear();
   activeId.value = "";
 }
@@ -617,6 +672,8 @@ export function useChat() {
     catchUp,
     send,
     sendSticker,
+    sendImage,
+    localPreviewOf,
     react,
     receive,
     retry,

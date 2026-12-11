@@ -95,6 +95,7 @@ export type { BaseResponseUserHomeVO } from './models/BaseResponseUserHomeVO';
 export type { BaseResponseUserVO } from './models/BaseResponseUserVO';
 export type { ChatCardVO } from './models/ChatCardVO';
 export type { ChatConversationUpdateRequest } from './models/ChatConversationUpdateRequest';
+export type { ChatImageVO } from './models/ChatImageVO';
 export type { ChatMessageVO } from './models/ChatMessageVO';
 export type { ChatOpenRequest } from './models/ChatOpenRequest';
 export type { ChatReactionVO } from './models/ChatReactionVO';

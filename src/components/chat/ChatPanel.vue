@@ -1,5 +1,5 @@
 <template>
-  <div class="chat-panel">
+  <div class="chat-panel" @dragover="onDragOver" @drop="onDrop">
     <header class="chat-head">
       <UserCardPopover
         v-if="conversation.peer"
@@ -184,6 +184,7 @@
       @unblock="unblock"
       @attach="picking = true"
       @sticker="(key) => chat.sendSticker(conversation.id, key)"
+      @image="(file) => chat.sendImage(conversation.id, file)"
     />
 
     <!-- 右边：看笔记、提交、题解，或「分享过的」 -->
@@ -296,6 +297,22 @@ const emit = defineEmits<{
 const chat = useChat();
 const friends = useFriends();
 const composer = ref<InstanceType<typeof ChatComposer> | null>(null);
+
+/** 把图片拖进聊天里：放进输入框上面待发（输入框锁着时不收） */
+const draggingFiles = (event: DragEvent) =>
+  Boolean(event.dataTransfer?.types.includes("Files"));
+
+const onDragOver = (event: DragEvent) => {
+  if (!draggingFiles(event) || !composer.value?.addImages) return;
+  event.preventDefault();
+  if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+};
+
+const onDrop = (event: DragEvent) => {
+  if (!draggingFiles(event) || !composer.value?.addImages) return;
+  event.preventDefault();
+  composer.value.addImages(Array.from(event.dataTransfer?.files ?? []));
+};
 
 const name = computed(() => conversationName(props.conversation));
 const peerId = computed(() => props.conversation.peer?.id ?? "");

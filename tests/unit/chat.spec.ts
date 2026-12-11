@@ -1,6 +1,7 @@
 import {
   buildTimeline,
   canRecall,
+  chatImageBox,
   ChatMessage,
   compareIds,
   composerLock,
@@ -11,6 +12,7 @@ import {
   mergeMessages,
   messagePreview,
   normalizeConversation,
+  normalizeMessage,
   normalizeUnread,
   parseMessageText,
   saveDraft,
@@ -37,6 +39,7 @@ const message = (
   type: "text",
   content: `第 ${id} 条`,
   card: null,
+  image: null,
   recalled: false,
   removed: false,
   reactions: [],
@@ -73,6 +76,52 @@ describe("normalizing", () => {
     expect(normalizeConversation({}).done).toBe(false);
     expect(normalizeUnread({ notifications: 2 }).notifications).toBe(2);
     expect(normalizeUnread(null).notifications).toBe(0);
+  });
+});
+
+describe("images", () => {
+  const raw = (extra: Record<string, unknown> = {}) =>
+    normalizeMessage({
+      id: "5" as unknown as number,
+      type: "image",
+      image: {
+        url: "/img/check/chat/2026/12/0123456789abcdef0123456789abcdef.webp",
+        width: 1600,
+        height: 900,
+        expired: false,
+      },
+      ...extra,
+    });
+
+  it("reads the image of an image message", () => {
+    const value = raw();
+    expect(value.type).toBe("image");
+    expect(value.content).toBe("");
+    expect(value.image).toEqual({
+      url: "/img/check/chat/2026/12/0123456789abcdef0123456789abcdef.webp",
+      width: 1600,
+      height: 900,
+      expired: false,
+    });
+    expect(messagePreview(value, ME)).toBe("[图片]");
+  });
+
+  it("drops the address once expired and the image once recalled", () => {
+    expect(
+      raw({ image: { url: "/img/x", width: 10, height: 10, expired: true } })
+        .image
+    ).toEqual({ url: "", width: 10, height: 10, expired: true });
+    expect(raw({ recalled: true }).image).toBeNull();
+    expect(normalizeMessage({ type: "text", content: "hi" }).image).toBeNull();
+  });
+
+  it("fits images into a 260px box without enlarging them", () => {
+    expect(chatImageBox(1600, 900)).toEqual({ width: 260, height: 146 });
+    expect(chatImageBox(900, 1600)).toEqual({ width: 146, height: 260 });
+    expect(chatImageBox(120, 80)).toEqual({ width: 120, height: 80 });
+    // 很细长的不会细成一条线
+    expect(chatImageBox(2000, 10)).toEqual({ width: 260, height: 48 });
+    expect(chatImageBox(0, 0)).toBeNull();
   });
 });
 

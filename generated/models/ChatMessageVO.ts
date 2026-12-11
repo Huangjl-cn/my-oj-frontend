@@ -4,6 +4,7 @@
 /* eslint-disable */
 
 import type { ChatCardVO } from './ChatCardVO';
+import type { ChatImageVO } from './ChatImageVO';
 import type { ChatReactionVO } from './ChatReactionVO';
 
 /**
@@ -23,11 +24,11 @@ export type ChatMessageVO = {
      */
     senderId?: number;
     /**
-     * text 文字 / system 系统提示 / card 卡片 / sticker OJ 表情（content 是表情的标识）
+     * text 文字 / system 系统提示 / card 卡片 / sticker OJ 表情（content 是表情的标识）/ image 图片（看 image）
      */
     type?: string;
     /**
-     * 正文；卡片消息是附言（可以为空）；撤回后为空
+     * 正文；卡片消息是附言（可以为空）；图片消息为空；撤回后为空
      */
     content?: string;
     /**
@@ -39,6 +40,7 @@ export type ChatMessageVO = {
      */
     cardId?: number;
     card?: ChatCardVO;
+    image?: ChatImageVO;
     /**
      * 已撤回
      */
