@@ -32,7 +32,7 @@ import {
   decideCodeEdit,
   describeCompanionError,
   deleteCompanionConversation,
-  getAiSetting,
+  getCachedAiSetting,
   getCompanionSession,
   HintStep,
   isKeyProblem,
@@ -246,7 +246,7 @@ export const useCompanion = (options: UseCompanionOptions) => {
   /** 模型是用户级的设置：随会话一起拿，失败了只是不显示切换 */
   const loadAiSetting = async (current: number) => {
     try {
-      const setting = await getAiSetting();
+      const setting = await getCachedAiSetting();
       if (current === generation && setting) applyAiSetting(setting);
     } catch {
       // 不影响聊天
@@ -536,12 +536,39 @@ export const useCompanion = (options: UseCompanionOptions) => {
 
   // region 对话、提示、看答案
 
+  /**
+   * 这道题还没有对话（打开题目时不建，免得每看一道题都写库）：要说话了先开一段，返回它的 id。
+   * 开不了时提示原因、返回 undefined
+   */
+  const ensureConversation = async (): Promise<ApiId | undefined> => {
+    const id = conversationId.value;
+    if (id != null) return id;
+    const questionId = options.questionId.value;
+    if (questionId == null) return undefined;
+    const current = generation;
+    try {
+      const result = await startCompanionConversation(questionId);
+      if (current !== generation || result.conversationId == null) {
+        return undefined;
+      }
+      // 只换对话 id：新开的对话是空的，界面上已有的（刚发出的这句）留着
+      updateSession({
+        conversationId: result.conversationId,
+        contextUsage: result.contextUsage,
+      });
+      return result.conversationId;
+    } catch (error) {
+      if (current === generation) handleFailure(error);
+      return undefined;
+    }
+  };
+
   const runStream = async (
     type: StreamingReply["type"],
     body: { message?: string; quote?: CodeQuote },
     snapshot: CodeSnapshot
   ) => {
-    const id = conversationId.value;
+    const id = await ensureConversation();
     if (id == null) return false;
     const current = generation;
     abortStream();
@@ -656,7 +683,8 @@ export const useCompanion = (options: UseCompanionOptions) => {
 
   /** 按当前档位要一条提示，不改变档位 */
   const askHint = async () => {
-    const id = conversationId.value;
+    if (busy.value) return false;
+    const id = await ensureConversation();
     if (id == null || busy.value) return false;
     const current = generation;
     const snapshot = options.getSnapshot();
@@ -831,6 +859,10 @@ export const useCompanion = (options: UseCompanionOptions) => {
       if (current !== generation || !reaction) return;
       setMood(reaction.mood, reaction.moodIntensity);
       say(reaction.message);
+      // 还没有对话时，反应建的就是当前对话
+      if (conversationId.value == null && reaction.conversationId != null) {
+        updateSession({ conversationId: reaction.conversationId });
+      }
       // 反应记在后端的当前对话里；不是正在看的这段（比如另一个标签页切过对话）就不插进列表
       if (!sameId(reaction.conversationId, conversationId.value)) return;
       pushMessage({

@@ -32,11 +32,27 @@ export type SubmissionTab = {
 
 const PAGE_SIZE = 10;
 
+/** 列表一行要的字段（详情、判题结果条拿到的是完整的提交） */
+const toSummary = (
+  submission: QuestionSubmitVO | QuestionSubmitSummaryVO
+): QuestionSubmitSummaryVO => ({
+  id: submission.id,
+  questionId: submission.questionId,
+  language: submission.language,
+  judgeInfo: submission.judgeInfo,
+  status: submission.status,
+  createTime: submission.createTime,
+  updateTime: submission.updateTime,
+});
+
 /**
  * 做题页左边「我的提交」：分页列表，点开一条在新标签里看详情（还在判的会接着轮询）。
+ * 刚交的、判完的直接改本地的列表（trackSubmitted / applyResult），不再整页重拉。
  */
 export const useMySubmissions = (options: {
   questionId: Ref<ApiId | null>;
+  /** 判题结果条正在等这条提交：详情不再自己轮询，判完由 applyResult 送过来 */
+  watched?: (id: ApiId) => boolean;
 }) => {
   const items = ref<QuestionSubmitSummaryVO[]>([]);
   const page = ref(1);
@@ -49,11 +65,11 @@ export const useMySubmissions = (options: {
     ReturnType<typeof createQuestionSubmitPoller>
   >();
 
-  // 打开着的提交详情判完了（推送 judge）：马上查一次；推送通道重连时都查一次
+  // 打开着的提交详情判完了（推送 judge）：马上取结果；推送通道重连时都查一次
   const offJudge = onRealtime("judge", (data) => {
     const push = data as { submissionId?: unknown; status?: unknown } | null;
     if (push?.submissionId == null || isJudging(Number(push.status))) return;
-    pollers.get(`submission:${String(push.submissionId)}`)?.nudge();
+    pollers.get(`submission:${String(push.submissionId)}`)?.nudge(true);
   });
   const offReady = onRealtime("ready", () => {
     for (const poller of pollers.values()) poller.nudge();
@@ -121,23 +137,70 @@ export const useMySubmissions = (options: {
     }
   };
 
+  /** 详情标签拿到了这条提交的最新状态 */
+  const showDetail = (key: string, submission: QuestionSubmitVO) => {
+    updateTab(key, { detail: submission, loading: false, error: "" });
+    const tab = tabs.value.find((item) => item.key === key);
+    if (
+      tab &&
+      !isJudging(submission.status) &&
+      getJudgeResultPresentation(submission).tone === "passed" &&
+      !tab.rank &&
+      !tab.rankLoading &&
+      submission.id != null
+    ) {
+      void loadTabRank(key, submission.id);
+    }
+  };
+
+  /**
+   * 判完了一条（判题结果条或详情取到的）：改列表里那一行、开着的详情，不重拉整页。
+   * 列表里没有这一条（在别的页、还没加载）就算了
+   */
+  const applyResult = (submission: QuestionSubmitVO) => {
+    if (submission.id == null) return;
+    const id = String(submission.id);
+    const index = items.value.findIndex((item) => String(item.id) === id);
+    if (index >= 0) {
+      items.value[index] = { ...items.value[index], ...toSummary(submission) };
+    }
+    const key = `submission:${id}`;
+    if (tabs.value.some((tab) => tab.key === key)) {
+      if (!isJudging(submission.status)) pollers.get(key)?.stop();
+      showDetail(key, submission);
+    }
+  };
+
+  /** 刚交了一条：在第一页最前面插一行「等待中」，不重拉整页 */
+  const trackSubmitted = (submission: QuestionSubmitSummaryVO) => {
+    if (submission.id == null) return;
+    total.value += 1;
+    if (page.value !== 1) return;
+    const id = String(submission.id);
+    if (items.value.some((item) => String(item.id) === id)) return;
+    items.value = [
+      {
+        createTime: new Date().toISOString(),
+        ...toSummary(submission),
+        status: submission.status ?? 0,
+      },
+      ...items.value,
+    ].slice(0, PAGE_SIZE);
+  };
+
   const createTabPoller = (key: string) =>
     createQuestionSubmitPoller({
       request: requestMyQuestionSubmit,
       onUpdate: (submission) => {
-        updateTab(key, { detail: submission, loading: false, error: "" });
-        const tab = tabs.value.find((item) => item.key === key);
-        if (
-          tab &&
-          !isJudging(submission.status) &&
-          getJudgeResultPresentation(submission).tone === "passed" &&
-          !tab.rank &&
-          !tab.rankLoading &&
-          submission.id != null
-        ) {
-          void loadTabRank(key, submission.id);
+        showDetail(key, submission);
+        if (isJudging(submission.status)) {
+          // 判题结果条也在等这一条：交给它，免得同一条提交两路轮询
+          if (submission.id != null && options.watched?.(submission.id)) {
+            pollers.get(key)?.stop();
+          }
+          return;
         }
-        if (!isJudging(submission.status)) void load();
+        applyResult(submission);
       },
       onTimeout: () => {
         updateTab(key, {
@@ -203,6 +266,8 @@ export const useMySubmissions = (options: {
     hasPages: computed(() => total.value > PAGE_SIZE),
     load,
     changePage,
+    applyResult,
+    trackSubmitted,
     openTab,
     closeTab,
     reset,

@@ -124,7 +124,7 @@ const subscribe = () => {
     }),
     onRealtime("notification", (data) => {
       const notice = normalizeNotice(data as NotificationVO);
-      // 来了新通知，「通知」回到消息列表；数字先加上（侧栏随后按后端的再拉一次）
+      // 来了新通知，「通知」回到消息列表；侧栏的数字在本地加一
       done.value = false;
       setUnread(chat.unread.value.notifications + 1);
       if (notice && loaded.value) {
@@ -133,8 +133,9 @@ const subscribe = () => {
       markRead();
     }),
     onRealtime("notification-state", (data) => {
-      const state = (data ?? {}) as { done?: unknown };
+      const state = (data ?? {}) as { done?: unknown; unread?: unknown };
       done.value = state.done === true;
+      if (typeof state.unread === "number") setUnread(state.unread);
     }),
   ];
 };

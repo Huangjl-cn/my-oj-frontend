@@ -126,8 +126,11 @@ export interface CompanionMessage {
 
 export interface CompanionSession {
   questionId: ApiId;
-  /** 当前对话，聊天、提示、看答案、压缩上下文都带上它 */
-  conversationId: ApiId;
+  /**
+   * 当前对话，聊天、提示、看答案、压缩上下文都带上它。为空：这道题还没有对话（取会话不会建），
+   * 第一次说话前 useCompanion 先开一段
+   */
+  conversationId: ApiId | null;
   /** 提示档位：0 不插手 / 1 搭把手 / 2 手把手 / 3 看过答案 */
   hintLevel: number;
   effectiveLevel: number;
@@ -421,11 +424,43 @@ export const compactCompanionMemory = (conversationId: ApiId) =>
 export const getAiSetting = () =>
   unwrap<AiSetting>(axios.get(apiUrl("/ai/setting")));
 
+/**
+ * 做题页每换一道题都要用 AI 设置（模型、提交后点评开关）：留一份，5 分钟内不再取；
+ * 自己改了直接换成新的，换账号时 forgetAiSetting 清掉
+ */
+const AI_SETTING_TTL = 5 * 60 * 1000;
+let cachedAiSetting: { value: Promise<AiSetting>; at: number } | undefined;
+
+const rememberAiSetting = (setting: AiSetting) => {
+  cachedAiSetting = { value: Promise.resolve(setting), at: Date.now() };
+  return setting;
+};
+
+export const getCachedAiSetting = () => {
+  if (!cachedAiSetting || Date.now() - cachedAiSetting.at > AI_SETTING_TTL) {
+    const value = getAiSetting();
+    cachedAiSetting = { value, at: Date.now() };
+    // 取失败了不留着，下次再取
+    value.catch(() => {
+      if (cachedAiSetting?.value === value) cachedAiSetting = undefined;
+    });
+  }
+  return cachedAiSetting.value;
+};
+
+export const forgetAiSetting = () => {
+  cachedAiSetting = undefined;
+};
+
 export const saveAiSetting = (request: AiSettingSaveRequest) =>
-  unwrap<AiSetting>(axios.put(apiUrl("/ai/setting"), request));
+  unwrap<AiSetting>(axios.put(apiUrl("/ai/setting"), request)).then(
+    rememberAiSetting
+  );
 
 export const deleteAiKey = () =>
-  unwrap<AiSetting>(axios.delete(apiUrl("/ai/setting/key")));
+  unwrap<AiSetting>(axios.delete(apiUrl("/ai/setting/key"))).then(
+    rememberAiSetting
+  );
 
 /** 面向用户的错误提示 */
 export const describeCompanionError = (error: unknown) => {

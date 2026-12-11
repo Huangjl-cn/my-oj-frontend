@@ -11,7 +11,7 @@ import {
   CompanionSession,
   decideCodeEdit,
   deleteCompanionConversation,
-  getAiSetting,
+  getCachedAiSetting,
   getCompanionSession,
   reactToSubmission,
   requestHint,
@@ -40,7 +40,7 @@ vi.mock("@/services/companion", async (importOriginal) => ({
   deleteCompanionConversation: vi.fn(),
   decideCodeEdit: vi.fn(),
   saveAiSetting: vi.fn(),
-  getAiSetting: vi.fn(),
+  getCachedAiSetting: vi.fn(),
 }));
 
 const mockedSession = getCompanionSession as Mock;
@@ -52,7 +52,7 @@ const mockedStart = startCompanionConversation as Mock;
 const mockedSwitch = switchCompanionConversation as Mock;
 const mockedDecide = decideCodeEdit as Mock;
 const mockedSaveSetting = saveAiSetting as Mock;
-const mockedGetSetting = getAiSetting as Mock;
+const mockedGetSetting = getCachedAiSetting as Mock;
 
 const models = [
   {
@@ -299,6 +299,54 @@ describe("useCompanion", () => {
     expect(companion.messages.value[1].noteEdits?.[0].title).toBe(
       "两数之和 笔记"
     );
+  });
+
+  it("opens a conversation on the first message when the question has none yet", async () => {
+    // 打开题目时取会话不建对话（conversationId 为空），第一次说话才开一段
+    mockedSession.mockResolvedValue(session({ conversationId: null }));
+    mockedStart.mockResolvedValue(session({ conversationId: "60" }));
+    mockedStream.mockResolvedValue({
+      messageId: "61",
+      hintLevel: 0,
+      contextUsage: session().contextUsage,
+      compacted: false,
+    });
+    const { companion } = setup();
+    await flush();
+    expect(companion.session.value?.conversationId).toBeNull();
+
+    await expect(companion.send("怎么想")).resolves.toBe(true);
+
+    expect(mockedStart).toHaveBeenCalledWith("7");
+    expect(mockedStream.mock.calls[0][1]).toMatchObject({
+      conversationId: "60",
+    });
+    expect(companion.session.value?.conversationId).toBe("60");
+    // 发出去的那句还在
+    expect(companion.messages.value.some((m) => m.content === "怎么想")).toBe(
+      true
+    );
+  });
+
+  it("takes the conversation a reaction created when there was none", async () => {
+    mockedSession.mockResolvedValue(session({ conversationId: null }));
+    mockedGetSetting.mockResolvedValue({ submitReaction: true, models });
+    mockedReact.mockResolvedValue({
+      messageId: "71",
+      submissionId: "5",
+      mood: "happy",
+      moodIntensity: 1,
+      conversationId: "70",
+      message: "过了！",
+      fallback: false,
+    });
+    const { companion } = setup();
+    await flush();
+
+    await companion.onJudged({ id: "5", status: 2, tone: "passed" });
+
+    expect(companion.session.value?.conversationId).toBe("70");
+    expect(companion.messages.value.map((m) => m.id)).toContain("71");
   });
 
   it("sends the quoted code with the question and keeps it on the message", async () => {

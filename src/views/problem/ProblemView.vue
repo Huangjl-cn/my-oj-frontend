@@ -744,7 +744,13 @@ const rejectCompanionPreview = () => {
 };
 
 // ===== 提交记录 =====
-const submissions = reactive(useMySubmissions({ questionId }));
+const submissions = reactive(
+  useMySubmissions({
+    questionId,
+    // 判题结果条在等的那条，详情不再自己轮询（judge 在下面建，这里调用时已经有了）
+    watched: (id) => judge.watching === String(id),
+  })
+);
 const activeDetailTab = computed(() =>
   submissions.tabs.find(({ key }) => key === tab.value)
 );
@@ -842,7 +848,28 @@ const openSolution = () => {
 };
 
 // ===== 判题 =====
-/** 判完以后刷新题目上的通过率 */
+/** 判完以后刷新题目上的通过率：结果里带了最新的提交数、通过数就直接用，旧后端没带才取一次题目 */
+const updateQuestionStats = (
+  submission: QuestionSubmitVO | QuestionSubmitSummaryVO
+) => {
+  const { questionSubmitNum, questionAcceptedNum } =
+    submission as QuestionSubmitVO;
+  if (questionSubmitNum != null && questionAcceptedNum != null) {
+    if (
+      question.value &&
+      String(question.value.id) === String(submission.questionId)
+    ) {
+      question.value = {
+        ...question.value,
+        submitNum: questionSubmitNum,
+        acceptedNum: questionAcceptedNum,
+      };
+    }
+    return;
+  }
+  void refreshQuestionStats();
+};
+
 const refreshQuestionStats = async () => {
   const id = questionId.value;
   if (id == null) return;
@@ -869,8 +896,9 @@ const judge = reactive(
       const tone = getJudgeResultPresentation(submission).tone;
       // 题解现在登录就能看（后端不检查通没通过）；万一之前没取到，通过后清掉错误，下次打开重新取
       if (tone === "passed" && !solution.text) solution.error = "";
-      void submissions.load();
-      void refreshQuestionStats();
+      // 列表里那一行、开着的详情直接换成结果，不整页重拉
+      submissions.applyResult(submission as QuestionSubmitVO);
+      updateQuestionStats(submission);
       if (submission.id != null && submission.status != null) {
         void companion.onJudged({
           id: submission.id,
@@ -938,12 +966,21 @@ const submit = async () => {
   if (questionId.value == null || !editor.ready || judge.submitting) return;
   editor.persistDraft();
   companion.setMood("nervous", 1);
+  const language = editor.language;
   const submitted = await judge.submit({
     questionId: toGeneratedApiId(questionId.value),
-    language: editor.language,
+    language,
     code: editor.code,
   });
-  if (submitted) void submissions.load();
+  // 列表最前面插一行「等待中」，不整页重拉
+  if (submitted && judge.result?.id != null) {
+    submissions.trackSubmitted({
+      id: judge.result.id,
+      questionId: toGeneratedApiId(questionId.value),
+      language,
+      status: 0,
+    });
+  }
 };
 
 // ===== 上一题 / 下一题 =====

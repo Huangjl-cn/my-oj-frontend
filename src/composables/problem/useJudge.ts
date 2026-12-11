@@ -11,6 +11,7 @@ import {
   isJudging,
   normalizeQuestionSubmitQueueStatus,
   QuestionSubmitQueueStatus,
+  requestMyQuestionSubmit,
   requestQuestionSubmitQueueStatus,
   splitJudgeMessage,
 } from "@/services/questionSubmit";
@@ -80,8 +81,16 @@ export const useJudge = (options: {
 
   /** 正在等的提交；轮询超时后还留着，等它的推送 */
   let watchingId: string | null = null;
+  /** 同上，给页面看（我的提交里打开着同一条时，详情不再自己轮询） */
+  const watching = ref<string | null>(null);
+  const setWatching = (id: string | null) => {
+    watchingId = id;
+    watching.value = id;
+  };
 
   const poller = createQuestionSubmitPoller({
+    // 自己的提交：判完时带上题目最新的提交数、通过数
+    request: requestMyQuestionSubmit,
     queueRequest: requestQuestionSubmitQueueStatus,
     onQueueUpdate: (status) => {
       queueStatus.value = status;
@@ -90,7 +99,7 @@ export const useJudge = (options: {
       result.value = submission;
       options.onUpdate?.(submission);
       if (isJudging(submission.status)) return;
-      watchingId = null;
+      setWatching(null);
       submitting.value = false;
       detailsOpen.value = true;
       if (getJudgeResultPresentation(submission).tone === "passed") {
@@ -109,7 +118,7 @@ export const useJudge = (options: {
 
   const stop = () => {
     poller.stop();
-    watchingId = null;
+    setWatching(null);
     submitting.value = false;
     queueStatus.value = null;
   };
@@ -124,7 +133,7 @@ export const useJudge = (options: {
     if (String(status.submissionId) !== watchingId) return;
     if (submitting.value) {
       queueStatus.value = status;
-      if (!isJudging(status.status)) poller.nudge();
+      if (!isJudging(status.status)) poller.nudge(true);
     } else if (!isJudging(status.status)) {
       submitting.value = true;
       poller.start(watchingId);
@@ -154,7 +163,7 @@ export const useJudge = (options: {
 
   const startWatching = (submission: Submission) => {
     if (submission.id == null) return;
-    watchingId = String(submission.id);
+    setWatching(String(submission.id));
     visible.value = true;
     detailsOpen.value = true;
     result.value = submission;
@@ -208,6 +217,7 @@ export const useJudge = (options: {
     result,
     visible,
     submitting,
+    watching,
     queueStatus,
     queueAhead,
     detailsOpen,
