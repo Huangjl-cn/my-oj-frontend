@@ -17,6 +17,7 @@
             :avatar="card.userAvatar"
             :name="card.userName"
             :size="88"
+            zoomable
           />
           <h1 :title="displayName">{{ displayName }}</h1>
           <p class="tags">

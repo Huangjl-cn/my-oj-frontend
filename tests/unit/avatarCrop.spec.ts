@@ -1,10 +1,13 @@
 import {
+  AVATAR_MAX_BYTES,
   AVATAR_SIZE,
+  AVATAR_SMALL_SIZE,
   MAX_ZOOM,
   cropRect,
   downscaleSteps,
   initialView,
   moveView,
+  renderAvatar,
   zoomOf,
   zoomView,
 } from "@/services/avatarCrop";
@@ -81,9 +84,70 @@ describe("avatar crop", () => {
   });
 
   it("shrinks big pictures by halves before the last step", () => {
-    expect(downscaleSteps(4000)).toEqual([2000, 1000, 500, AVATAR_SIZE]);
-    expect(downscaleSteps(600)).toEqual([300, AVATAR_SIZE]);
-    expect(downscaleSteps(512)).toEqual([AVATAR_SIZE]);
+    expect(AVATAR_SIZE).toBe(512);
+    expect(downscaleSteps(4000)).toEqual([2000, 1000, AVATAR_SIZE]);
+    expect(downscaleSteps(1100)).toEqual([550, AVATAR_SIZE]);
+    expect(downscaleSteps(600)).toEqual([AVATAR_SIZE]);
     expect(downscaleSteps(100)).toEqual([AVATAR_SIZE]);
+    expect(downscaleSteps(4000, 256)).toEqual([2000, 1000, 500, 256]);
+  });
+});
+
+describe("avatar file", () => {
+  /** 假的画布：WebP 编不编得了、编出来多大由参数定 */
+  const fakeCanvas = (webp: boolean, bytesAt: (width: number) => number) => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+      drawImage: vi.fn(),
+    } as unknown as CanvasRenderingContext2D);
+    vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(
+      function (this: HTMLCanvasElement, callback: BlobCallback, type) {
+        const actual =
+          webp && type === "image/webp" ? "image/webp" : "image/png";
+        callback(
+          new Blob([new Uint8Array(bytesAt(this.width))], { type: actual })
+        );
+      }
+    );
+  };
+
+  const render = () => {
+    const picture = document.createElement("canvas");
+    return renderAvatar(picture, initialView(WIDE, FRAME), FRAME);
+  };
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it("is a 512 WebP when the browser can make one", async () => {
+    const widths: number[] = [];
+    fakeCanvas(true, (width) => {
+      widths.push(width);
+      return 40_000;
+    });
+
+    const file = await render();
+
+    expect(file.type).toBe("image/webp");
+    expect(file.name).toBe("avatar.webp");
+    expect(widths).toEqual([AVATAR_SIZE]);
+  });
+
+  it("falls back to 256 when the PNG would be over the backend's limit", async () => {
+    fakeCanvas(false, (width) =>
+      width > AVATAR_SMALL_SIZE ? AVATAR_MAX_BYTES + 1 : 150_000
+    );
+
+    const file = await render();
+
+    expect(file.type).toBe("image/png");
+    expect(file.name).toBe("avatar.png");
+    expect(file.size).toBe(150_000);
+  });
+
+  it("keeps 512 when the PNG fits", async () => {
+    fakeCanvas(false, () => AVATAR_MAX_BYTES);
+
+    const file = await render();
+
+    expect(file.size).toBe(AVATAR_MAX_BYTES);
   });
 });

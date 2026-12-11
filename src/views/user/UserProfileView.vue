@@ -5,6 +5,7 @@
         :avatar="loginUser.userAvatar"
         :name="loginUser.userName || loginUser.userAccount"
         :size="52"
+        zoomable
       />
       <div class="who">
         <h1>{{ loginUser.userName || "未设置昵称" }}</h1>

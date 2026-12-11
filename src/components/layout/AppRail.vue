@@ -385,8 +385,9 @@ const confirmLogout = async () => {
   transition: transform var(--motion-fast) var(--ease-out);
 }
 
-/* 悬停（键盘聚焦也一样）时图标换成这一项自己的颜色（--tint，见 tokens.css），底色淡淡带一点。
-   窄屏变成底部栏时不上色（见下面的 720px），手机上点完不会一直留着颜色 */
+/* 悬停（键盘聚焦也一样）时图标换成这一项自己的颜色（--tint，见 tokens.css），底色淡淡带一点；
+   选中的一项一直是自己的颜色（见下面的 .on）。
+   窄屏变成底部栏时悬停不上色（见下面的 720px），手机上点完不会一直留着颜色 */
 .rail :deep(.rail-btn:hover),
 .rail :deep(.rail-btn:focus-visible) {
   color: var(--tint, var(--ink));
@@ -409,7 +410,7 @@ const confirmLogout = async () => {
 }
 
 .rail :deep(.rail-btn.on) {
-  color: var(--ink);
+  color: var(--tint, var(--ink));
   background: var(--panel);
   border-color: var(--line);
   box-shadow: var(--shadow-panel);
@@ -489,7 +490,7 @@ const confirmLogout = async () => {
 
   .rail :deep(.rail-btn.on),
   .rail :deep(.rail-btn.on:hover) {
-    color: var(--ink);
+    color: var(--tint, var(--ink));
     background: var(--panel);
   }
 
