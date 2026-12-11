@@ -23,7 +23,7 @@
           <img v-if="url" :src="url" :alt="altText" />
           <p v-else-if="error" class="hint error">{{ error }}</p>
           <p v-else class="hint">
-            <AppIcon name="spinner" :size="16" class="spin" />
+            <AppIcon name="spinner" :size="16" />
             生成中
           </p>
         </div>
@@ -202,16 +202,6 @@ h2 {
   color: var(--danger);
 }
 
-.spin {
-  animation: spin 0.9s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 .actions {
   display: flex;
   justify-content: flex-end;
@@ -222,11 +212,5 @@ h2 {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .spin {
-    animation: none;
-  }
 }
 </style>

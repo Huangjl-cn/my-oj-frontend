@@ -325,11 +325,7 @@
             :disabled="isLoggedIn && (!editor.ready || judge.submitting)"
             @click="submit"
           >
-            <AppIcon
-              :name="judge.submitting ? 'spinner' : 'play'"
-              :size="14"
-              :class="{ spin: judge.submitting }"
-            />
+            <AppIcon :name="judge.submitting ? 'spinner' : 'play'" :size="14" />
             {{ submitText }}
           </button>
         </div>
@@ -1334,16 +1330,6 @@ onBeforeUnmount(() => {
   margin-left: 6px;
 }
 
-.spin {
-  animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 .editor-body {
   position: relative;
   flex: 1;
@@ -1396,8 +1382,7 @@ onBeforeUnmount(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .statement-skeleton i,
-  .spin {
+  .statement-skeleton i {
     animation: none;
   }
 

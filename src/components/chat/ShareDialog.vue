@@ -100,7 +100,7 @@
             :disabled="!selected.size || sending"
             @click="send"
           >
-            <AppIcon v-if="sending" class="spin" name="spinner" :size="15" />
+            <AppIcon v-if="sending" name="spinner" :size="15" />
             发送
           </button>
         </footer>
@@ -392,21 +392,5 @@ footer {
 .count {
   color: var(--muted);
   font-size: 13px;
-}
-
-.spin {
-  animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .spin {
-    animation: none;
-  }
 }
 </style>

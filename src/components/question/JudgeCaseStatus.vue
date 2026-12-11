@@ -110,10 +110,11 @@ defineProps<{ status: CaseStatus }>();
   }
 }
 
+/* 「减少动画」时转慢一点，不停：停住的圈看着像卡死了 */
 @media (prefers-reduced-motion: reduce) {
   .running .dot,
   .loading .dot {
-    animation: none;
+    animation-duration: 2s;
   }
 }
 </style>

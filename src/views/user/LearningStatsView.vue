@@ -27,11 +27,7 @@
           :disabled="loading"
           @click="reload"
         >
-          <AppIcon
-            :name="loading ? 'spinner' : 'refresh'"
-            :size="18"
-            :class="{ spin: loading }"
-          />
+          <AppIcon :name="loading ? 'spinner' : 'refresh'" :size="18" />
         </button>
       </div>
     </section>
@@ -995,16 +991,6 @@ a.chip:hover {
   cursor: pointer;
 }
 
-.spin {
-  animation: spin 0.9s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 /* 中等宽度：日历通栏，四个数字一行；下面两两一行 */
 @media (max-width: 1279px) {
   .calendar-card {
@@ -1052,10 +1038,6 @@ a.chip:hover {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .spin {
-    animation: none;
-  }
-
   .bar i,
   .ring-value {
     transition: none;
