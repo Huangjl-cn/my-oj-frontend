@@ -14,6 +14,7 @@ export const REALTIME_EVENTS = [
   "presence",
   "notification",
   "notification-state",
+  "judge",
 ] as const;
 
 export type RealtimeEventName = (typeof REALTIME_EVENTS)[number];

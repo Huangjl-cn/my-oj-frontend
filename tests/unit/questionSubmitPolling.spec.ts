@@ -1,6 +1,8 @@
 import { QuestionSubmitVO } from "../../generated";
 import {
   createQuestionSubmitPoller,
+  nextPollDelay,
+  QUESTION_SUBMIT_POLL_STEPS,
   QUESTION_SUBMIT_POLL_TIMEOUT,
 } from "@/services/questionSubmitPolling";
 import { QuestionSubmitRequest } from "@/services/questionSubmit";
@@ -25,8 +27,9 @@ describe("question submit polling", () => {
     vi.useRealTimers();
   });
 
-  it("covers the backend 60 second sandbox timeout", () => {
+  it("covers the backend 60 second sandbox timeout and stops after 5 minutes", () => {
     expect(QUESTION_SUBMIT_POLL_TIMEOUT).toBeGreaterThanOrEqual(75000);
+    expect(QUESTION_SUBMIT_POLL_TIMEOUT).toBe(300000);
   });
 
   it("passes a Long submission ID to the request without numeric coercion", () => {
@@ -143,5 +146,108 @@ describe("question submit polling", () => {
 
     expect(request).toHaveBeenCalledTimes(1);
     expect(onTimeout).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits 3, 5, then 10 seconds between polls", async () => {
+    expect(QUESTION_SUBMIT_POLL_STEPS).toEqual([3000, 5000, 10000]);
+    const request = vi.fn(() => resolvedRequest({ status: 1 }));
+    const polling = createQuestionSubmitPoller({ request, onUpdate: vi.fn() });
+
+    polling.start(42);
+    await flushPromises();
+    expect(request).toHaveBeenCalledTimes(1);
+    for (const [wait, calls] of [
+      [2999, 1],
+      [1, 2],
+      [5000, 3],
+      [10000, 4],
+      [10000, 5],
+    ]) {
+      vi.advanceTimersByTime(wait);
+      await flushPromises();
+      expect(request).toHaveBeenCalledTimes(calls);
+    }
+    polling.stop();
+  });
+
+  it("backs off on errors, up to 30 seconds", () => {
+    expect(nextPollDelay(QUESTION_SUBMIT_POLL_STEPS, 0, 0)).toBe(3000);
+    expect(nextPollDelay(QUESTION_SUBMIT_POLL_STEPS, 0, 1)).toBe(6000);
+    expect(nextPollDelay(QUESTION_SUBMIT_POLL_STEPS, 1, 2)).toBe(20000);
+    expect(nextPollDelay(QUESTION_SUBMIT_POLL_STEPS, 5, 3)).toBe(30000);
+    expect(nextPollDelay(QUESTION_SUBMIT_POLL_STEPS, 9, 0)).toBe(10000);
+  });
+
+  it("polls right away when nudged by a push", async () => {
+    const request = vi
+      .fn<(submitId: ApiId) => QuestionSubmitRequest>()
+      .mockReturnValueOnce(resolvedRequest({ status: 1 }))
+      .mockReturnValueOnce(resolvedRequest({ status: 2 }));
+    const onUpdate = vi.fn();
+    const polling = createQuestionSubmitPoller({ request, onUpdate });
+
+    polling.start(42);
+    await flushPromises();
+    polling.nudge();
+    await flushPromises();
+
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(onUpdate).toHaveBeenLastCalledWith(
+      expect.objectContaining({ status: 2 })
+    );
+    // 判完了：不再查
+    vi.advanceTimersByTime(60000);
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it("a push during a request polls again as soon as it returns", async () => {
+    let answer: (value: QuestionSubmitVO) => void = () => undefined;
+    const request = vi
+      .fn<(submitId: ApiId) => QuestionSubmitRequest>()
+      .mockReturnValueOnce({
+        promise: new Promise((resolve) => {
+          answer = resolve;
+        }),
+        cancel: vi.fn(),
+      })
+      .mockReturnValueOnce(resolvedRequest({ status: 2 }));
+    const polling = createQuestionSubmitPoller({ request, onUpdate: vi.fn() });
+
+    polling.start(42);
+    polling.nudge();
+    expect(request).toHaveBeenCalledTimes(1);
+    answer({ status: 1 });
+    await flushPromises();
+    await flushPromises();
+
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not poll while the page is hidden and polls when it comes back", async () => {
+    const visibility = vi
+      .spyOn(document, "visibilityState", "get")
+      .mockReturnValue("visible");
+    try {
+      const request = vi.fn(() => resolvedRequest({ status: 1 }));
+      const polling = createQuestionSubmitPoller({
+        request,
+        onUpdate: vi.fn(),
+      });
+
+      polling.start(42);
+      await flushPromises();
+      visibility.mockReturnValue("hidden");
+      vi.advanceTimersByTime(60000);
+      await flushPromises();
+      expect(request).toHaveBeenCalledTimes(1);
+
+      visibility.mockReturnValue("visible");
+      document.dispatchEvent(new Event("visibilitychange"));
+      await flushPromises();
+      expect(request).toHaveBeenCalledTimes(2);
+      polling.stop();
+    } finally {
+      visibility.mockRestore();
+    }
   });
 });

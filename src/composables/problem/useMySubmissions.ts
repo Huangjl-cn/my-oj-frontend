@@ -1,5 +1,6 @@
-import { computed, ref, Ref } from "vue";
+import { computed, getCurrentScope, onScopeDispose, ref, Ref } from "vue";
 
+import { onRealtime } from "@/composables/useRealtime";
 import { ApiId, toGeneratedApiId } from "@/services/apiId";
 import {
   getJudgeResultPresentation,
@@ -47,6 +48,22 @@ export const useMySubmissions = (options: {
     string,
     ReturnType<typeof createQuestionSubmitPoller>
   >();
+
+  // 打开着的提交详情判完了（推送 judge）：马上查一次；推送通道重连时都查一次
+  const offJudge = onRealtime("judge", (data) => {
+    const push = data as { submissionId?: unknown; status?: unknown } | null;
+    if (push?.submissionId == null || isJudging(Number(push.status))) return;
+    pollers.get(`submission:${String(push.submissionId)}`)?.nudge();
+  });
+  const offReady = onRealtime("ready", () => {
+    for (const poller of pollers.values()) poller.nudge();
+  });
+  if (getCurrentScope()) {
+    onScopeDispose(() => {
+      offJudge();
+      offReady();
+    });
+  }
 
   /** 取一页提交记录；返回这一页，取不到时返回空数组 */
   const load = async (): Promise<QuestionSubmitSummaryVO[]> => {
