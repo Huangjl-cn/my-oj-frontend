@@ -1,0 +1,123 @@
+/* 点开看大图（markdownLightbox.ts）：正文里的图、画的图，还有头像 */
+
+.md-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 4000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.84);
+  cursor: zoom-out;
+  animation: md-lightbox-in var(--motion-fast) ease-out;
+}
+
+.md-lightbox-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.md-lightbox-media {
+  display: block;
+  border-radius: var(--radius-sm);
+}
+
+/* 示意图多是透明底黑线，垫白底；画的图垫一块正文的底色，线条和深浅色一致 */
+img.md-lightbox-media {
+  background: #fff;
+}
+
+svg.md-lightbox-media {
+  padding: 16px;
+  background: var(--panel);
+}
+
+/* 头像：和页面上一样是圆的，垫头像的底色 */
+.md-lightbox-media.is-round {
+  border-radius: 50%;
+  background: var(--panel);
+}
+
+.md-lightbox-close svg,
+.md-lightbox-nav svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.md-lightbox-close,
+.md-lightbox-nav {
+  position: absolute;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  cursor: pointer;
+  transition: background-color var(--motion-fast) ease,
+    opacity var(--motion-fast) ease;
+}
+
+.md-lightbox-close:hover,
+.md-lightbox-nav:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.md-lightbox-close {
+  top: 16px;
+  right: 16px;
+}
+
+.md-lightbox-nav {
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.md-lightbox-nav.is-prev {
+  left: 16px;
+}
+
+.md-lightbox-nav.is-next {
+  right: 16px;
+}
+
+.md-lightbox-nav:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.md-lightbox-foot {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  display: flex;
+  gap: 14px;
+  max-width: 80vw;
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 13px;
+  transform: translateX(-50%);
+}
+
+.md-lightbox-count {
+  color: rgba(255, 255, 255, 0.6);
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes md-lightbox-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .md-lightbox {
+    animation: none;
+  }
+}

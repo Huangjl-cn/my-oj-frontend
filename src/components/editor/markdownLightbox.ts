@@ -1,9 +1,12 @@
+import "@/components/editor/markdownLightbox.css";
+
 import { captionOfAlt } from "@/components/editor/markdownImages";
 
 /**
  * 点开看大图：点正文里的图片、画的图（链接里的图片照旧打开链接），盖住整个窗口显示；
  * 图组里点开的可以接着左右切。Esc、点任意处、右上角 × 关掉；打开时页面不滚动，关掉后焦点回到原处。
- * 不用 Vue：MdViewer 的正文是 ByteMD 直接写的 HTML，这里在 body 上挂一层就行
+ * 不用 Vue：MdViewer 的正文是 ByteMD 直接写的 HTML，这里在 body 上挂一层就行。
+ * 头像也用它（UserAvatar 的 zoomable）：按给的尺寸、圆形显示
  */
 
 /** 图片最多放大到原图的几倍（再大就糊了）；画的图是矢量的，可以放大更多 */
@@ -14,6 +17,10 @@ const VIEW = { width: 0.92, height: 0.82 };
 export interface LightboxEntry {
   media: HTMLImageElement | SVGSVGElement;
   caption: string;
+  /** 按这个大小显示（窗口放不下再缩小），不看原图多大 */
+  size?: { width: number; height: number };
+  /** 显示成圆形（头像） */
+  round?: boolean;
 }
 
 /** 等比缩放到 maxWidth × maxHeight 以内，最多放大 maxScale 倍 */
@@ -117,14 +124,17 @@ export const openLightbox = (entries: LightboxEntry[], start: number) => {
 
   const fit = () => {
     if (!shown) return;
-    const { media } = entries[index];
-    const natural = naturalSize(media);
+    const { media, size: wanted } = entries[index];
+    const natural = wanted ?? naturalSize(media);
+    let maxScale = MAX_SCALE.image;
+    if (wanted) maxScale = 1;
+    else if (media instanceof SVGSVGElement) maxScale = MAX_SCALE.svg;
     const size = fitSize(
       natural.width,
       natural.height,
       window.innerWidth * VIEW.width,
       window.innerHeight * VIEW.height,
-      media instanceof SVGSVGElement ? MAX_SCALE.svg : MAX_SCALE.image
+      maxScale
     );
     shown.style.width = `${size.width}px`;
     shown.style.height = `${size.height}px`;
@@ -133,7 +143,7 @@ export const openLightbox = (entries: LightboxEntry[], start: number) => {
   const show = (target: number) => {
     index = Math.min(entries.length - 1, Math.max(0, target));
     if (current) current.index = index;
-    const { media, caption: text } = entries[index];
+    const { media, caption: text, round } = entries[index];
     if (media instanceof SVGSVGElement) {
       const copy = media.cloneNode(true) as SVGSVGElement;
       copy.removeAttribute("style");
@@ -148,6 +158,7 @@ export const openLightbox = (entries: LightboxEntry[], start: number) => {
       shown = image;
     }
     shown.classList.add("md-lightbox-media");
+    if (round) shown.classList.add("is-round");
     stage.replaceChildren(shown);
     fit();
     caption.textContent = text;

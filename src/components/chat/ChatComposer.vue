@@ -59,6 +59,7 @@
       :placeholder="placeholder"
       :maxlength="MAX_LENGTH"
       aria-label="消息"
+      @pointerdown="pickerOpen = false"
       @keydown="onKeydown"
       @input="resize"
     ></textarea>
@@ -119,7 +120,7 @@ const lock = computed(() =>
   composerLock(props.conversation, chat.restriction.value)
 );
 
-// ===== 表情面板：点了插到光标处，面板不关；OJ 表情直接发 =====
+// ===== 表情面板：点了插到光标处，面板不关；OJ 表情直接发。点输入栏外面或输入框就收起 =====
 
 const form = ref<HTMLFormElement | null>(null);
 const pickerOpen = ref(false);

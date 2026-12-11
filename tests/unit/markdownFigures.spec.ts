@@ -701,6 +701,29 @@ describe("点开看大图", () => {
     expect(isLightboxOpen()).toBe(false);
   });
 
+  it("头像：按给的大小、圆形显示，不看原图多大", () => {
+    const image = new Image();
+    image.src = "/img/pub/avatar/2026/12/0123456789abcdef0123456789abcdef.webp";
+    openLightbox(
+      [
+        {
+          media: image,
+          caption: "",
+          size: { width: 320, height: 320 },
+          round: true,
+        },
+      ],
+      0
+    );
+    const shown = document.querySelector(
+      ".md-lightbox-media"
+    ) as HTMLImageElement;
+    expect(shown.src).toBe(image.src);
+    expect(shown.classList.contains("is-round")).toBe(true);
+    expect(shown.style.width).toBe("320px");
+    expect(shown.style.height).toBe("320px");
+  });
+
   it("编辑器预览里点图不打开（点图是为了拖大小）", () => {
     const preview = document.createElement("div");
     preview.className = "bytemd-preview";

@@ -1,19 +1,25 @@
 <template>
-  <span
+  <component
+    :is="zoomable ? 'button' : 'span'"
     class="user-avatar-image"
     :style="{ '--avatar-size': `${size}px` }"
-    role="img"
-    :aria-label="`${name || '用户'}的头像`"
+    :type="zoomable ? 'button' : undefined"
+    :role="zoomable ? undefined : 'img'"
+    :aria-label="
+      zoomable ? `查看${name || '用户'}的头像` : `${name || '用户'}的头像`
+    "
+    @click="zoom"
   >
     <img
       v-if="avatarSrc"
+      ref="image"
       :src="avatarSrc"
       alt=""
       decoding="async"
       @error="showDefault"
     />
     <span v-else class="avatar-loading" aria-hidden="true"></span>
-  </span>
+  </component>
 </template>
 
 <script setup lang="ts">
@@ -30,11 +36,14 @@ const props = withDefaults(
     avatar?: string;
     name?: string;
     size?: number;
+    /** 点了看大图（主页、个人中心） */
+    zoomable?: boolean;
   }>(),
   {
     avatar: "",
     name: "用户",
     size: 40,
+    zoomable: false,
   }
 );
 
@@ -55,6 +64,27 @@ watch(
   },
   { immediate: true }
 );
+
+// 看大图：自己传的头像是 512 见方（以前传的是 256），内置头像是矢量图
+const ZOOM_SIZE = 320;
+const image = ref<HTMLImageElement | null>(null);
+
+const zoom = async () => {
+  const media = image.value;
+  if (!props.zoomable || !media?.naturalWidth) return;
+  const { openLightbox } = await import("@/components/editor/markdownLightbox");
+  openLightbox(
+    [
+      {
+        media,
+        caption: "",
+        size: { width: ZOOM_SIZE, height: ZOOM_SIZE },
+        round: true,
+      },
+    ],
+    0
+  );
+};
 
 // 自己传的头像打不开了（比如被管理员删了）：显示默认头像
 const showDefault = async () => {
@@ -83,6 +113,16 @@ const showDefault = async () => {
   border-radius: 50%;
   font-size: calc(var(--avatar-size) * 0.38);
   font-weight: 600;
+}
+
+button.user-avatar-image {
+  padding: 0;
+  cursor: zoom-in;
+}
+
+button.user-avatar-image:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .user-avatar-image img {
