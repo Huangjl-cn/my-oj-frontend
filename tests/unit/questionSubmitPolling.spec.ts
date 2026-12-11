@@ -250,4 +250,28 @@ describe("question submit polling", () => {
       visibility.mockRestore();
     }
   });
+
+  it("a push saying it is finished goes straight for the result", async () => {
+    const queueRequest = vi.fn(() => ({
+      promise: Promise.resolve({ status: 1 }),
+      cancel: vi.fn(),
+    }));
+    const request = vi.fn(() => resolvedRequest({ status: 2 }));
+    const polling = createQuestionSubmitPoller({
+      request,
+      queueRequest,
+      onUpdate: vi.fn(),
+    });
+
+    polling.start(42);
+    await flushPromises();
+    expect(queueRequest).toHaveBeenCalledTimes(1);
+    expect(request).not.toHaveBeenCalled();
+
+    polling.nudge(true);
+    await flushPromises();
+    await flushPromises();
+    expect(queueRequest).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenCalledTimes(1);
+  });
 });

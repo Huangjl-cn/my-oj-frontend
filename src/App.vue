@@ -26,6 +26,7 @@ import ReportDialog from "@/components/chat/ReportDialog.vue";
 import ShareDialog from "@/components/chat/ShareDialog.vue";
 import PosterDialog from "@/components/poster/PosterDialog.vue";
 import { initChat, resetChat, useChat } from "@/composables/useChat";
+import { forgetAiSetting } from "@/services/companion";
 import { resetFriends } from "@/composables/useFriends";
 import {
   initNotifications,
@@ -60,6 +61,8 @@ const loggedInId = computed(() => {
 watch(
   loggedInId,
   (id) => {
+    // AI 设置是按人的，换了账号（或退出）不能沿用上一个人的
+    forgetAiSetting();
     if (id) {
       initChat(id);
       initNotifications();

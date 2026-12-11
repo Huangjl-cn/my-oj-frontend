@@ -36,6 +36,7 @@ import type { ChatMessageVO, ChatReactionVO } from "../../generated";
 /**
  * 聊天的数据（整个页面一份）：侧栏的未读、会话列表、每个会话加载过的消息。
  * App.vue 在登录后调 initChat、退出时调 resetChat；推送事件在这里统一处理。
+ * 侧栏的未读在本地加减（来消息加一、读了减掉），只有登录、重连没续上、会话变了时才问后端（/chat/unread）。
  */
 
 export const PAGE_SIZE = 30;
@@ -59,6 +60,12 @@ const emptyUnread = (): ChatUnread => ({
 });
 
 const unread = ref<ChatUnread>(emptyUnread());
+/**
+ * 会话是不是普通的（不是陌生人消息、没免打扰）：侧栏的数字只算普通会话，知道了才能在本地加减。
+ * 会话列表没加载时也要知道，所以单独记（列表、单个会话取回来时记下）
+ */
+type ConversationKind = Pick<Conversation, "state" | "muted">;
+const kinds = new Map<string, ConversationKind>();
 const conversations = ref<Conversation[]>([]);
 const conversationsLoaded = ref(false);
 const conversationsLoading = ref(false);
@@ -88,6 +95,42 @@ const toastError = (error: unknown, fallback: string) =>
 
 // ===== 未读 =====
 
+const remember = (conversation: Conversation) =>
+  kinds.set(conversation.id, {
+    state: conversation.state,
+    muted: conversation.muted,
+  });
+
+/** 侧栏数字能在本地加减：普通会话；陌生人消息和免打扰的算法不一样（小圆点、陌生人个数），问后端 */
+const countsLocally = (id: string) => {
+  const kind = kinds.get(id);
+  return !!kind && kind.state !== "request" && !kind.muted;
+};
+
+/** 这个会话的未读变了 delta 条，侧栏跟着变 */
+const addUnread = (id: string, delta: number) => {
+  if (!delta) return;
+  if (countsLocally(id)) {
+    unread.value = {
+      ...unread.value,
+      messages: Math.max(0, unread.value.messages + delta),
+    };
+  } else {
+    refreshUnread();
+  }
+};
+
+/** 不认识的会话来了消息：取一次这个会话记下它是哪种（之后的消息就在本地算），侧栏这次问后端 */
+const learnKind = async (id: string) => {
+  const at = generation;
+  try {
+    const conversation = await fetchConversation(id);
+    if (at === generation) remember(conversation);
+  } catch {
+    // 下次再取
+  }
+};
+
 const refreshUnread = () => {
   window.clearTimeout(unreadTimer);
   unreadTimer = window.setTimeout(async () => {
@@ -107,6 +150,7 @@ const conversationOf = (id: string) =>
   conversations.value.find((conversation) => conversation.id === id);
 
 const upsertConversation = (conversation: Conversation) => {
+  remember(conversation);
   const index = conversations.value.findIndex(
     (item) => item.id === conversation.id
   );
@@ -121,6 +165,7 @@ const loadConversations = async () => {
     const list = await fetchConversations();
     if (at !== generation) return;
     conversations.value = list;
+    list.forEach(remember);
     conversationsLoaded.value = true;
     conversationsError.value = "";
   } catch (error) {
@@ -166,6 +211,8 @@ const setMuted = async (id: string, muted: boolean) => {
     await updateConversationSetting(id, { muted });
     const conversation = conversationOf(id);
     if (conversation) conversation.muted = muted;
+    const kind = kinds.get(id);
+    if (kind) kind.muted = muted;
     refreshUnread();
   } catch (error) {
     toastError(error, "设置失败");
@@ -286,9 +333,21 @@ const applyMessage = (incoming: ChatMessage) => {
   const thread = threads.get(incoming.conversationId);
   if (thread?.loaded) thread.items = mergeMessages(thread.items, [incoming]);
   const conversation = conversationOf(incoming.conversationId);
+  const mine = incoming.senderId === me.value;
   if (!conversation) {
-    if (conversationsLoaded.value)
+    if (conversationsLoaded.value) {
       void refreshConversation(incoming.conversationId);
+      // 列表里没有、刚冒出来的会话：数字问后端
+      if (!mine) refreshUnread();
+    } else if (mine) {
+      // 别的标签页发的：后端把这个会话读完了，不知道原来有几条，问后端
+      refreshUnread();
+    } else if (countsLocally(incoming.conversationId)) {
+      addUnread(incoming.conversationId, 1);
+    } else {
+      void learnKind(incoming.conversationId);
+      refreshUnread();
+    }
     return;
   }
   const lastId = conversation.lastMessage?.id ?? "";
@@ -298,14 +357,21 @@ const applyMessage = (incoming: ChatMessage) => {
     // 有新消息就不算完成了（后端也这么算），回到消息列表
     if (incoming.id) conversation.done = false;
   }
-  const mine = incoming.senderId === me.value;
-  if (
-    !mine &&
+  if (mine) {
+    // 发出去的时候后端把我的已读挪到这一条：这个会话之前没读的也都算读了，之后不用再标已读
+    if (incoming.id && isAfter(incoming.id, conversation.lastReadId)) {
+      conversation.lastReadId = incoming.id;
+      const cleared = conversation.unread;
+      conversation.unread = 0;
+      addUnread(conversation.id, -cleared);
+    }
+  } else if (
     incoming.id &&
     isAfter(incoming.id, conversation.lastReadId) &&
     !(activeId.value === conversation.id && visible())
   ) {
     conversation.unread += 1;
+    addUnread(conversation.id, 1);
   }
   notePeerActivity(conversation);
 };
@@ -518,14 +584,15 @@ const markRead = (id: string) => {
     if (!isAfter(last.id, conversation.lastReadId) && !conversation.unread) {
       return;
     }
+    const cleared = conversation.unread;
     conversation.unread = 0;
     conversation.lastReadId = last.id;
+    addUnread(id, -cleared);
     try {
       await markConversationRead(id, last.id);
     } catch {
       // 下次再标
     }
-    refreshUnread();
   }, 300);
 };
 
@@ -558,7 +625,6 @@ const subscribe = () => {
     onRealtime("message", (data) => {
       const incoming = normalizeMessage(data as ChatMessageVO);
       applyMessage(incoming);
-      refreshUnread();
       if (incoming.conversationId === activeId.value) markRead(activeId.value);
     }),
     onRealtime("recall", (data) => {
@@ -587,24 +653,30 @@ const subscribe = () => {
       >;
       const conversation = conversationOf(String(conversationId));
       if (conversation) {
+        // 自己标的已读推回来时已经是 0 了，不会再减
+        const cleared = conversation.unread;
         conversation.unread = 0;
         if (isAfter(String(lastReadId), conversation.lastReadId)) {
           conversation.lastReadId = String(lastReadId);
         }
+        addUnread(conversation.id, -cleared);
+      } else {
+        refreshUnread();
       }
-      refreshUnread();
     }),
-    onRealtime("conversation", () => {
+    onRealtime("conversation", (data) => {
+      const { conversationId } = (data ?? {}) as Record<string, unknown>;
+      kinds.delete(String(conversationId));
       if (conversationsLoaded.value) void loadConversations();
       refreshUnread();
     }),
     onRealtime("friend", () => {
+      // 好友关系变了，会话是不是陌生人消息也跟着变
+      kinds.clear();
       if (conversationsLoaded.value) void loadConversations();
       refreshUnread();
     }),
-    // 通知的列表在 useNotifications，这里只管侧栏的数字
-    onRealtime("notification", () => refreshUnread()),
-    onRealtime("notification-state", () => refreshUnread()),
+    // 通知的数字由 useNotifications 在本地加减
   ];
 };
 
@@ -626,6 +698,7 @@ export function resetChat() {
   unsubscribe = [];
   me.value = "";
   unread.value = emptyUnread();
+  kinds.clear();
   conversations.value = [];
   conversationsLoaded.value = false;
   conversationsError.value = "";

@@ -54,8 +54,8 @@ export const createQuestionSubmitPoller = (options: PollerOptions) => {
   let activeRequest: QuestionSubmitRequest | undefined;
   let activeQueueRequest: QuestionSubmitQueueStatusRequest | undefined;
   let generation = 0;
-  /** 现在这一轮的「马上查一次」：没在查时直接查，正在查时查完接着查 */
-  let pollNow: (() => void) | undefined;
+  /** 现在这一轮的「马上查一次」：没在查时直接查，正在查时查完接着查；finished：推送说判完了，直接取结果 */
+  let pollNow: ((finished: boolean) => void) | undefined;
   /** 去掉这一轮对页面显示、隐藏的监听 */
   let detach: (() => void) | undefined;
 
@@ -190,8 +190,9 @@ export const createQuestionSubmitPoller = (options: PollerOptions) => {
       }
     };
 
-    pollNow = () => {
+    pollNow = (finished) => {
       if (!active()) return;
+      if (finished) queuePollingActive = false;
       if (busy) {
         again = true;
         return;
@@ -205,8 +206,10 @@ export const createQuestionSubmitPoller = (options: PollerOptions) => {
     void poll();
   };
 
-  /** 马上查一次（收到这个提交的推送、推送通道重连时） */
-  const nudge = () => pollNow?.();
+  /**
+   * 马上查一次（收到这个提交的推送、推送通道重连时）。finished：推送说已经判完了，不再查排队状态，直接取结果
+   */
+  const nudge = (finished = false) => pollNow?.(finished);
 
   return { start, stop, nudge };
 };
