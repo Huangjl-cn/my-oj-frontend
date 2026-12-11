@@ -73,6 +73,8 @@ export interface ContextUsage {
   limitTokens: number;
   ratio: number;
   compactRatio: number;
+  /** 到多少 token 自动压缩；旧后端不给，按 compactRatio 算 */
+  compactTokens?: number;
   estimated: boolean;
 }
 

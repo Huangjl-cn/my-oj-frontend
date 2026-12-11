@@ -20,9 +20,13 @@ export type ContextUsageVO = {
      */
     ratio?: number;
     /**
-     * 达到这个比例时自动压缩上下文
+     * 达到这个比例时自动压缩上下文（= compactTokens / limitTokens）
      */
     compactRatio?: number;
+    /**
+     * 达到这么多 token 时自动压缩上下文
+     */
+    compactTokens?: number;
     /**
      * 是否为估算值（刚压缩完、还没有调用过模型时）
      */

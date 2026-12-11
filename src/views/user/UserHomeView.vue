@@ -618,8 +618,10 @@ onMounted(() => {
 });
 onBeforeUnmount(() => window.removeEventListener("resize", onResize));
 
-// 从一个人的主页点到另一个人的（卡片、链接）：同一个页面换数据
-watch(userId, () => {
+// 从一个人的主页点到另一个人的（卡片、链接）：同一个页面换数据。
+// 离开主页时路由先变、页面后卸载，这时 id 是空的，不用再取
+watch(userId, (id) => {
+  if (!id) return;
   home.value = null;
   listRows.value = [];
   listPage.value = 1;
