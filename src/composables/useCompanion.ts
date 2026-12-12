@@ -775,6 +775,10 @@ export const useCompanion = (options: UseCompanionOptions) => {
             ...usage,
             limitTokens: limit,
             ratio: usage.usedTokens / limit,
+            // 压缩线是 token 数，换了窗口比例跟着变
+            ...(usage.compactTokens
+              ? { compactRatio: Math.min(1, usage.compactTokens / limit) }
+              : {}),
           },
         });
       }

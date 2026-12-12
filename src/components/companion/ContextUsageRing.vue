@@ -35,7 +35,7 @@
           usage?.estimated ? "（估算）" : ""
         }}
       </p>
-      <p class="usage-note">到 {{ compactPercent }}% 自动压缩上下文</p>
+      <p class="usage-note">到 {{ compactText }} 自动压缩上下文</p>
       <button
         class="compact-btn"
         type="button"
@@ -76,14 +76,14 @@ const open = ref(false);
 useDismissable(rootRef, open);
 
 const ratio = computed(() => Math.max(0, props.usage?.ratio ?? 0));
+const compactRatio = computed(() => props.usage?.compactRatio ?? 0.8);
+/** 压缩线在条上的位置（%） */
 const compactPercent = computed(() =>
-  Math.round((props.usage?.compactRatio ?? 0.8) * 100)
+  Math.min(100, Number((compactRatio.value * 100).toFixed(1)))
 );
 const filled = computed(() => Math.min(1, ratio.value) * CIRCUMFERENCE);
 /** 离自动压缩不远了 */
-const near = computed(
-  () => ratio.value >= (props.usage?.compactRatio ?? 0.8) * 0.9
-);
+const near = computed(() => ratio.value >= compactRatio.value * 0.9);
 
 const percentText = computed(() => {
   const percent = ratio.value * 100;
@@ -97,6 +97,12 @@ const formatTokens = (count: number) => {
 };
 const usedText = computed(() => formatTokens(props.usage?.usedTokens ?? 0));
 const limitText = computed(() => formatTokens(props.usage?.limitTokens ?? 0));
+/** 「64K」；旧后端只给比例时是「80%」 */
+const compactText = computed(() =>
+  props.usage?.compactTokens
+    ? formatTokens(props.usage.compactTokens)
+    : `${Math.round(compactRatio.value * 100)}%`
+);
 
 const compactNow = () => {
   open.value = false;

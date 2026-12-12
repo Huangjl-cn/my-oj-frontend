@@ -65,12 +65,23 @@
               <small>{{ option.description }}</small>
             </button>
           </div>
-          <div class="option-card">
-            <span class="option-text">
-              <strong>提交后点评</strong>
-              <small>判完题鸭鸭说一句</small>
-            </span>
-            <UiSwitch v-model="submitReaction" label="提交后点评" />
+          <div class="switches">
+            <div class="option-card">
+              <span class="option-text">
+                <strong>提交后点评</strong>
+                <small>判完题鸭鸭说一句</small>
+              </span>
+              <UiSwitch v-model="submitReaction" label="提交后点评" />
+            </div>
+            <div class="option-card">
+              <span class="option-text">
+                <strong>自动压缩上下文</strong>
+                <small>{{
+                  autoCompact ? "对话长了自动整理" : "快满了才整理"
+                }}</small>
+              </span>
+              <UiSwitch v-model="autoCompact" label="自动压缩上下文" />
+            </div>
           </div>
         </div>
       </div>
@@ -172,6 +183,7 @@ const apiKey = ref("");
 const model = ref("");
 const hintMode = ref<HintMode>("guided");
 const submitReaction = ref(true);
+const autoCompact = ref(true);
 
 const modelOptions = computed(() =>
   (setting.value?.models ?? []).map((option) => ({
@@ -185,6 +197,7 @@ const fill = (value: AiSetting) => {
   model.value = value.model;
   hintMode.value = value.hintMode;
   submitReaction.value = value.submitReaction !== false;
+  autoCompact.value = value.autoCompact !== false;
   apiKey.value = "";
 };
 
@@ -210,6 +223,7 @@ const save = async () => {
       model: model.value,
       hintMode: hintMode.value,
       submitReaction: submitReaction.value,
+      autoCompact: autoCompact.value,
     });
     fill(saved);
     message.success(key ? "Key 校验通过，已保存" : "已保存");
@@ -307,6 +321,12 @@ onMounted(load);
 /* 提示方式的两张卡片和「提交后点评」是一组：上面两张、下面一张通栏，样子一样 */
 .duck-options {
   display: grid;
+  gap: 8px;
+}
+
+.switches {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -472,7 +492,8 @@ onMounted(load);
 }
 
 @media (max-width: 520px) {
-  .modes {
+  .modes,
+  .switches {
     grid-template-columns: minmax(0, 1fr);
   }
 }
