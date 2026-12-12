@@ -73,8 +73,8 @@ export interface ContextUsage {
   limitTokens: number;
   ratio: number;
   compactRatio: number;
-  /** 到多少 token 自动压缩；旧后端不给，按 compactRatio 算 */
-  compactTokens?: number;
+  /** 到多少 token 自动压缩；关了自动压缩（只在快满时压）或旧后端时没有，按 compactRatio 算 */
+  compactTokens?: number | null;
   estimated: boolean;
 }
 
@@ -253,6 +253,8 @@ export interface AiSetting {
   thinkingEffort?: ThinkingEffort | null;
   /** 提交后点评，默认开；关了判完题不调 /companion/react */
   submitReaction?: boolean | null;
+  /** 自动压缩上下文，默认开（到 64K 就压）；关了快满（80%）才压。旧后端没有 */
+  autoCompact?: boolean | null;
   mockMode: boolean;
 }
 
@@ -262,6 +264,7 @@ export interface AiSettingSaveRequest {
   hintMode?: HintMode;
   thinkingEffort?: ThinkingEffort;
   submitReaction?: boolean;
+  autoCompact?: boolean;
 }
 
 export const COMPANION_ERROR_CODE = {

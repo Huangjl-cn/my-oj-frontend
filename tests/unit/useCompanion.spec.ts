@@ -648,6 +648,31 @@ describe("useCompanion", () => {
     });
   });
 
+  it("keeps the line at the ratio when auto-compaction is off", async () => {
+    mockedSession.mockResolvedValue(
+      session({
+        contextUsage: {
+          usedTokens: 1000,
+          limitTokens: 1000000,
+          ratio: 0.001,
+          compactRatio: 0.8,
+          compactTokens: null,
+          estimated: false,
+        },
+      })
+    );
+    mockedSaveSetting.mockResolvedValue({ model: "deepseek-v4-pro", models });
+    const { companion } = setup();
+    await flush();
+
+    await expect(companion.changeModel("deepseek-v4-pro")).resolves.toBe(true);
+
+    expect(companion.contextUsage.value).toMatchObject({
+      limitTokens: 500000,
+      compactRatio: 0.8,
+    });
+  });
+
   it("still chats when the AI setting can't be loaded", async () => {
     mockedGetSetting.mockRejectedValue(new Error("offline"));
     const { companion } = setup();
