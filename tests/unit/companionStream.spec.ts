@@ -150,6 +150,32 @@ describe("streamCompanion", () => {
     expect(error.code).toBe(40022);
   });
 
+  it("passes on the compaction progress and returns the compaction result", async () => {
+    globals.fetch = vi
+      .fn()
+      .mockResolvedValue(
+        streamResponse([
+          'event:compacting\ndata:{"done":0,"total":2}\n\n',
+          'event:compacting\ndata:{"done":1,"total":2}\n\nevent:compacting\ndata:{"bad":1}\n\n',
+          'event:done\ndata:{"compacted":true,"messageId":"8"}\n\n',
+        ])
+      );
+    const progress: string[] = [];
+
+    const done = await streamCompanion<{ compacted: boolean }>(
+      "/companion/compact/stream",
+      { conversationId: "1" },
+      { onCompacting: (part, total) => progress.push(`${part}/${total}`) }
+    );
+
+    expect(progress).toEqual(["0/2", "1/2"]);
+    expect(done.compacted).toBe(true);
+    expect(globals.fetch).toHaveBeenCalledWith(
+      "/api/companion/compact/stream",
+      expect.objectContaining({ method: "POST" })
+    );
+  });
+
   it("treats a stream that ends without done as interrupted", async () => {
     globals.fetch = vi
       .fn()

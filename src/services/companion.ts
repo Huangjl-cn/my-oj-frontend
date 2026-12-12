@@ -160,19 +160,6 @@ export interface CompanionReaction {
   fallback: boolean;
 }
 
-export interface CompanionHint {
-  messageId: ApiId;
-  hintLevel: number;
-  stepTitle: string;
-  message: string;
-  /** 这条提示的思考过程 */
-  thinking?: string | null;
-  codeEdits?: CodeEditProposal | null;
-  contextUsage: ContextUsage;
-  /** 这一档能说的都说过了：建议调到下一档 */
-  levelSuggestion?: LevelSuggestion | null;
-}
-
 export interface CompanionHintState {
   questionId: ApiId;
   hintLevel: number;
@@ -201,6 +188,8 @@ export interface CompanionCompaction {
 export interface CompanionStreamDone {
   messageId: ApiId;
   hintLevel: number;
+  /** 这条回答按哪一档给的：提示是给提示时的档位，看答案是最后一档，聊天没有（旧后端也没有） */
+  messageLevel?: number | null;
   contextUsage: ContextUsage;
   compacted: boolean;
   /** 用户要的超出了当前档位：建议调到哪一档 */
@@ -411,19 +400,9 @@ export const reactToSubmission = (submissionId: ApiId) =>
   );
 
 /** 按当前档位要一条提示，不改变档位 */
-export const requestHint = (conversationId: ApiId, snapshot: CodeSnapshot) =>
-  unwrap<CompanionHint>(
-    axios.post(apiUrl("/companion/hint"), { conversationId, snapshot })
-  );
-
 export const setHintLevel = (questionId: ApiId, level: number) =>
   unwrap<CompanionHintState>(
     axios.put(apiUrl("/companion/level"), { questionId, level })
-  );
-
-export const compactCompanionMemory = (conversationId: ApiId) =>
-  unwrap<CompanionCompaction>(
-    axios.post(apiUrl("/companion/compact"), { conversationId })
   );
 
 export const getAiSetting = () =>

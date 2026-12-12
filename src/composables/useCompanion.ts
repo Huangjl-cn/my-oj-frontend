@@ -27,7 +27,6 @@ import {
   CompanionConversation,
   CompanionMessage,
   CompanionSession,
-  compactCompanionMemory,
   ContextUsage,
   decideCodeEdit,
   describeCompanionError,
@@ -43,7 +42,6 @@ import {
   listCompanionConversations,
   listCompanionMessages,
   reactToSubmission,
-  requestHint,
   setHintLevel,
   startCompanionConversation,
   switchCompanionConversation,
@@ -67,14 +65,22 @@ export type CompanionBusy =
   | null;
 
 export interface StreamingReply {
-  type: "chat" | "solution";
+  type: "chat" | "solution" | "hint";
   text: string;
   thinking: string;
+  /** 回答前先在压缩上下文：一共几段、整理完了几段；开始回答（思考或正文）以后清掉 */
+  compacting?: CompactProgress | null;
   /** 第一段思考到的时间，和思考用了多久（正文开始时算出） */
   thinkingStart?: number;
   thinkingMs?: number;
   /** 流式中就收起了思考过程：存成消息后保持收起 */
   thinkingCollapsed?: boolean;
+}
+
+/** 压缩上下文的进度：较早的对话分段整理，一共 total 段，整理完了 done 段 */
+export interface CompactProgress {
+  done: number;
+  total: number;
 }
 
 /** 面板里流式中那条回答的 id */
@@ -128,6 +134,8 @@ export const useCompanion = (options: UseCompanionOptions) => {
   const loadingMore = ref(false);
   const busy = ref<CompanionBusy>(null);
   const streaming = ref<StreamingReply | null>(null);
+  /** 手动压缩上下文的进度，没在压缩时为 null */
+  const compactProgress = ref<CompactProgress | null>(null);
   const lastError = ref("");
   const preview = shallowRef<CodePreview | null>(null);
   const panelOpen = ref(false);
@@ -267,6 +275,7 @@ export const useCompanion = (options: UseCompanionOptions) => {
     hasMore.value = false;
     busy.value = null;
     streaming.value = null;
+    compactProgress.value = null;
     lastError.value = "";
     loadError.value = "";
     preview.value = null;
@@ -563,6 +572,12 @@ export const useCompanion = (options: UseCompanionOptions) => {
     }
   };
 
+  const STREAM_PATHS = {
+    chat: "/companion/chat",
+    solution: "/companion/solution",
+    hint: "/companion/hint/stream",
+  } as const;
+
   const runStream = async (
     type: StreamingReply["type"],
     body: { message?: string; quote?: CodeQuote },
@@ -582,16 +597,23 @@ export const useCompanion = (options: UseCompanionOptions) => {
     let notes: NoteProposalVO[] | undefined;
     try {
       const done = await streamCompanion(
-        type === "chat" ? "/companion/chat" : "/companion/solution",
+        STREAM_PATHS[type],
         { conversationId: id, snapshot, ...body },
         {
+          onCompacting: (doneParts, total) => {
+            if (streaming.value) {
+              streaming.value.compacting = { done: doneParts, total };
+            }
+          },
           onThinking: (text) => {
             if (!streaming.value) return;
+            streaming.value.compacting = null;
             streaming.value.thinkingStart ??= Date.now();
             streaming.value.thinking += text;
           },
           onDelta: (text) => {
             if (!streaming.value) return;
+            streaming.value.compacting = null;
             const { thinkingStart, thinkingMs } = streaming.value;
             if (thinkingStart != null && thinkingMs == null) {
               streaming.value.thinkingMs = Date.now() - thinkingStart;
@@ -616,7 +638,9 @@ export const useCompanion = (options: UseCompanionOptions) => {
         id: done.messageId,
         role: "assistant",
         type,
-        hintLevel: type === "solution" ? solutionLevel.value : null,
+        hintLevel:
+          done.messageLevel ??
+          (type === "solution" ? solutionLevel.value : null),
         content: reply?.text ?? "",
         thinking: reply?.thinking || null,
         thinkingMs: reply?.thinkingMs ?? null,
@@ -633,6 +657,10 @@ export const useCompanion = (options: UseCompanionOptions) => {
           type: "chat",
           message: body.message,
           quote: body.quote,
+        });
+      } else if (type === "hint") {
+        rememberSuggestion(done.messageId, done.levelSuggestion, {
+          type: "hint",
         });
       }
       if (proposal) receiveProposal(done.messageId, snapshot.code);
@@ -681,41 +709,10 @@ export const useCompanion = (options: UseCompanionOptions) => {
     return runStream("solution", {}, options.getSnapshot());
   };
 
-  /** 按当前档位要一条提示，不改变档位 */
+  /** 按当前档位要一条提示，不改变档位；提示的字和聊天一样一个个出来 */
   const askHint = async () => {
     if (busy.value) return false;
-    const id = await ensureConversation();
-    if (id == null || busy.value) return false;
-    const current = generation;
-    const snapshot = options.getSnapshot();
-    busy.value = "hint";
-    lastError.value = "";
-    setMood("thinking");
-    try {
-      const hint = await requestHint(id, snapshot);
-      if (current !== generation) return true;
-      pushMessage({
-        id: hint.messageId,
-        role: "assistant",
-        type: "hint",
-        hintLevel: hint.hintLevel,
-        content: hint.message,
-        thinking: hint.thinking ?? null,
-        codeEdits: hint.codeEdits ?? null,
-      });
-      updateSession({ contextUsage: hint.contextUsage });
-      rememberSuggestion(hint.messageId, hint.levelSuggestion, {
-        type: "hint",
-      });
-      setMood("encouraging", 1);
-      if (hint.codeEdits) receiveProposal(hint.messageId, snapshot.code);
-      return true;
-    } catch (error) {
-      if (current === generation) handleFailure(error);
-      return false;
-    } finally {
-      if (current === generation) busy.value = null;
-    }
+    return runStream("hint", {}, options.getSnapshot());
   };
 
   /** 调档位（看答案以下），只改档位，不生成内容；返回调好了没有 */
@@ -809,23 +806,42 @@ export const useCompanion = (options: UseCompanionOptions) => {
     return true;
   };
 
+  /** 手动压缩上下文：长对话要整理好几段，边做边更新进度 */
   const compact = async (): Promise<CompanionCompaction | undefined> => {
     const id = conversationId.value;
     if (id == null || busy.value) return undefined;
     const current = generation;
+    abortStream();
+    const controller = new AbortController();
+    abortController = controller;
     busy.value = "compact";
     lastError.value = "";
+    compactProgress.value = null;
     try {
-      const result = await compactCompanionMemory(id);
+      const result = await streamCompanion<CompanionCompaction>(
+        "/companion/compact/stream",
+        { conversationId: id },
+        {
+          onCompacting: (done, total) => {
+            if (current === generation) compactProgress.value = { done, total };
+          },
+        },
+        controller.signal
+      );
       if (current !== generation) return undefined;
       updateSession({ contextUsage: result.contextUsage });
       if (result.compacted) await refresh();
       return result;
     } catch (error) {
-      if (current === generation) handleFailure(error);
+      if (controller.signal.aborted || current !== generation) return undefined;
+      handleFailure(error);
       return undefined;
     } finally {
-      if (current === generation) busy.value = null;
+      if (current === generation) {
+        busy.value = null;
+        compactProgress.value = null;
+      }
+      if (abortController === controller) abortController = undefined;
     }
   };
 
@@ -911,6 +927,7 @@ export const useCompanion = (options: UseCompanionOptions) => {
     loadingMore,
     busy,
     streaming,
+    compactProgress,
     lastError,
     preview,
     panelOpen,
