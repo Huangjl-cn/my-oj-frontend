@@ -14,14 +14,16 @@ import {
   getCachedAiSetting,
   getCompanionSession,
   reactToSubmission,
-  requestHint,
   saveAiSetting,
   setHintLevel,
   startCompanionConversation,
   switchCompanionConversation,
   toModelChoice,
 } from "@/services/companion";
-import { streamCompanion } from "@/services/companionStream";
+import {
+  CompanionStreamHandlers,
+  streamCompanion,
+} from "@/services/companionStream";
 import { ApiId } from "@/services/apiId";
 
 vi.mock("../../generated", () => ({ OpenAPI: { BASE: "/api" } }));
@@ -34,9 +36,7 @@ vi.mock("@/services/companion", async (importOriginal) => ({
   startCompanionConversation: vi.fn(),
   switchCompanionConversation: vi.fn(),
   reactToSubmission: vi.fn(),
-  requestHint: vi.fn(),
   setHintLevel: vi.fn(),
-  compactCompanionMemory: vi.fn(),
   deleteCompanionConversation: vi.fn(),
   decideCodeEdit: vi.fn(),
   saveAiSetting: vi.fn(),
@@ -46,7 +46,6 @@ vi.mock("@/services/companion", async (importOriginal) => ({
 const mockedSession = getCompanionSession as Mock;
 const mockedStream = streamCompanion as Mock;
 const mockedReact = reactToSubmission as Mock;
-const mockedHint = requestHint as Mock;
 const mockedSetLevel = setHintLevel as Mock;
 const mockedStart = startCompanionConversation as Mock;
 const mockedSwitch = switchCompanionConversation as Mock;
@@ -68,6 +67,31 @@ const models = [
 ];
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+/** 下一次流式请求当成提示：字从 delta 推过来，结束时带上这条按哪一档给的 */
+const streamHint = (
+  messageId: string,
+  text: string,
+  level: number,
+  levelSuggestion?: { level: number; title: string; reason: string }
+) =>
+  mockedStream.mockImplementationOnce(
+    async (
+      _path: string,
+      _body: unknown,
+      handlers: CompanionStreamHandlers
+    ) => {
+      handlers.onDelta?.(text);
+      return {
+        messageId,
+        hintLevel: level,
+        messageLevel: level,
+        contextUsage: session().contextUsage,
+        compacted: false,
+        levelSuggestion,
+      };
+    }
+  );
 
 const steps = ["不插手", "搭把手", "手把手", "看答案"].map((title, level) => ({
   level,
@@ -386,22 +410,20 @@ describe("useCompanion", () => {
 
   it("asks a hint at the current level without moving it", async () => {
     mockedSession.mockResolvedValue(session({ hintLevel: 2 }));
-    mockedHint.mockResolvedValue({
-      messageId: "30",
-      hintLevel: 2,
-      stepTitle: "手把手",
-      message: "看看数据范围",
-      codeEdits: null,
-      contextUsage: session().contextUsage,
-    });
+    streamHint("30", "看看数据范围", 2);
     const { companion } = setup();
     await flush();
 
     await companion.askHint();
 
-    expect(mockedHint).toHaveBeenCalledWith(
-      "50",
-      expect.objectContaining({ code })
+    expect(mockedStream).toHaveBeenCalledWith(
+      "/companion/hint/stream",
+      expect.objectContaining({
+        conversationId: "50",
+        snapshot: expect.objectContaining({ code }),
+      }),
+      expect.anything(),
+      expect.anything()
     );
     expect(companion.level.value).toBe(2);
     expect(companion.messages.value[0]).toMatchObject({
@@ -424,7 +446,7 @@ describe("useCompanion", () => {
 
     expect(mockedSetLevel).toHaveBeenCalledWith("7", 2);
     expect(companion.currentStep.value?.title).toBe("手把手");
-    expect(mockedHint).not.toHaveBeenCalled();
+    expect(mockedStream).not.toHaveBeenCalled();
   });
 
   it("offers a higher level under a reply and resends after switching to it", async () => {
@@ -469,33 +491,17 @@ describe("useCompanion", () => {
   });
 
   it("asks for another hint after switching, and leaves the answer to a confirm", async () => {
-    mockedHint
-      .mockResolvedValueOnce({
-        messageId: "31",
-        hintLevel: 2,
-        stepTitle: "手把手",
-        message: "这一档说到头了",
-        codeEdits: null,
-        contextUsage: session().contextUsage,
-        levelSuggestion: { level: 3, title: "看答案", reason: "多说一点" },
-      })
-      .mockResolvedValueOnce({
-        messageId: "32",
-        hintLevel: 1,
-        stepTitle: "搭把手",
-        message: "先看看数据范围",
-        codeEdits: null,
-        contextUsage: session().contextUsage,
-        levelSuggestion: { level: 2, title: "手把手", reason: "多说一点" },
-      })
-      .mockResolvedValueOnce({
-        messageId: "33",
-        hintLevel: 2,
-        stepTitle: "手把手",
-        message: "用哈希表",
-        codeEdits: null,
-        contextUsage: session().contextUsage,
-      });
+    streamHint("31", "这一档说到头了", 2, {
+      level: 3,
+      title: "看答案",
+      reason: "多说一点",
+    });
+    streamHint("32", "先看看数据范围", 1, {
+      level: 2,
+      title: "手把手",
+      reason: "多说一点",
+    });
+    streamHint("33", "用哈希表", 2);
     mockedSetLevel.mockResolvedValue({
       questionId: "7",
       hintLevel: 2,
@@ -513,7 +519,7 @@ describe("useCompanion", () => {
     await companion.askHint();
     await expect(companion.followLevelSuggestion("32")).resolves.toBe(true);
     expect(mockedSetLevel).toHaveBeenCalledWith("7", 2);
-    expect(mockedHint).toHaveBeenCalledTimes(3);
+    expect(mockedStream).toHaveBeenCalledTimes(3);
     // 调到手把手以后，「多说一点」那条建议就不再显示
     expect(companion.levelSuggestions.value["32"]).toBeUndefined();
   });
@@ -671,6 +677,66 @@ describe("useCompanion", () => {
       limitTokens: 500000,
       compactRatio: 0.8,
     });
+  });
+
+  it("shows how far the compaction got before the reply starts", async () => {
+    const seen: unknown[] = [];
+    const { companion } = setup();
+    await flush();
+    mockedStream.mockImplementationOnce(
+      async (
+        _path: string,
+        _body: unknown,
+        handlers: CompanionStreamHandlers
+      ) => {
+        handlers.onCompacting?.(0, 3);
+        seen.push(companion.streaming.value?.compacting);
+        handlers.onCompacting?.(2, 3);
+        seen.push(companion.streaming.value?.compacting);
+        handlers.onDelta?.("好");
+        seen.push(companion.streaming.value?.compacting);
+        return {
+          messageId: "40",
+          hintLevel: 0,
+          contextUsage: session().contextUsage,
+          compacted: true,
+        };
+      }
+    );
+
+    await companion.send("继续");
+
+    expect(seen).toEqual([{ done: 0, total: 3 }, { done: 2, total: 3 }, null]);
+  });
+
+  it("compacts by stream and keeps the progress while it runs", async () => {
+    const seen: unknown[] = [];
+    const { companion } = setup();
+    await flush();
+    mockedStream.mockImplementationOnce(
+      async (
+        _path: string,
+        _body: unknown,
+        handlers: CompanionStreamHandlers
+      ) => {
+        handlers.onCompacting?.(1, 2);
+        seen.push(companion.compactProgress.value);
+        return { compacted: false, contextUsage: session().contextUsage };
+      }
+    );
+
+    const result = await companion.compact();
+
+    expect(mockedStream).toHaveBeenCalledWith(
+      "/companion/compact/stream",
+      { conversationId: "50" },
+      expect.anything(),
+      expect.anything()
+    );
+    expect(result).toMatchObject({ compacted: false });
+    expect(seen).toEqual([{ done: 1, total: 2 }]);
+    expect(companion.compactProgress.value).toBeNull();
+    expect(companion.busy.value).toBeNull();
   });
 
   it("still chats when the AI setting can't be loaded", async () => {

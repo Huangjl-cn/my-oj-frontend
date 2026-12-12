@@ -11,8 +11,8 @@ import { ApiId } from "@/services/apiId";
 import { NoteProposal as NoteProposalVO } from "../../generated";
 
 /**
- * 陪练的流式接口（chat / solution）：POST 请求返回 text/event-stream，所以用 fetch 读流，不能用 EventSource。
- * 开始推流前就出错时，后端返回普通 JSON（{code, message}）。
+ * 陪练的流式接口（chat / solution / hint / compact）：POST 请求返回 text/event-stream，所以用 fetch 读流，
+ * 不能用 EventSource。开始推流前就出错时，后端返回普通 JSON（{code, message}）。
  */
 
 export interface SseEvent {
@@ -71,6 +71,8 @@ export const createSseParser = (onEvent: (event: SseEvent) => void) => {
 };
 
 export interface CompanionStreamHandlers {
+  /** 回答前先压缩上下文（或者就是手动压缩）：一共 total 段，整理完了 done 段，开始时 done 为 0 */
+  onCompacting?: (done: number, total: number) => void;
   onThinking?: (text: string) => void;
   onDelta?: (text: string) => void;
   onEdits?: (proposal: CodeEditProposal) => void;
@@ -86,20 +88,27 @@ const parseJson = <T>(data: string): T | undefined => {
   }
 };
 
+export type CompanionStreamPath =
+  | "/companion/chat"
+  | "/companion/solution"
+  | "/companion/hint/stream"
+  | "/companion/compact/stream";
+
 /**
- * 发起一次流式回答，返回结束事件；出错（包括流中途的 error 事件和连接中断）时抛出 CompanionApiError。
+ * 发起一次流式回答，返回结束事件（手动压缩的结束事件是压缩结果，所以类型可以指定）；
+ * 出错（包括流中途的 error 事件和连接中断）时抛出 CompanionApiError。
  */
-export const streamCompanion = async (
-  path: "/companion/chat" | "/companion/solution",
+export const streamCompanion = async <T = CompanionStreamDone>(
+  path: CompanionStreamPath,
   body: {
     conversationId: ApiId;
-    snapshot: CodeSnapshot;
+    snapshot?: CodeSnapshot;
     message?: string;
     quote?: CodeQuote;
   },
   handlers: CompanionStreamHandlers,
   signal?: AbortSignal
-): Promise<CompanionStreamDone> => {
+): Promise<T> => {
   let response: Response;
   try {
     response = await fetch(apiUrl(path), {
@@ -134,11 +143,19 @@ export const streamCompanion = async (
     );
   }
 
-  let done: CompanionStreamDone | undefined;
+  let done: T | undefined;
   let failure: CompanionApiError | undefined;
   const parser = createSseParser(({ event, data }) => {
     if (failure) return;
-    if (event === "thinking" || event === "delta") {
+    if (event === "compacting") {
+      const progress = parseJson<{ done?: number; total?: number }>(data);
+      if (
+        typeof progress?.done === "number" &&
+        typeof progress.total === "number"
+      ) {
+        handlers.onCompacting?.(progress.done, progress.total);
+      }
+    } else if (event === "thinking" || event === "delta") {
       const text = parseJson<{ text?: string }>(data)?.text;
       if (!text) return;
       if (event === "thinking") handlers.onThinking?.(text);
@@ -150,7 +167,7 @@ export const streamCompanion = async (
       const notes = parseJson<NoteProposalVO[]>(data);
       if (Array.isArray(notes) && notes.length) handlers.onNotes?.(notes);
     } else if (event === "done") {
-      done = parseJson<CompanionStreamDone>(data);
+      done = parseJson<T>(data);
     } else if (event === "error") {
       const error = parseJson<{ code?: number; message?: string }>(data);
       failure = new CompanionApiError(

@@ -139,6 +139,9 @@
               (index, proposal) => openNotePreview(item, index, proposal)
             "
           />
+          <p v-if="companion.streaming?.compacting" class="pending">
+            先整理之前的对话{{ progressText(companion.streaming.compacting) }}…
+          </p>
           <CompanionMessageItem
             v-if="companion.streaming"
             :message="streamingMessage"
@@ -152,11 +155,8 @@
             "
             @toggle-thinking="companion.toggleThinking(STREAMING_MESSAGE_ID)"
           />
-          <p v-else-if="companion.busy === 'hint'" class="pending">
-            {{ name }}在看你的代码…
-          </p>
           <p v-else-if="companion.busy === 'compact'" class="pending">
-            正在压缩上下文…
+            正在压缩上下文{{ progressText(companion.compactProgress) }}…
           </p>
         </div>
       </div>
@@ -282,6 +282,7 @@ import NoteProposalDialog from "@/components/companion/NoteProposalDialog.vue";
 import AppIcon from "@/components/ui/AppIcon.vue";
 import {
   CompanionState,
+  CompactProgress,
   STREAMING_MESSAGE_ID,
 } from "@/composables/useCompanion";
 import { toFlightRect, useDuckFlight } from "@/composables/useDuckFlight";
@@ -462,16 +463,27 @@ const pick = (key: string, value: string) => {
   else void props.companion.changeThinking(normalizeThinking(value));
 };
 
-const streamingMessage = computed<CompanionMessage>(() => ({
-  id: STREAMING_MESSAGE_ID,
-  role: "assistant",
-  type: props.companion.streaming?.type ?? "chat",
-  hintLevel:
-    props.companion.streaming?.type === "solution"
-      ? props.companion.solutionLevel
-      : null,
-  content: "",
-}));
+const streamingMessage = computed<CompanionMessage>(() => {
+  const type = props.companion.streaming?.type ?? "chat";
+  return {
+    id: STREAMING_MESSAGE_ID,
+    role: "assistant",
+    type,
+    hintLevel:
+      type === "solution"
+        ? props.companion.solutionLevel
+        : type === "hint"
+        ? session.value?.effectiveLevel ?? null
+        : null,
+    content: "",
+  };
+});
+
+/** 压缩上下文分好几段时显示整理到第几段，只有一段时不显示 */
+const progressText = (progress?: CompactProgress | null) =>
+  progress && progress.total > 1
+    ? `（${progress.done}/${progress.total}）`
+    : "";
 
 const confirmSolution = () => {
   solutionConfirmVisible.value = false;
